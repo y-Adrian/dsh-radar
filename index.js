@@ -338,9 +338,13 @@ export function apply(ctx) {
     }
   })
 
-  const fold = async (query, id) => {
+  const fold = async (query, id, knownValue) => {
     const cached = cache.get(id)
-    if (cached !== undefined && Date.now() - cached.at < CACHE_TTL_MS) return cached.value
+    // Reuse when the client already holds this fold (it reports the updatedAt
+    // it rendered), or when our own copy is simply fresh. Both cases skip the
+    // read entirely; a moved stamp falls through to the observation read below.
+    if (cached !== undefined && Date.now() - cached.at < CACHE_TTL_MS
+      && (knownValue === undefined || knownValue === cached.value.updatedAt)) return cached.value
     try {
       const snapshot = await readView(query, id)
       const value = { id, ...foldSession(snapshot) }
@@ -351,9 +355,9 @@ export function apply(ctx) {
     }
   }
 
-  // The client reports the updatedAt it already has; a session whose header
-  // stamp did not move cannot have new content, so its folded log is reused
-  // without touching disk. This is what keeps a large idle queue cheap.
+  // The client reports the updatedAt it already rendered; matching it against
+  // our own folded value skips the read, so an unchanged queue costs no log
+  // work at all. Only an empty id list (GET) needs the corpus listing.
   const headerIndex = async (query) => {
     const index = new Map()
     try {
@@ -380,22 +384,15 @@ export function apply(ctx) {
       return { sessions: [], unavailable: 'sessionQuery' }
     }
     let ids = requested
-    const needsIndex = known !== undefined || ids === undefined || ids.length === 0
+    const needsIndex = ids === undefined || ids.length === 0
     const headers = needsIndex ? await headerIndex(query) : new Map()
-    if (ids === undefined || ids.length === 0) {
+    if (needsIndex) {
       ids = [...headers.keys()]
     }
     const unique = [...new Set(ids)].slice(0, MAX_SESSIONS)
     const sessions = []
     for (const id of unique) {
-      const cached = cache.get(id)
-      const header = headers.get(id)
-      const stamp = header !== undefined && typeof header.updatedAt === 'number' ? header.updatedAt : undefined
-      if (cached !== undefined && stamp !== undefined && knownStamp(known, id) === stamp) {
-        sessions.push(cached.value)
-        continue
-      }
-      sessions.push(await fold(query, id))
+      sessions.push(await fold(query, id, knownStamp(known, id)))
     }
     if (cache.size > MAX_SESSIONS * 2) {
       const now = Date.now()

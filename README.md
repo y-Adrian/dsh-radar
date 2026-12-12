@@ -30,7 +30,7 @@ dsh plugin --profile desktop add /path/to/dsh-session-board
   - `POST /plugins/dsh-session-board/sessions`：接收 `{ ids, known }`，用
     `sessionQuery.observeSession` 点读（按持久化 revision 缓存，冷会话未变更不读盘）折叠
     会话日志，返回摘要、首问、末答、消息/轮数、轮次提纲；`known` 里的 `updatedAt`
-    与宿主 header 一致时直接复用上次折叠结果。
+    与本插件上次折叠的 `updatedAt` 一致时直接复用（不读盘、不列目录）；只有空 id 列表（GET 枚举）才列一次语料。
   - `GET /plugins/dsh-session-board/toolcall?session=&call=`：按需取某次工具调用的参数，
     用于批准卡片的中文转译，参数值按隐私上限截断。
 - 客户端（`client.js`，由 `src/` 拼接构建）以 slots 方式挂载：`main` 面板、右侧边栏标签页、

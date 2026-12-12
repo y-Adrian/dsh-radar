@@ -16,6 +16,7 @@ const header = (id) => ({ id, createdAt: 1, cwd: '/work' })
 function makeQuery (counters, withObservation = true) {
   const query = {
     async listSessions () {
+      counters.listed += 1
       return [{ header: header('S1'), live: true }, { header: header('S2'), live: false }]
     },
     async readSession (id) {
@@ -77,7 +78,7 @@ function makeReq (method, url, body) {
   return req
 }
 
-const counters = { observe: 0, readSession: 0, disposed: 0 }
+const counters = { observe: 0, readSession: 0, disposed: 0, listed: 0 }
 const { ctx, routes } = makeCtx(counters)
 mod.apply(ctx)
 const sessionsRoute = routes.find(route => route.path === '/plugins/dsh-session-board/sessions')
@@ -111,6 +112,10 @@ if (counters.observe !== 2 || counters.readSession !== 0) {
   console.error('FAIL  expected 2 observation reads and no readSession, got', counters)
   process.exit(1)
 }
+if (counters.listed !== 0) {
+  console.error('FAIL  the known path must not list the corpus, listed', counters.listed)
+  process.exit(1)
+}
 if (counters.disposed !== 2) {
   console.error('FAIL  observation leases must be released, got', counters.disposed)
   process.exit(1)
@@ -134,7 +139,7 @@ if (counters.observe !== 3 || counters.readSession !== 0) {
 }
 
 // Harnesses without observeSession keep working through readSession.
-const fallback = { observe: 0, readSession: 0, disposed: 0 }
+const fallback = { observe: 0, readSession: 0, disposed: 0, listed: 0 }
 const { ctx: fallbackCtx, routes: fallbackRoutes } = makeCtx(fallback, false)
 mod.apply(fallbackCtx)
 const fallbackRoute = fallbackRoutes.find(route => route.path === '/plugins/dsh-session-board/sessions')
@@ -149,4 +154,17 @@ if (fallback.readSession !== 1 || fallback.observe !== 0) {
   process.exit(1)
 }
 
-console.log('PASS  observe-test.mjs  (point reads, lease release, readSession fallback)')
+// GET without ids uses the listing as the only enumeration source.
+const getRes = makeRes()
+await sessionsRoute.handler(makeReq('GET', '/plugins/dsh-session-board/sessions'), getRes)
+const listed = JSON.parse(getRes.body)
+if (getRes.code !== 200 || listed.sessions.length !== 2) {
+  console.error('FAIL  GET enumeration is wrong:', getRes.code, getRes.body)
+  process.exit(1)
+}
+if (counters.listed !== 1) {
+  console.error('FAIL  GET must list the corpus exactly once, got', counters.listed)
+  process.exit(1)
+}
+
+console.log('PASS  observe-test.mjs  (point reads, lease release, listing only for enumeration, readSession fallback)')
