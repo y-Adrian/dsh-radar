@@ -200,6 +200,10 @@ function blockText(blocks) {
   return out.replace(/\s+/g, ' ').trim()
 }
 
+function numberOrZero(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
+}
+
 function clip(text, limit) {
   return text.length > limit ? `${text.slice(0, Math.max(0, limit - 1))}…` : text
 }
@@ -234,7 +238,7 @@ async function readView(query, sessionId) {
  * turn count and a user-message outline. `ignorable` events (framework
  * reminders, transcript noise) never become prompts.
  */
-function foldSession(snapshot) {
+export function foldSession(snapshot) {
   const events = Array.isArray(snapshot?.events) ? snapshot.events : []
   let firstPrompt = ''
   let lastAnswer = ''

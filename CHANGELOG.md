@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.4.6 — 2026-12-12
+
+- 卡片显示 token 用量（汇总 `assistant/message.usage`，标题给出 input/output/total 明细）。
+- 卡片展开后新增「最近消息」时间线：最近 12 条用户/助手消息，带相对时间，按需拉取。
+- `GET /plugins/dsh-radar/outline` 同时返回 `messages`；新增 `test/fold-test.mjs`，共 24 个测试文件。
+
+## 0.4.5 — 2026-12-12
+
+- 卡片内直接回复：展开 ↩ 输入框发送走 `POST /plugins/dsh-radar/reply`，
+  宿主用 `createUserMessage` + `agent.steer` 投递并 flush；非 live 会话返回 409 并提示。
+
+## 0.4.4 — 2026-12-12
+
+- 桌面通知（Web Notification）：页面隐藏时，会话刚进入待处理或刚完成才提醒，
+  点击通知跳转到该会话；需浏览器授权，首轮不打扰。
+
+## 0.4.3 — 2026-12-12
+
+- 键盘：`/` 聚焦搜索、`j`/`k` 与方向键移动选中、`Enter` 打开会话，选中卡片有强调边框。
+- 卡住检测：运行中超过 15 分钟没有更新的会话，卡片标出「卡住?」。
+
+## 0.4.2 — 2026-12-12
+
+- 拖拽归类时工作区分组显示框才出现；默认隐藏边框，减少视觉噪声。
+
+
 ## 0.4.1 — 2026-12-12
 
 - 首次公开发布。npm 包名：**`dsh-radar-board`**；仓库：`y-Adrian/dsh-radar`。
