@@ -1,5 +1,5 @@
 {
-  "name": "dsh-radar",
+  "name": "dsh-radar-board",
   "version": "0.4.1",
   "type": "module",
   "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
@@ -54,5 +54,13 @@
   "license": "MIT",
   "devDependencies": {
     "react": "^19.3.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/y-Adrian/dsh-radar.git"
+  },
+  "homepage": "https://y-adrian.github.io/dsh-radar/",
+  "bugs": {
+    "url": "https://github.com/y-Adrian/dsh-radar/issues"
   }
 }

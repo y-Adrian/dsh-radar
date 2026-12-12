@@ -2,6 +2,7 @@
 
 ## 0.4.1 — 2026-12-12
 
+- 首次公开发布。npm 包名：**`dsh-radar-board`**；仓库：`y-Adrian/dsh-radar`。
 - 更名：`dsh-session-board` → **`dsh-radar`**（雷达 / 调度台）。包名、宿主路由
   （`/plugins/dsh-radar/*`）、客户端模块 id、面板与侧栏 tab id、localStorage 键
   全部换成 `dsh-radar` 前缀；旧版本地状态不再复用（相当于重置面板偏好）。

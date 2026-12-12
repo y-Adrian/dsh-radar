@@ -41,7 +41,7 @@
 ## 安装
 
 ```sh
-dsh plugin --profile desktop add /path/to/dsh-radar
+dsh plugin --profile desktop add /path/to/dsh-radar-board
 ```
 
 刷新 Web 界面后，从顶部会话头部的「调度台」按钮或右侧边栏标签页打开。
