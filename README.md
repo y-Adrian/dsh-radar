@@ -41,7 +41,17 @@
 ## 安装
 
 ```sh
-dsh plugin --profile desktop add /path/to/dsh-radar-board
+# 1) npm 渠道（发布 npm 之后）
+dsh plugin --profile desktop add dsh-radar-board
+
+# 2) 不用 npm：直接安装 GitHub Release 里的 tarball
+dsh plugin --profile desktop add https://github.com/y-Adrian/dsh-radar/releases/download/v0.4.2/dsh-radar-board-0.4.2.tgz
+
+# 3) 或从源码仓库安装（client.js 已预编译提交，无需构建）
+dsh plugin --profile desktop add github:y-Adrian/dsh-radar
+
+# 本地目录
+dsh plugin --profile desktop add /path/to/dsh-radar
 ```
 
 刷新 Web 界面后，从顶部会话头部的「调度台」按钮或右侧边栏标签页打开。
