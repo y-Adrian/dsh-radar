@@ -15,6 +15,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node --check client.js
       - run: node --check index.js
+      - run: node scripts/build.mjs
+      - run: git diff --exit-code client.js
       - run: node test/run.mjs
       - run: npx playwright install --with-deps chromium
       - run: node e2e/run.mjs
