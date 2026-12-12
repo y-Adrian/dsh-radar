@@ -54,6 +54,9 @@
       const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
+      const [replyOpen, setReplyOpen] = useState(false)
+      const [replyText, setReplyText] = useState('')
+      const [replyState, setReplyState] = useState('idle')
       const moveByKey = event => {
         if (event.altKey !== true) return
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -97,6 +100,28 @@
       }, [expanded, outline])
       const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > STALL_MS
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
+      const sendReply = async () => {
+        const text = replyText.trim()
+        if (text === '' || replyState === 'busy') return
+        setReplyState('busy')
+        try {
+          const response = await fetch(REPLY_PATH, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ session: row.id, text }),
+          })
+          if (!response.ok) {
+            setReplyState('error')
+            return
+          }
+          setReplyText('')
+          setReplyState('sent')
+        } catch {
+          setReplyState('error')
+        }
+      }
+
       const metaParts = []
       if (row.cwd) metaParts.push(shortPath(row.cwd))
       if (extras !== undefined && extras.messageCount > 0) metaParts.push(`${extras.messageCount} ${t('turnsPrefix')}`)
@@ -163,6 +188,13 @@
             style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
             onClick: () => onOpen(row.id),
           }, t('open')),
+          replyOpen || row.running === true || row.status !== undefined && pendingKind(row.status) !== undefined
+            ? h('button', {
+              style: { ...S.subtleButton, padding: '3px 9px', fontSize: '12px' },
+              title: t('replyTitle'),
+              onClick: () => setReplyOpen(open => !open),
+            }, '↩')
+            : null,
           typeof onSnooze === 'function'
             ? h('button', {
               style: { ...S.subtleButton, padding: '3px 7px', fontSize: '12px' },
@@ -185,6 +217,36 @@
           title: summary,
         }, summary),
       ),
+      replyOpen
+        ? h('div', { style: S.replyBox },
+          h('textarea', {
+            style: S.replyInput,
+            value: replyText,
+            rows: 2,
+            placeholder: t('replyPlaceholder'),
+            onChange: event => { setReplyText(event.target.value); setReplyState('idle') },
+            onKeyDown: event => {
+              if (event.key === 'Enter' && (event.metaKey === true || event.ctrlKey === true)) {
+                event.preventDefault()
+                void sendReply()
+              }
+            },
+          }),
+          h('div', { style: S.replyActions },
+            h('span', { style: S.replyHint }, replyState === 'error'
+              ? t('replyFailed')
+              : replyState === 'sent'
+                ? t('replySent')
+                : replyState === 'busy'
+                  ? t('replySending')
+                  : t('replyHint')),
+            h('button', {
+              style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
+              disabled: replyState === 'busy' || replyText.trim() === '',
+              onClick: () => void sendReply(),
+            }, t('replySend')),
+          ))
+        : null,
       row.extrasError !== undefined
         ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
         : null,

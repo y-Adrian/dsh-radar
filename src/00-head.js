@@ -39,6 +39,7 @@ window.__ModuleLoader__.load({
     const SAFETY_POLL_ACTIVE_MS = 30_000
     /** On-demand turn outline for one expanded card. */
     const OUTLINE_ROUTE = '/plugins/dsh-radar/outline'
+    const REPLY_PATH = '/plugins/dsh-radar/reply'
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-radar/toolcall'
     /** Board -> root overlay: show this pending approval menu. */

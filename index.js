@@ -26,6 +26,10 @@ const ROUTE_PATH = '/plugins/dsh-radar/sessions'
 const TOOLCALL_PATH = '/plugins/dsh-radar/toolcall'
 /** On-demand turn outline for one expanded card (the list stays lean). */
 const OUTLINE_PATH = '/plugins/dsh-radar/outline'
+/** Reply text delivered into a live Session (inline composer on the card). */
+const REPLY_PATH = '/plugins/dsh-radar/reply'
+/** Longest reply the composer accepts. */
+const MAX_REPLY_CHARS = 4_000
 /** Argument text kept for the approval detail card. */
 const MAX_TOOLCALL_ARGUMENTS = 6_000
 /** How long a folded session stays reusable; the panel polls slowly. */
@@ -490,6 +494,74 @@ export function apply(ctx) {
     },
   }
 
+  const replyRoute = {
+    kind: 'exact',
+    path: REPLY_PATH,
+    async handler(req, res) {
+      const respond = (status, payload) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify(payload))
+      }
+      if (req.method !== 'POST') {
+        respond(405, { error: 'method not allowed' })
+        return
+      }
+      let body
+      try {
+        body = await readJsonRequest(req)
+      } catch (error) {
+        respond(error instanceof RequestBodyError ? error.status : 400, { error: 'invalid request body' })
+        return
+      }
+      const sessionId = typeof body.session === 'string' ? body.session : ''
+      const text = typeof body.text === 'string' ? body.text.trim() : ''
+      if (sessionId === '' || text === '') {
+        respond(400, { error: 'session and text are required' })
+        return
+      }
+      if (text.length > MAX_REPLY_CHARS) {
+        respond(413, { error: 'reply is too long' })
+        return
+      }
+      let agents
+      let sessions
+      try {
+        agents = ctx.get('agents')
+        sessions = ctx.get('sessions')
+      } catch {
+        agents = undefined
+      }
+      if (agents === undefined || typeof agents.get !== 'function') {
+        respond(503, { error: 'agents unavailable' })
+        return
+      }
+      const agent = agents.get(sessionId)
+      if (agent === undefined || typeof agent.steer !== 'function') {
+        respond(409, { error: 'session is not live' })
+        return
+      }
+      let createUserMessage
+      try {
+        ({ createUserMessage } = await import('@deepseek-ai/dsh-llm'))
+      } catch {
+        respond(501, { error: 'inline reply is unavailable in this build' })
+        return
+      }
+      try {
+        const message = createUserMessage({
+          content: [{ type: 'text', text }],
+          source: { kind: 'radar-reply' },
+        })
+        agent.steer(message)
+        await sessions?.flush?.(agent.session)
+        respond(200, { ok: true })
+      } catch (error) {
+        ctx.logger?.warn?.(`radar: reply failed: ${error instanceof Error ? error.message : String(error)}`)
+        respond(500, { error: 'reply failed' })
+      }
+    },
+  }
+
   const outlineRoute = {
     kind: 'exact',
     path: OUTLINE_PATH,
@@ -535,7 +607,7 @@ export function apply(ctx) {
   }
 
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

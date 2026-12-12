@@ -39,6 +39,7 @@ window.__ModuleLoader__.load({
     const SAFETY_POLL_ACTIVE_MS = 30_000
     /** On-demand turn outline for one expanded card. */
     const OUTLINE_ROUTE = '/plugins/dsh-radar/outline'
+    const REPLY_PATH = '/plugins/dsh-radar/reply'
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-radar/toolcall'
     /** Board -> root overlay: show this pending approval menu. */
@@ -73,6 +74,13 @@ window.__ModuleLoader__.load({
         notifyQuestion: '等待回答',
         notifyPlan: '等待确认计划',
         notifyDone: '任务已完成',
+        replyTitle: '直接在当前会话里回复（不切换页面）',
+        replyPlaceholder: '输入消息，⌘/Ctrl + Enter 发送',
+        replySend: '发送',
+        replyHint: '发送到该会话',
+        replySending: '发送中…',
+        replySent: '已发送',
+        replyFailed: '发送失败（会话可能已结束或正在处理）',
         statusApprovalTitle: '等待批准，需要放行',
         statusPlanTitle: '等待确认计划',
         statusQuestionTitle: '等待回答',
@@ -233,6 +241,13 @@ window.__ModuleLoader__.load({
         notifyQuestion: 'Waiting for your answer',
         notifyPlan: 'Plan needs review',
         notifyDone: 'Task finished',
+        replyTitle: 'Reply in this session without switching pages',
+        replyPlaceholder: 'Type a message; ⌘/Ctrl + Enter sends',
+        replySend: 'Send',
+        replyHint: 'Delivered to that session',
+        replySending: 'Sending…',
+        replySent: 'Sent',
+        replyFailed: 'Could not send (session may be finished or busy)',
         statusApprovalTitle: 'Waiting for approval',
         statusPlanTitle: 'Waiting for plan confirmation',
         statusQuestionTitle: 'Waiting for an answer',
@@ -1255,6 +1270,31 @@ window.__ModuleLoader__.load({
         textOverflow: 'ellipsis',
         textAlign: 'right',
       },
+      replyBox: {
+        marginTop: '8px',
+        padding: '8px',
+        borderRadius: '8px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+      },
+      replyInput: {
+        width: '100%',
+        boxSizing: 'border-box',
+        resize: 'vertical',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        fontSize: '12px',
+        lineHeight: 1.5,
+        padding: '6px 8px',
+        color: 'var(--dsw-alias-label-primary)',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '6px',
+      },
+      replyActions: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' },
+      replyHint: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)' },
       summary: {
         fontSize: '12.5px',
         color: 'var(--dsw-alias-label-secondary)',
@@ -1826,6 +1866,9 @@ window.__ModuleLoader__.load({
       const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
+      const [replyOpen, setReplyOpen] = useState(false)
+      const [replyText, setReplyText] = useState('')
+      const [replyState, setReplyState] = useState('idle')
       const moveByKey = event => {
         if (event.altKey !== true) return
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -1869,6 +1912,28 @@ window.__ModuleLoader__.load({
       }, [expanded, outline])
       const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > STALL_MS
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
+      const sendReply = async () => {
+        const text = replyText.trim()
+        if (text === '' || replyState === 'busy') return
+        setReplyState('busy')
+        try {
+          const response = await fetch(REPLY_PATH, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ session: row.id, text }),
+          })
+          if (!response.ok) {
+            setReplyState('error')
+            return
+          }
+          setReplyText('')
+          setReplyState('sent')
+        } catch {
+          setReplyState('error')
+        }
+      }
+
       const metaParts = []
       if (row.cwd) metaParts.push(shortPath(row.cwd))
       if (extras !== undefined && extras.messageCount > 0) metaParts.push(`${extras.messageCount} ${t('turnsPrefix')}`)
@@ -1935,6 +2000,13 @@ window.__ModuleLoader__.load({
             style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
             onClick: () => onOpen(row.id),
           }, t('open')),
+          replyOpen || row.running === true || row.status !== undefined && pendingKind(row.status) !== undefined
+            ? h('button', {
+              style: { ...S.subtleButton, padding: '3px 9px', fontSize: '12px' },
+              title: t('replyTitle'),
+              onClick: () => setReplyOpen(open => !open),
+            }, '↩')
+            : null,
           typeof onSnooze === 'function'
             ? h('button', {
               style: { ...S.subtleButton, padding: '3px 7px', fontSize: '12px' },
@@ -1957,6 +2029,36 @@ window.__ModuleLoader__.load({
           title: summary,
         }, summary),
       ),
+      replyOpen
+        ? h('div', { style: S.replyBox },
+          h('textarea', {
+            style: S.replyInput,
+            value: replyText,
+            rows: 2,
+            placeholder: t('replyPlaceholder'),
+            onChange: event => { setReplyText(event.target.value); setReplyState('idle') },
+            onKeyDown: event => {
+              if (event.key === 'Enter' && (event.metaKey === true || event.ctrlKey === true)) {
+                event.preventDefault()
+                void sendReply()
+              }
+            },
+          }),
+          h('div', { style: S.replyActions },
+            h('span', { style: S.replyHint }, replyState === 'error'
+              ? t('replyFailed')
+              : replyState === 'sent'
+                ? t('replySent')
+                : replyState === 'busy'
+                  ? t('replySending')
+                  : t('replyHint')),
+            h('button', {
+              style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
+              disabled: replyState === 'busy' || replyText.trim() === '',
+              onClick: () => void sendReply(),
+            }, t('replySend')),
+          ))
+        : null,
       row.extrasError !== undefined
         ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
         : null,
