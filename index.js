@@ -1,5 +1,5 @@
 /**
- * Host half of dsh-session-board.
+ * Host half of dsh-radar.
  *
  * The board needs one thing the browser half cannot get by itself: a
  * summary/outline of sessions it has never opened. Projections are
@@ -16,16 +16,16 @@
 
 import { createHash } from 'node:crypto'
 
-export const name = 'session-board'
+export const name = 'radar'
 
 /** The Web server is the only required dependency; sessionQuery is probed lazily. */
 export const inject = ['webServer']
 
-const ROUTE_PATH = '/plugins/dsh-session-board/sessions'
+const ROUTE_PATH = '/plugins/dsh-radar/sessions'
 /** On-demand lookup of one Tool call, for the approval detail card. */
-const TOOLCALL_PATH = '/plugins/dsh-session-board/toolcall'
+const TOOLCALL_PATH = '/plugins/dsh-radar/toolcall'
 /** On-demand turn outline for one expanded card (the list stays lean). */
-const OUTLINE_PATH = '/plugins/dsh-session-board/outline'
+const OUTLINE_PATH = '/plugins/dsh-radar/outline'
 /** Argument text kept for the approval detail card. */
 const MAX_TOOLCALL_ARGUMENTS = 6_000
 /** How long a folded session stays reusable; the panel polls slowly. */
@@ -326,7 +326,7 @@ export function apply(ctx) {
     }
   })()
   if (raw === undefined || typeof raw.register !== 'function') {
-    ctx.logger?.warn?.('session-board: no web server; the board route stays unmounted')
+    ctx.logger?.warn?.('radar: no web server; the board route stays unmounted')
     return
   }
 
@@ -439,7 +439,7 @@ export function apply(ctx) {
           res.end(JSON.stringify({ error: error.message }))
           return
         }
-        ctx.logger?.warn?.(`session-board: route failed: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(`radar: route failed: ${error instanceof Error ? error.message : String(error)}`)
         res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
         res.end(JSON.stringify({ error: 'internal' }))
       }
@@ -483,7 +483,7 @@ export function apply(ctx) {
         }
         writeJsonWithEtag(req, res, JSON.stringify(found))
       } catch (error) {
-        ctx.logger?.warn?.(`session-board: toolcall route failed: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(`radar: toolcall route failed: ${error instanceof Error ? error.message : String(error)}`)
         res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
         res.end(JSON.stringify({ error: 'internal' }))
       }
@@ -527,7 +527,7 @@ export function apply(ctx) {
         const outline = Array.isArray(value.outline) ? value.outline : []
         writeJsonWithEtag(req, res, JSON.stringify({ session: sessionId, outline }))
       } catch (error) {
-        ctx.logger?.warn?.(`session-board: outline route failed: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(`radar: outline route failed: ${error instanceof Error ? error.message : String(error)}`)
         res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
         res.end(JSON.stringify({ error: 'internal' }))
       }
@@ -539,5 +539,5 @@ export function apply(ctx) {
     return () => {
       for (const dispose of disposals) dispose?.()
     }
-  }, 'session-board: routes')
+  }, 'radar: routes')
 }

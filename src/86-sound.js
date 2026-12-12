@@ -103,7 +103,7 @@
       }
     }
 
-    const DONE_NOTIFY_KEY = 'dsh-session-board:notify-done'
+    const DONE_NOTIFY_KEY = 'dsh-radar:notify-done'
     function doneNotifyEnabled() {
       try {
         return window.localStorage.getItem(DONE_NOTIFY_KEY) !== '0'

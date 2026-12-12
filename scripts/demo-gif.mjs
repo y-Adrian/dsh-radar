@@ -93,12 +93,12 @@ const group = (y, title, count, cardsSvg, alert = '') => [
 
 const frame1 = frame([
   header(),
-  chips([['全部工作区 4', true], ['dsh-session-board 3'], ['canvas 1']]),
+  chips([['全部工作区 4', true], ['dsh-radar 3'], ['canvas 1']]),
   group(124, '进行中', 2,
     card({ y: 134, tone: 'info', label: '运行中', title: '竞品调研', meta: '/w/market · 8 轮 · 更新 2m', summary: 'DAG 调度器调研：对比 Airflow、Dagster 的失败重试策略。' }) +
     card({ y: 214, tone: 'info', label: '运行中', title: '修复登录页样式', meta: '/w/app · 3 轮 · 更新 5m', summary: '复现 375px 宽度下的按钮换行问题，并补一条回归用例。' })),
   group(304, '待你处理', 1,
-    card({ y: 314, tone: 'warn', label: '等待批准', title: '发布准备', meta: '/w/dsh-session-board · 12 轮', summary: 'npm pack 自检后推送 v0.4.0：等待 Bash 批准执行 git push。' }) +
+    card({ y: 314, tone: 'warn', label: '等待批准', title: '发布准备', meta: '/w/dsh-radar · 12 轮', summary: 'npm pack 自检后推送 v0.4.0：等待 Bash 批准执行 git push。' }) +
     rect(14, 396, W - 28, 76, C.warnBg, 10, C.warn) +
     text(26, 416, 11.5, C.warn, '等待批准', 600) +
     text(76, 416, 11.5, C.text, 'Bash', 600) +
@@ -113,12 +113,12 @@ const frame1 = frame([
 
 const frame2 = frame([
   header(),
-  chips([['全部工作区 4', true], ['dsh-session-board 3'], ['canvas 1'], ['批准只读 (1)', false, C.info]]),
+  chips([['全部工作区 4', true], ['dsh-radar 3'], ['canvas 1'], ['批准只读 (1)', false, C.info]]),
   group(124, '进行中', 2,
     card({ y: 134, tone: 'info', label: '运行中', title: '竞品调研', meta: '/w/market · 8 轮 · 更新 2m', summary: 'DAG 调度器调研：对比 Airflow、Dagster 的失败重试策略。' }) +
     card({ y: 214, tone: 'info', label: '运行中', title: '修复登录页样式', meta: '/w/app · 3 轮 · 更新 5m', summary: '复现 375px 宽度下的按钮换行问题，并补一条回归用例。' })),
   group(304, '待你处理', 1,
-    card({ y: 314, tone: 'warn', label: '等待批准', title: '发布准备', meta: '/w/dsh-session-board · 12 轮', summary: 'npm pack 自检后推送 v0.4.0：等待 Bash 批准执行 git push。' }) +
+    card({ y: 314, tone: 'warn', label: '等待批准', title: '发布准备', meta: '/w/dsh-radar · 12 轮', summary: 'npm pack 自检后推送 v0.4.0：等待 Bash 批准执行 git push。' }) +
     rect(14, 396, W - 28, 76, C.warnBg, 10, C.warn) +
     text(26, 416, 11.5, C.warn, '等待批准', 600) +
     text(76, 416, 11.5, C.text, 'Bash', 600) +
@@ -136,12 +136,12 @@ const frame2 = frame([
 
 const frame3 = frame([
   header(),
-  chips([['全部工作区 4', true], ['dsh-session-board 3'], ['canvas 1']]),
+  chips([['全部工作区 4', true], ['dsh-radar 3'], ['canvas 1']]),
   group(124, '进行中', 2,
     card({ y: 134, tone: 'info', label: '运行中', title: '竞品调研', meta: '/w/market · 8 轮 · 更新 2m', summary: 'DAG 调度器调研：对比 Airflow、Dagster 的失败重试策略。' }) +
     card({ y: 214, tone: 'info', label: '运行中', title: '修复登录页样式', meta: '/w/app · 3 轮 · 更新 5m', summary: '复现 375px 宽度下的按钮换行问题，并补一条回归用例。' })),
   group(304, '已完成', 2,
-    card({ y: 314, tone: 'ok', label: '已完成', title: '发布准备', meta: '/w/dsh-session-board · 13 轮 · 更新 now', summary: 'v0.4.0 已推送：0.4.0 tarball 自检通过，演示 GIF 已更新。' }) +
+    card({ y: 314, tone: 'ok', label: '已完成', title: '发布准备', meta: '/w/dsh-radar · 13 轮 · 更新 now', summary: 'v0.4.0 已推送：0.4.0 tarball 自检通过，演示 GIF 已更新。' }) +
     card({ y: 396, tone: 'ok', label: '已完成', title: 'README 校对', meta: '/w/docs · 6 轮 · 更新 1h', summary: '校对安装步骤与截图链接，尚无未读。' })),
   rect(14, 486, W - 28, 44, C.okBg, 10, C.ok),
   text(26, 506, 11.5, C.ok, '批准已完成 · 该会话继续执行，卡片自动移入「已完成」', 600),

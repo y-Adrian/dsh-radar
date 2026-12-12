@@ -2,8 +2,8 @@
     /* CFS-inspired ordering                                            */
     /* ---------------------------------------------------------------- */
 
-    const SCHED_KEY = 'dsh-session-board:sched'
-    const ZOOM_KEY = 'dsh-session-board:zoom'
+    const SCHED_KEY = 'dsh-radar:sched'
+    const ZOOM_KEY = 'dsh-radar:zoom'
     const ZOOM_MIN = 0.75
     const ZOOM_MAX = 1.4
     /** 5 % per click: fine grained enough to fit narrow sidebars. */
@@ -36,8 +36,8 @@
     /* Kanban view (borrowed from Vibe Kanban's session board)          */
     /* ---------------------------------------------------------------- */
 
-    const KANBAN_KEY = 'dsh-session-board:kanban'
-    const COLLAPSE_KEY = 'dsh-session-board:collapsed'
+    const KANBAN_KEY = 'dsh-radar:kanban'
+    const COLLAPSE_KEY = 'dsh-radar:collapsed'
     // A dragged column is a personal override, not a truth claim: after half an
     // hour the session snaps back to its real state so the board cannot lie.
     const KANBAN_OVERRIDE_TTL_MS = 30 * 60 * 1000

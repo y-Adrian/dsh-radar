@@ -57,7 +57,7 @@ const ctx = {
 }
 run.apply({ ...ctx, get: () => undefined, inject: (names, fn) => fn({ effect (fn) { run.effects.push(fn) } }), effect: (fn) => run.effects.push(fn) })
 
-const alertReg = registrations.find(r => r.id === 'session-board-approval-alert')
+const alertReg = registrations.find(r => r.id === 'radar-approval-alert')
 if (!alertReg) { console.error('NO ALERT REG', registrations.map(r => r.id)); process.exit(1) }
 const Alert = alertReg.component
 

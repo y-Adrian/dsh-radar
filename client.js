@@ -1,12 +1,12 @@
 /**
- * Browser half of dsh-session-board — the cross-session dispatch board.
+ * Browser half of dsh-radar — the cross-session dispatch board.
  *
  * Data comes from two places:
  *  - live UI status from the framework hook seats (`useSessions`,
  *    `useSessionStatus`): running state, the pending interaction awaiting the
  *    user (approval / question), and completion-unread;
  *  - persisted summaries and user-message outlines from the Host route
- *    `/plugins/dsh-session-board/sessions` (a cross-session projection read is
+ *    `/plugins/dsh-radar/sessions` (a cross-session projection read is
  *    unsupported, so the Host folds the logs).
  *
  * The board is read-only. It never answers, approves or stops anything: it
@@ -14,18 +14,18 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-session-board',
+  id: 'dsh-radar',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useEffect, useMemo, useRef, useState } = React
 
-    const NS = 'session-board.board'
-    const PANEL_ID = 'session-board'
-    const ROUTE = '/plugins/dsh-session-board/sessions'
+    const NS = 'radar.board'
+    const PANEL_ID = 'radar'
+    const ROUTE = '/plugins/dsh-radar/sessions'
 
-    const SIDEBAR_TAB_ID = 'session-board'
-    const SIDEBAR_TAB_KIND = 'sessionBoard'
+    const SIDEBAR_TAB_ID = 'radar'
+    const SIDEBAR_TAB_KIND = 'radar'
     /**
      * The board refreshes from pushes, not from a timer: session activity
      * arrives through the client session list (updatedAt/running), and one
@@ -38,13 +38,13 @@ window.__ModuleLoader__.load({
     /** Same safety net while anything runs: a dropped push must not stall the board. */
     const SAFETY_POLL_ACTIVE_MS = 30_000
     /** On-demand turn outline for one expanded card. */
-    const OUTLINE_ROUTE = '/plugins/dsh-session-board/outline'
+    const OUTLINE_ROUTE = '/plugins/dsh-radar/outline'
     /** On-demand Tool call lookup for the approval detail menu. */
-    const TOOLCALL_ROUTE = '/plugins/dsh-session-board/toolcall'
+    const TOOLCALL_ROUTE = '/plugins/dsh-radar/toolcall'
     /** Board -> root overlay: show this pending approval menu. */
-    const MENU_EVENT = 'dsh-session-board:approval-menu'
+    const MENU_EVENT = 'dsh-radar:approval-menu'
     /** Root overlay -> board: close the approval menu. */
-    const MENU_CLOSE_EVENT = 'dsh-session-board:approval-menu-close'
+    const MENU_CLOSE_EVENT = 'dsh-radar:approval-menu-close'
 
     const DICTS = {
       zh: {
@@ -430,9 +430,9 @@ window.__ModuleLoader__.load({
     }
 
 
-    const FINISHED_KEY = 'dsh-session-board:finished'
-    const SNOOZE_KEY = 'dsh-session-board:snooze'
-    const WORKSPACE_KEY = 'dsh-session-board:workspace'
+    const FINISHED_KEY = 'dsh-radar:finished'
+    const SNOOZE_KEY = 'dsh-radar:snooze'
+    const WORKSPACE_KEY = 'dsh-radar:workspace'
     const SNOOZE_MS = 30 * 60_000
     const FINISHED_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -492,7 +492,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** '' = all workspaces; otherwise a path leaf like "dsh-session-board". */
+    /** '' = all workspaces; otherwise a path leaf like "dsh-radar". */
     function loadWorkspace() {
       try {
         const raw = window.localStorage.getItem(WORKSPACE_KEY)
@@ -723,8 +723,8 @@ window.__ModuleLoader__.load({
     /* CFS-inspired ordering                                            */
     /* ---------------------------------------------------------------- */
 
-    const SCHED_KEY = 'dsh-session-board:sched'
-    const ZOOM_KEY = 'dsh-session-board:zoom'
+    const SCHED_KEY = 'dsh-radar:sched'
+    const ZOOM_KEY = 'dsh-radar:zoom'
     const ZOOM_MIN = 0.75
     const ZOOM_MAX = 1.4
     /** 5 % per click: fine grained enough to fit narrow sidebars. */
@@ -757,8 +757,8 @@ window.__ModuleLoader__.load({
     /* Kanban view (borrowed from Vibe Kanban's session board)          */
     /* ---------------------------------------------------------------- */
 
-    const KANBAN_KEY = 'dsh-session-board:kanban'
-    const COLLAPSE_KEY = 'dsh-session-board:collapsed'
+    const KANBAN_KEY = 'dsh-radar:kanban'
+    const COLLAPSE_KEY = 'dsh-radar:collapsed'
     // A dragged column is a personal override, not a truth claim: after half an
     // hour the session snaps back to its real state so the board cannot lie.
     const KANBAN_OVERRIDE_TTL_MS = 30 * 60 * 1000
@@ -3044,7 +3044,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const DONE_NOTIFY_KEY = 'dsh-session-board:notify-done'
+    const DONE_NOTIFY_KEY = 'dsh-radar:notify-done'
     function doneNotifyEnabled() {
       try {
         return window.localStorage.getItem(DONE_NOTIFY_KEY) !== '0'
@@ -3162,7 +3162,7 @@ window.__ModuleLoader__.load({
         const locale = ctx.get('locale')
         const bound = locale !== undefined && typeof locale.bind === 'function' ? locale.bind(NS) : key => key
         if (locale !== undefined && typeof locale.register === 'function') {
-          ctx.effect(() => locale.register(NS, DICTS), 'session-board: dictionaries')
+          ctx.effect(() => locale.register(NS, DICTS), 'radar: dictionaries')
         }
 
         const openSession = sessionId => {
@@ -3235,14 +3235,14 @@ window.__ModuleLoader__.load({
               priority: 'extension',
               title: () => bound('navLabel'),
               guide: [{
-                id: 'session-board.guide',
+                id: 'radar.guide',
                 order: 60,
                 title: () => bound('title'),
                 description: () => bound('guideHint'),
                 icon: BoardIcon,
               }],
             })
-            if (typeof scope.effect === 'function') scope.effect(register, 'session-board: sidebar tab type')
+            if (typeof scope.effect === 'function') scope.effect(register, 'radar: sidebar tab type')
             else register()
           })
         } catch {
@@ -3259,13 +3259,13 @@ window.__ModuleLoader__.load({
             ctx.slots.inject(slot, register)
           } catch (error) {
             // A future DSH may rename slots; keep the rest of the plugin alive.
-            console.warn('[dsh-session-board] cannot mount into', slot, error)
+            console.warn('[dsh-radar] cannot mount into', slot, error)
           }
         }
 
         mount('conversation.session.header.actions', () => ctx.slots.register({
           name: 'conversation.session.header.actions',
-          id: 'session-board',
+          id: 'radar',
           order: 90,
           locale: NS,
           inject: () => ({ openSidebar }),
@@ -3284,13 +3284,13 @@ window.__ModuleLoader__.load({
         }, BoardPage))
         mount('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
-          id: 'session-board-approval-menu',
+          id: 'radar-approval-menu',
           order: 55,
           locale: NS,
         }, ApprovalMenuOverlay))
         mount('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
-          id: 'session-board-approval-alert',
+          id: 'radar-approval-alert',
           order: 80,
           locale: NS,
         }, ApprovalAlert))

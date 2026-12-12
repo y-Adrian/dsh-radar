@@ -43,7 +43,7 @@ run.apply({
   inject: (n, f) => f({ effect (fn) { run.effects.push(fn) } }),
   effect: fn => run.effects.push(fn),
 })
-const main = regs.find(r => r.name === 'main' && r.key === 'session-board')
+const main = regs.find(r => r.name === 'main' && r.key === 'radar')
 const sessions = { phase: 'ready', ids: ['A', 'B'], byId: { A: { displayTitle: 'alpha-task', cwd: '/w', updatedAt: 1000 }, B: { displayTitle: 'beta-task', cwd: '/w', updatedAt: 2000 } } }
 const statuses = new Map([['A', { running: true }], ['B', { running: true }]])
 const t = key => key

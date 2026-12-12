@@ -51,7 +51,7 @@ run.inject = []
 run.effects = []
 run.apply({ ...ctx, get: () => undefined, inject: (names, fn) => fn(scope), effect: (fn) => run.effects.push(fn) })
 
-const main = registrations.find(r => r.name === 'main' && r.key === 'session-board')
+const main = registrations.find(r => r.name === 'main' && r.key === 'radar')
 console.log('REG KEYS', registrations.map(r => Object.keys(r).join('+')))
 if (!main) { console.error('NO MAIN REG'); process.exit(1) }
 
@@ -151,7 +151,7 @@ console.log('answers sent:', JSON.stringify(answered), '(expect ["rejected","all
 // --- scenario 2: finished-but-unopened local marker keeps the row visible ---
 const renderWithStorage = storage => {
   globalThis.window.localStorage = {
-    getItem: key => (key === 'dsh-session-board:finished' ? JSON.stringify(storage) : null),
+    getItem: key => (key === 'dsh-radar:finished' ? JSON.stringify(storage) : null),
     setItem: () => {},
   }
   const tree = main.component(props)

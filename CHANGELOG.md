@@ -1,9 +1,15 @@
 # Changelog
 
+## 0.4.1 — 2026-12-12
+
+- 更名：`dsh-session-board` → **`dsh-radar`**（雷达 / 调度台）。包名、宿主路由
+  （`/plugins/dsh-radar/*`）、客户端模块 id、面板与侧栏 tab id、localStorage 键
+  全部换成 `dsh-radar` 前缀；旧版本地状态不再复用（相当于重置面板偏好）。
+
 ## 0.4.0 — 2026-12-12
 
 - 列表精简：会话回复不再内联每张卡片的轮次提纲，只带 `outlineCount`；新增
-  `GET /plugins/dsh-session-board/outline`，卡片首次展开时按需拉取并缓存。
+  `GET /plugins/dsh-radar/outline`，卡片首次展开时按需拉取并缓存。
 - 工作区过滤：头部 chips 按 cwd 末段分组过滤队列，选择持久化到 localStorage。
 - 搁置：卡片 ⏸ 隐藏 30 分钟，头部「恢复搁置 (n)」一次恢复，到期自动回来。
 - 批量批准：只读工具（read / glob / grep / list / search）的待批准请求可批量批准，

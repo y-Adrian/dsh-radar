@@ -82,16 +82,16 @@ function makeReq (method, url, body) {
 const counters = { observe: 0, readSession: 0, disposed: 0, listed: 0 }
 const { ctx, routes } = makeCtx(counters)
 mod.apply(ctx)
-const sessionsRoute = routes.find(route => route.path === '/plugins/dsh-session-board/sessions')
-const toolcallRoute = routes.find(route => route.path === '/plugins/dsh-session-board/toolcall')
-const outlineRoute = routes.find(route => route.path === '/plugins/dsh-session-board/outline')
+const sessionsRoute = routes.find(route => route.path === '/plugins/dsh-radar/sessions')
+const toolcallRoute = routes.find(route => route.path === '/plugins/dsh-radar/toolcall')
+const outlineRoute = routes.find(route => route.path === '/plugins/dsh-radar/outline')
 if (sessionsRoute === undefined || toolcallRoute === undefined || outlineRoute === undefined) {
   console.error('FAIL  routes not registered')
   process.exit(1)
 }
 
 const res = makeRes()
-await sessionsRoute.handler(makeReq('POST', '/plugins/dsh-session-board/sessions', { ids: ['S1', 'S2'], known: {} }), res)
+await sessionsRoute.handler(makeReq('POST', '/plugins/dsh-radar/sessions', { ids: ['S1', 'S2'], known: {} }), res)
 if (res.code !== 200) {
   console.error('FAIL  sessions route status', res.code, res.body)
   process.exit(1)
@@ -111,14 +111,14 @@ if (payload.sessions[0].outlineCount !== 1 || payload.sessions[1].outlineCount !
   process.exit(1)
 }
 const outlineRes = makeRes()
-await outlineRoute.handler(makeReq('GET', '/plugins/dsh-session-board/outline?session=S1'), outlineRes)
+await outlineRoute.handler(makeReq('GET', '/plugins/dsh-radar/outline?session=S1'), outlineRes)
 const outlinePayload = JSON.parse(outlineRes.body)
 if (outlineRes.code !== 200 || !Array.isArray(outlinePayload.outline) || outlinePayload.outline.length !== 1 || outlinePayload.outline[0].prompt !== 'hello') {
   console.error('FAIL  outline route is wrong:', outlineRes.code, outlineRes.body)
   process.exit(1)
 }
 const missingOutline = makeRes()
-await outlineRoute.handler(makeReq('GET', '/plugins/dsh-session-board/outline?session=NOPE'), missingOutline)
+await outlineRoute.handler(makeReq('GET', '/plugins/dsh-radar/outline?session=NOPE'), missingOutline)
 if (missingOutline.code !== 404) {
   console.error('FAIL  unknown session must be 404, got', missingOutline.code)
   process.exit(1)
@@ -147,7 +147,7 @@ if (counters.disposed !== 2) {
 
 // Tool-call lookup uses the same point read.
 const toolRes = makeRes()
-await toolcallRoute.handler(makeReq('GET', '/plugins/dsh-session-board/toolcall?session=S1&call=c1'), toolRes)
+await toolcallRoute.handler(makeReq('GET', '/plugins/dsh-radar/toolcall?session=S1&call=c1'), toolRes)
 if (toolRes.code !== 200) {
   console.error('FAIL  toolcall status', toolRes.code, toolRes.body)
   process.exit(1)
@@ -166,9 +166,9 @@ if (counters.observe !== 3 || counters.readSession !== 0) {
 const fallback = { observe: 0, readSession: 0, disposed: 0, listed: 0 }
 const { ctx: fallbackCtx, routes: fallbackRoutes } = makeCtx(fallback, false)
 mod.apply(fallbackCtx)
-const fallbackRoute = fallbackRoutes.find(route => route.path === '/plugins/dsh-session-board/sessions')
+const fallbackRoute = fallbackRoutes.find(route => route.path === '/plugins/dsh-radar/sessions')
 const fallbackRes = makeRes()
-await fallbackRoute.handler(makeReq('POST', '/plugins/dsh-session-board/sessions', { ids: ['S1'], known: {} }), fallbackRes)
+await fallbackRoute.handler(makeReq('POST', '/plugins/dsh-radar/sessions', { ids: ['S1'], known: {} }), fallbackRes)
 if (fallbackRes.code !== 200 || JSON.parse(fallbackRes.body).sessions[0].firstPrompt !== 'hello') {
   console.error('FAIL  readSession fallback broke:', fallbackRes.body)
   process.exit(1)
@@ -180,7 +180,7 @@ if (fallback.readSession !== 1 || fallback.observe !== 0) {
 
 // GET without ids uses the listing as the only enumeration source.
 const getRes = makeRes()
-await sessionsRoute.handler(makeReq('GET', '/plugins/dsh-session-board/sessions'), getRes)
+await sessionsRoute.handler(makeReq('GET', '/plugins/dsh-radar/sessions'), getRes)
 const listed = JSON.parse(getRes.body)
 if (getRes.code !== 200 || listed.sessions.length !== 2) {
   console.error('FAIL  GET enumeration is wrong:', getRes.code, getRes.body)

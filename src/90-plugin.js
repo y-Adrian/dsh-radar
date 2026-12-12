@@ -8,7 +8,7 @@
         const locale = ctx.get('locale')
         const bound = locale !== undefined && typeof locale.bind === 'function' ? locale.bind(NS) : key => key
         if (locale !== undefined && typeof locale.register === 'function') {
-          ctx.effect(() => locale.register(NS, DICTS), 'session-board: dictionaries')
+          ctx.effect(() => locale.register(NS, DICTS), 'radar: dictionaries')
         }
 
         const openSession = sessionId => {
@@ -81,14 +81,14 @@
               priority: 'extension',
               title: () => bound('navLabel'),
               guide: [{
-                id: 'session-board.guide',
+                id: 'radar.guide',
                 order: 60,
                 title: () => bound('title'),
                 description: () => bound('guideHint'),
                 icon: BoardIcon,
               }],
             })
-            if (typeof scope.effect === 'function') scope.effect(register, 'session-board: sidebar tab type')
+            if (typeof scope.effect === 'function') scope.effect(register, 'radar: sidebar tab type')
             else register()
           })
         } catch {
@@ -105,13 +105,13 @@
             ctx.slots.inject(slot, register)
           } catch (error) {
             // A future DSH may rename slots; keep the rest of the plugin alive.
-            console.warn('[dsh-session-board] cannot mount into', slot, error)
+            console.warn('[dsh-radar] cannot mount into', slot, error)
           }
         }
 
         mount('conversation.session.header.actions', () => ctx.slots.register({
           name: 'conversation.session.header.actions',
-          id: 'session-board',
+          id: 'radar',
           order: 90,
           locale: NS,
           inject: () => ({ openSidebar }),
@@ -130,13 +130,13 @@
         }, BoardPage))
         mount('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
-          id: 'session-board-approval-menu',
+          id: 'radar-approval-menu',
           order: 55,
           locale: NS,
         }, ApprovalMenuOverlay))
         mount('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
-          id: 'session-board-approval-alert',
+          id: 'radar-approval-alert',
           order: 80,
           locale: NS,
         }, ApprovalAlert))

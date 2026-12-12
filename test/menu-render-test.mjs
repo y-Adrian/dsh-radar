@@ -54,7 +54,7 @@ run.apply({
   inject: (n, f) => f({ effect (fn) { run.effects.push(fn) } }),
   effect: fn => run.effects.push(fn),
 })
-const overlay = registrations.find(r => r.id === 'session-board-approval-menu').component
+const overlay = registrations.find(r => r.id === 'radar-approval-menu').component
 const t = key => key
 
 const render = () => {
@@ -67,7 +67,7 @@ const render = () => {
 
 render() // mount: registers the MENU_EVENT listener
 const approval = { key: 'k1', toolName: 'Bash', callId: 'c1', answerable: true, answer: async () => {} }
-fakeWindow.dispatchEvent({ type: 'dsh-session-board:approval-menu', detail: { approval, sessionId: 'A', sessionTitle: 'alpha', anchor: { left: 10, top: 10, right: 100, bottom: 40 }, anchorElement: null } })
+fakeWindow.dispatchEvent({ type: 'dsh-radar:approval-menu', detail: { approval, sessionId: 'A', sessionTitle: 'alpha', anchor: { left: 10, top: 10, right: 100, bottom: 40 }, anchorElement: null } })
 render()
 await new Promise(resolve => setImmediate(resolve))
 let tree = render()

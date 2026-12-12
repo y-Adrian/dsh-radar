@@ -1,4 +1,4 @@
-# dsh-session-board
+# dsh-radar
 
 跨会话调度台：DSH 右侧边栏的一个面板，把所有会话当成一条工作队列来管理。
 
@@ -23,14 +23,14 @@
   头部会出现「批准只读 (n)」，第一次点击只进入「确认批准」，第二次才真正下发；
   写文件、执行命令、联网的请求永远不会被批量批准。
 - **完成提示**：会话跑完但尚未查看时播放一声较柔和的提示音；浏览器里设置
-  `localStorage['dsh-session-board:notify-done'] = '0'` 可关闭。
+  `localStorage['dsh-radar:notify-done'] = '0'` 可关闭。
 - **隐私**：面板只展示每条会话的首条提问、最后一条回答与轮数，不把消息正文搬进面板；
   这些摘要在本机由 `sessionQuery` 折叠产生。
 
 ## 安装
 
 ```sh
-dsh plugin --profile desktop add /path/to/dsh-session-board
+dsh plugin --profile desktop add /path/to/dsh-radar
 ```
 
 刷新 Web 界面后，从顶部会话头部的「调度台」按钮或右侧边栏标签页打开。
@@ -38,13 +38,13 @@ dsh plugin --profile desktop add /path/to/dsh-session-board
 ## 工作方式
 
 - 宿主（`index.js`）注册三条需登录的路由：
-  - `POST /plugins/dsh-session-board/sessions`：接收 `{ ids, known }`，用
+  - `POST /plugins/dsh-radar/sessions`：接收 `{ ids, known }`，用
     `sessionQuery.observeSession` 点读（按持久化 revision 缓存，冷会话未变更不读盘）折叠
     会话日志，返回摘要、首问、末答、消息/轮数、轮次提纲；`known` 里的 `updatedAt`
     与本插件上次折叠的 `updatedAt` 一致时直接复用（不读盘、不列目录）；只有空 id 列表（GET 枚举）才列一次语料。
-  - `GET /plugins/dsh-session-board/toolcall?session=&call=`：按需取某次工具调用的参数，
+  - `GET /plugins/dsh-radar/toolcall?session=&call=`：按需取某次工具调用的参数，
     用于批准卡片的中文转译，参数值按隐私上限截断。
-  - `GET /plugins/dsh-session-board/outline?session=`：按需取某次会议的轮次提纲
+  - `GET /plugins/dsh-radar/outline?session=`：按需取某次会议的轮次提纲
     （列表回复只带 `outlineCount`），卡片第一次展开时才拉，取到后留在本地缓存。
 - 客户端（`client.js`，由 `src/` 拼接构建）以 slots 方式挂载：`main` 面板、右侧边栏标签页、
   会话头部入口、两个 `shell.overlay`（批准菜单与提醒弹窗）。
@@ -58,14 +58,14 @@ dsh plugin --profile desktop add /path/to/dsh-session-board
 
 | 键 | 用途 |
 | --- | --- |
-| `dsh-session-board:kanban` | 手动归类（含时间戳，30 分钟过期） |
-| `dsh-session-board:collapsed` | 分组折叠状态 |
-| `dsh-session-board:zoom` | 面板缩放 |
-| `dsh-session-board:sched` | 优先级、虚拟运行时间、累计执行时间 |
-| `dsh-session-board:finished` | 已完成但未查看的标记 |
-| `dsh-session-board:snooze` | 搁置的会话与到期时间（30 分钟） |
-| `dsh-session-board:workspace` | 当前选中的工作区过滤 |
-| `dsh-session-board:notify-done` | 设为 `0` 关闭完成提示音 |
+| `dsh-radar:kanban` | 手动归类（含时间戳，30 分钟过期） |
+| `dsh-radar:collapsed` | 分组折叠状态 |
+| `dsh-radar:zoom` | 面板缩放 |
+| `dsh-radar:sched` | 优先级、虚拟运行时间、累计执行时间 |
+| `dsh-radar:finished` | 已完成但未查看的标记 |
+| `dsh-radar:snooze` | 搁置的会话与到期时间（30 分钟） |
+| `dsh-radar:workspace` | 当前选中的工作区过滤 |
+| `dsh-radar:notify-done` | 设为 `0` 关闭完成提示音 |
 
 ## 测试与发布自检
 

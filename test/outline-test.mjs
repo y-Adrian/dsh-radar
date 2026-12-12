@@ -31,7 +31,7 @@ globalThis.document = { addEventListener () {}, removeEventListener () {} }
 globalThis.setInterval = () => 0
 globalThis.clearInterval = () => {}
 globalThis.fetch = async (url) => {
-  if (String(url).includes('/plugins/dsh-session-board/outline')) {
+  if (String(url).includes('/plugins/dsh-radar/outline')) {
     outlineFetches += 1
     return {
       ok: true,

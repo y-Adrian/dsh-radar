@@ -83,9 +83,9 @@
     }
 
 
-    const FINISHED_KEY = 'dsh-session-board:finished'
-    const SNOOZE_KEY = 'dsh-session-board:snooze'
-    const WORKSPACE_KEY = 'dsh-session-board:workspace'
+    const FINISHED_KEY = 'dsh-radar:finished'
+    const SNOOZE_KEY = 'dsh-radar:snooze'
+    const WORKSPACE_KEY = 'dsh-radar:workspace'
     const SNOOZE_MS = 30 * 60_000
     const FINISHED_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -145,7 +145,7 @@
       }
     }
 
-    /** '' = all workspaces; otherwise a path leaf like "dsh-session-board". */
+    /** '' = all workspaces; otherwise a path leaf like "dsh-radar". */
     function loadWorkspace() {
       try {
         const raw = window.localStorage.getItem(WORKSPACE_KEY)

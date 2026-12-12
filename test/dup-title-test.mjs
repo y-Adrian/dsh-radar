@@ -51,7 +51,7 @@ run.inject = []
 run.effects = []
 run.apply({ ...ctx, get: () => undefined, inject: (names, fn) => fn(scope), effect: (fn) => run.effects.push(fn) })
 
-const main = registrations.find(r => r.name === 'main' && r.key === 'session-board')
+const main = registrations.find(r => r.name === 'main' && r.key === 'radar')
 console.log('REG KEYS', registrations.map(r => Object.keys(r).join('+')))
 if (!main) { console.error('NO MAIN REG'); process.exit(1) }
 

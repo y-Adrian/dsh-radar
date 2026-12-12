@@ -1,6 +1,6 @@
 // A session that stops running with unread output plays a softer completion
 // tone once; the notice can be turned off with localStorage
-// dsh-session-board:notify-done = "0".
+// dsh-radar:notify-done = "0".
 import fs from 'node:fs'
 import { resolveReact } from './react-env.mjs'
 
@@ -40,7 +40,7 @@ globalThis.window = {
   AudioContext: FakeAudioContext,
   addEventListener () {},
   removeEventListener () {},
-  localStorage: { getItem: key => (key === 'dsh-session-board:notify-done' ? notifyDone : (key in store ? store[key] : null)), setItem: (key, value) => { store[key] = value } },
+  localStorage: { getItem: key => (key === 'dsh-radar:notify-done' ? notifyDone : (key in store ? store[key] : null)), setItem: (key, value) => { store[key] = value } },
 }
 globalThis.document = { addEventListener () {}, removeEventListener () {} }
 globalThis.setInterval = () => 0

@@ -27,7 +27,7 @@ const sessions = { phase: 'ready', ids: ['A', 'B', 'C'], byId: {
   C: { displayTitle: 'gamma-idle', cwd: '/w', updatedAt: 3000, blank: false },
 } }
 const statuses = new Map([['A', { running: true }], ['B', { running: false, pendingInteraction: { kind: 'approval' } }], ['C', { running: false }]])
-globalThis.__ls = { 'dsh-session-board:collapsed': '{"done":true}' }
+globalThis.__ls = { 'dsh-radar:collapsed': '{"done":true}' }
 const t = key => (ctx.dicts && ctx.dicts.zh && ctx.dicts.zh[key] !== undefined ? ctx.dicts.zh[key] : key)
 const props = { t, useSessions: sel => sel(sessions), useSessionStatus: sel => sel(statuses), openSession: () => {}, sessionId: 'A' }
 const tree = ctx.main.component(props)
@@ -54,7 +54,7 @@ const doneSection = sections[0]
 const dropped = []
 try {
   doneSection.props.onDrop({ preventDefault () {}, dataTransfer: { getData: () => 'A' } })
-  dropped.push(JSON.parse(globalThis.__ls['dsh-session-board:kanban'] || '{}'))
+  dropped.push(JSON.parse(globalThis.__ls['dsh-radar:kanban'] || '{}'))
 } catch (error) { dropped.push(String(error && error.message)) }
 console.log('drag drop saved:', JSON.stringify(dropped[0]))
 console.log('card texts:', JSON.stringify(labels))
@@ -73,12 +73,12 @@ const renderFlat = () => {
   walk2(ctx.main.component(props))
   return texts2.join(' | ')
 }
-globalThis.__ls = { 'dsh-session-board:kanban': JSON.stringify({ A: { column: 'done', at: 0 } }) }
+globalThis.__ls = { 'dsh-radar:kanban': JSON.stringify({ A: { column: 'done', at: 0 } }) }
 const expired = renderFlat()
 console.log('expired override ignored:', expired.includes('kanbanDoing | 1'), '| no manual tag:', !expired.includes('manualTag'))
-globalThis.__ls = { 'dsh-session-board:kanban': JSON.stringify({ A: { column: 'done', at: Date.now() } }) }
+globalThis.__ls = { 'dsh-radar:kanban': JSON.stringify({ A: { column: 'done', at: Date.now() } }) }
 const active = renderFlat()
 console.log('active override applied:', active.includes('kanbanDone | 1'), '| manual tag shown:', active.includes('manualTag'))
-globalThis.__ls = { 'dsh-session-board:collapsed': JSON.stringify({ review: true }) }
+globalThis.__ls = { 'dsh-radar:collapsed': JSON.stringify({ review: true }) }
 const collapsedAlert = renderFlat()
 console.log('collapsed review keeps an alert badge:', collapsedAlert.includes('⚠ 1'))

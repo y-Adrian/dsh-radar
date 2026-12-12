@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Session Board",
+    "title": "Radar Board",
     "description": "A cross-session dispatch board in the right sidebar. It puts every session you are running, every session waiting for you (approval, plan review, question, finished-unread) and every idle session into one ready queue with priorities and CFS-style virtual runtime, one click away from its conversation; a finished session stays in the queue marked done until you open it. Each session row carries an extractive summary (first request, last answer, turn count) and an outline index of its user messages, searchable from the board, so you can decide which conversation to open next without opening all of them. A new approval request plays a short chime instead of floating a card. Priority: waiting approval > plan review > waiting answer > finished unread, then lowest virtual runtime first. The plugin only reads session metadata and (through the Host) session logs; it never sends a message, approves anything, or stops a run on your behalf.",
     "detail": "docs/plugin-details.md"
   }

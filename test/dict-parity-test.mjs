@@ -1,5 +1,5 @@
 // The inline dictionary must be complete in every language: a missing English
-// key silently falls back to a raw `session-board.board.*` id in the UI.
+// key silently falls back to a raw `radar.board.*` id in the UI.
 import fs from 'node:fs'
 import { resolveReact } from './react-env.mjs'
 

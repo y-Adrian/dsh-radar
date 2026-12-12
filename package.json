@@ -1,6 +1,6 @@
 {
-  "name": "dsh-session-board",
-  "version": "0.4.0",
+  "name": "dsh-radar",
+  "version": "0.4.1",
   "type": "module",
   "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
   "exports": {
@@ -44,7 +44,7 @@
   "keywords": [
     "dsh-plugin",
     "dispatch",
-    "session-board",
+    "radar",
     "queue",
     "kanban"
   ],
