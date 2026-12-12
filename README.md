@@ -1,6 +1,6 @@
 # dsh-radar
 
-[English](README.en.md)
+[English](README.en.md) · [插件介绍页](https://y-adrian.github.io/dsh-radar/) · [更新日志](CHANGELOG.md)
 
 跨会话调度台：DSH 右侧边栏的一个面板，把所有会话当成一条工作队列来管理。
 

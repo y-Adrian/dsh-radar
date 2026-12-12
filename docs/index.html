@@ -105,6 +105,25 @@ dsh plugin update dsh-radar-board</pre>
     <div class="item"><b>隐私</b><span>只展示首条提问、最后一条回答与轮数，不把消息正文搬进面板。</span></div>
   </div>
 
+  <h2>为什么需要它</h2>
+  <p class="tag" style="margin-top:0">DSH 自带的会话列表一次只回答「当前这个会话在做什么」。同时开着几个会话、几个子代理时，要判断「谁在跑、谁被批准卡住、谁已经完成待我看」只能逐个点开——这就是反复查找和漏看审批的来源。Radar 把同一台机器上的所有会话汇成一条队列，告诉你先看谁、再看谁。</p>
+
+  <h2>工作原理与隐私</h2>
+  <div class="grid">
+    <div class="item"><b>只读汇总</b><span>宿主持有一个只读接口，按需读取各会话日志的摘要字段（标题、轮次、首问、末答、用量、等待中的交互），不修改任何会话。</span></div>
+    <div class="item"><b>不搬正文</b><span>面板里不展示完整对话；提纲和最近消息都是点开后才按需拉取有限条目。</span></div>
+    <div class="item"><b>本地运行</b><span>宿主的接口与 DSH 同进程、走本地鉴权，不向外部服务上报任何数据。</span></div>
+    <div class="item"><b>权限可审</b><span>批准前先看到工具、命令、路径与权限分类；批量批准只限只读工具，危险操作永远单独确认。</span></div>
+  </div>
+
+  <h2>常见问题</h2>
+  <div class="grid">
+    <div class="item"><b>会拖慢 DSH 吗？</b><span>列表宿主只读缓存，客户端只拉最近 200 条日志的摘要；提纲、时间线、工具参数都是点开才加载。</span></div>
+    <div class="item"><b>支持哪些语言？</b><span>中文和英文。界面跟随 DSH 的全局语言设置，其他语言回退英文。</span></div>
+    <div class="item"><b>怎么卸载？</b><span><code>dsh plugin remove dsh-radar-board</code>，重启 DSH 即可。</span></div>
+    <div class="item"><b>和内置任务板的关系？</b><span>Radar 专注「跨会话调度与审批」；内置任务板负责工作流图与团队任务，两者可以同时用。</span></div>
+  </div>
+
   <div class="cta" style="margin-top:34px">
     <a class="btn primary" id="detail" href="./plugin-details.zh.md">查看完整说明</a>
   </div>
@@ -113,6 +132,7 @@ dsh plugin update dsh-radar-board</pre>
     <span>MIT License</span>
     <a id="repo-link" href="https://github.com/y-Adrian/dsh-radar">源码仓库</a>
     <a href="./plugin-details.md">English</a>
+    <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">更新日志</a>
   </footer>
 </div>
 <script>
