@@ -40,6 +40,8 @@
 
 ## 安装
 
+> 已发布 npm：`dsh-radar-board@0.4.2`。新版本发布后 24 小时内，`dsh plugin add` 需要显式写版本（如 `dsh-radar-board@0.4.2`），满 24 小时后可省略版本号。
+
 ```sh
 # 1) npm 渠道（发布 npm 之后）
 dsh plugin --profile desktop add dsh-radar-board
