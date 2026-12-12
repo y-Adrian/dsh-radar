@@ -5,7 +5,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 jobs:
@@ -24,3 +24,12 @@ jobs:
       - run: npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +3 > /tmp/release-notes.md
+          gh release create "${{ github.ref_name }}" \
+            --title "dsh-radar ${GITHUB_REF_NAME#v}" \
+            --notes-file /tmp/release-notes.md \
+            --verify-tag

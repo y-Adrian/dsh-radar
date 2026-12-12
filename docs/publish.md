@@ -13,7 +13,9 @@ npm version patch   # 或 minor / major，会改 package.json 并打本地 tag
 git push origin main --tags
 ```
 
-推送 `v*` tag 后，[`.github/workflows/release.yml`](../.github/workflows/release.yml) 会：安装依赖 → 语法检查 → 跑全部测试 → `npm publish --access public --provenance`。
+推送 `v*` tag 后，[`.github/workflows/release.yml`](../.github/workflows/release.yml) 会：安装依赖 → 语法检查 → 跑全部测试 → `npm publish --access public --provenance` → 用 CHANGELOG 第一个版本的条目 **自动创建 GitHub Release**（`Latest` 自动指向最新版本）。
+
+> 若某个版本当初没打 tag（例如 0.4.6 是手动发布），可以补一个 tag 再手动建 release：`gh release create v0.4.6 --title "dsh-radar 0.4.6" --notes-file <(...)`；用 GitHub API 创建 tag（而不是 `git push`）不会触发发布流水线，避免重复发布。
 
 要点：
 
