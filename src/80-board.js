@@ -418,6 +418,7 @@
                     onDragStart: startDrag,
                     onDragEnd: endDrag,
                     manual: manualColumn(row),
+                    now,
                     column: column.id,
                     onMove: moveTo,
                   }),

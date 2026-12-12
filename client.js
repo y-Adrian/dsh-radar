@@ -67,6 +67,8 @@ window.__ModuleLoader__.load({
         statusUnread: '已完成',
         statusRunning: '运行中',
         statusIdle: '空闲',
+        stallTag: '卡住?',
+        stallTitle: '运行中但 15 分钟没有日志更新，可能卡住或等待外部输入',
         statusApprovalTitle: '等待批准，需要放行',
         statusPlanTitle: '等待确认计划',
         statusQuestionTitle: '等待回答',
@@ -220,6 +222,8 @@ window.__ModuleLoader__.load({
         statusUnread: 'Done',
         statusRunning: 'Running',
         statusIdle: 'Idle',
+        stallTag: 'Stalled?',
+        stallTitle: 'Running but no log update for 15 minutes; it may be stuck',
         statusApprovalTitle: 'Waiting for approval',
         statusPlanTitle: 'Waiting for plan confirmation',
         statusQuestionTitle: 'Waiting for an answer',
@@ -386,6 +390,8 @@ window.__ModuleLoader__.load({
       const days = Math.floor(hours / 24)
       return `${days}d`
     }
+
+    const STALL_MS = 15 * 60_000
 
     function pendingKind(status) {
       if (status === undefined || status.pendingInteraction === undefined) return undefined
@@ -1206,6 +1212,18 @@ window.__ModuleLoader__.load({
         minWidth: 0,
         flex: 1,
       },
+      stallTag: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '0 6px',
+        lineHeight: '18px',
+        borderRadius: '999px',
+        border: '1px solid rgba(169,84,14,0.4)',
+        color: '#A9540E',
+        background: '#FDF0E6',
+        whiteSpace: 'nowrap',
+      },
       runTime: {
         flex: '0 0 52px',
         width: '52px',
@@ -1795,7 +1813,7 @@ window.__ModuleLoader__.load({
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const moveByKey = event => {
@@ -1839,6 +1857,7 @@ window.__ModuleLoader__.load({
         void load()
         return () => { cancelled = true }
       }, [expanded, outline])
+      const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > STALL_MS
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const metaParts = []
       if (row.cwd) metaParts.push(shortPath(row.cwd))
@@ -1879,6 +1898,7 @@ window.__ModuleLoader__.load({
           'data-runtime': formatRunTime(sched.runMsOf(row.id)),
           ref: node => registerRunClock(row.id, node),
         }, `⏱ ${formatRunTime(sched.runMsOf(row.id))}`),
+        stalled ? h('span', { style: S.stallTag, title: t('stallTitle') }, t('stallTag')) : null,
         h(PriorityPicker, { row, sched, t }),
       ),
       h('div', {
@@ -3125,6 +3145,7 @@ window.__ModuleLoader__.load({
                     onDragStart: startDrag,
                     onDragEnd: endDrag,
                     manual: manualColumn(row),
+                    now,
                     column: column.id,
                     onMove: moveTo,
                   }),

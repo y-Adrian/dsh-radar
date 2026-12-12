@@ -51,7 +51,7 @@
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const moveByKey = event => {
@@ -95,6 +95,7 @@
         void load()
         return () => { cancelled = true }
       }, [expanded, outline])
+      const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > STALL_MS
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const metaParts = []
       if (row.cwd) metaParts.push(shortPath(row.cwd))
@@ -135,6 +136,7 @@
           'data-runtime': formatRunTime(sched.runMsOf(row.id)),
           ref: node => registerRunClock(row.id, node),
         }, `⏱ ${formatRunTime(sched.runMsOf(row.id))}`),
+        stalled ? h('span', { style: S.stallTag, title: t('stallTitle') }, t('stallTag')) : null,
         h(PriorityPicker, { row, sched, t }),
       ),
       h('div', {

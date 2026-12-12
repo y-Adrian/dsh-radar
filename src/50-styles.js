@@ -162,6 +162,18 @@
         minWidth: 0,
         flex: 1,
       },
+      stallTag: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '0 6px',
+        lineHeight: '18px',
+        borderRadius: '999px',
+        border: '1px solid rgba(169,84,14,0.4)',
+        color: '#A9540E',
+        background: '#FDF0E6',
+        whiteSpace: 'nowrap',
+      },
       runTime: {
         flex: '0 0 52px',
         width: '52px',

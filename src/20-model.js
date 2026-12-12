@@ -30,6 +30,8 @@
       return `${days}d`
     }
 
+    const STALL_MS = 15 * 60_000
+
     function pendingKind(status) {
       if (status === undefined || status.pendingInteraction === undefined) return undefined
       const kind = status.pendingInteraction.kind
