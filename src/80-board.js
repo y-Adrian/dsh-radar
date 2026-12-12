@@ -28,6 +28,10 @@
       const [snooze, setSnooze] = useState(loadSnooze)
       const [now, setNow] = useState(Date.now())
       const [armed, setArmed] = useState(false)
+      const [selectedId, setSelectedId] = useState('')
+      const searchRef = useRef(null)
+      const selectedRef = useRef('')
+      const visibleRef = useRef([])
       // Locally remembered "finished, not opened yet" markers. completionUnread
       // covers background Sessions; this also keeps a Session that finishes in
       // the main view (or whose unread flag never flips) until it is opened.
@@ -204,6 +208,7 @@
           style: S.input,
           value: query,
           placeholder: t('searchPlaceholder'),
+          ref: searchRef,
           onChange: event => setQuery(event.target.value),
         }),
       )
@@ -358,6 +363,56 @@
         column,
         items: matching.filter(row => columnOf(row) === column.id),
       }))
+      const visibleIds = groups.reduce((all, group) => all.concat(group.items.map(row => row.id)), [])
+      selectedRef.current = selectedId
+      visibleRef.current = visibleIds
+      useEffect(() => {
+        if (selectedId !== '' && visibleIds.indexOf(selectedId) === -1) setSelectedId('')
+      }, [selectedId, visibleIds.join('|')])
+      useEffect(() => {
+        const inField = target => {
+          if (target === null || target === undefined || typeof target !== 'object') return false
+          const tag = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable === true
+        }
+        const handler = event => {
+          if (event.metaKey === true || event.ctrlKey === true || event.altKey === true) return
+          const ids = visibleRef.current
+          if (event.key === '/' && inField(event.target) !== true) {
+            event.preventDefault()
+            const node = searchRef.current
+            if (node !== null && typeof node.focus === 'function') {
+              node.focus()
+              if (typeof node.select === 'function') node.select()
+            }
+            return
+          }
+          if (inField(event.target) === true) {
+            if (event.key === 'Escape') setSelectedId('')
+            return
+          }
+          if (event.key === 'j' || event.key === 'k') {
+            event.preventDefault()
+            if (ids.length === 0) return
+            const at = ids.indexOf(selectedRef.current)
+            const next = event.key === 'j'
+              ? (at < 0 ? 0 : Math.min(ids.length - 1, at + 1))
+              : (at < 0 ? ids.length - 1 : Math.max(0, at - 1))
+            setSelectedId(ids[next])
+            return
+          }
+          if (event.key === 'Enter') {
+            const at = ids.indexOf(selectedRef.current)
+            if (at < 0) return
+            event.preventDefault()
+            openRow(ids[at])
+            return
+          }
+          if (event.key === 'Escape') setSelectedId('')
+        }
+        window.addEventListener('keydown', handler)
+        return () => window.removeEventListener('keydown', handler)
+      }, [])
       const shown = groups.reduce((sum, group) => sum + group.items.length, 0)
       const listSection = shown === 0
         ? h('div', { style: S.empty }, sessions !== undefined && sessions.phase === 'ready' ? t('queueEmpty') : t('loading'))
@@ -406,6 +461,8 @@
                     row,
                     rank: rankById.get(row.id) || 0,
                     current: row.id === sessionId,
+                    selected: row.id === selectedId,
+                    selected: row.id === selectedId,
                     sched,
                     t,
                     query,
@@ -432,6 +489,7 @@
 
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
+        h('div', { style: S.schedHint }, t('keysHint')),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'

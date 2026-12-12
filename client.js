@@ -189,6 +189,7 @@ window.__ModuleLoader__.load({
         prioLowest: '最低',
         prioHint: '从左到右：最高 → 最低；点击色点设置优先级，越高 CFS 虚拟运行时间增长越慢、排得越靠前',
         prioOrder: '色点顺序：左 = 最高，右 = 最低（红 → 橙 → 黄 → 蓝 → 灰）',
+        keysHint: '快捷键：j/k 选择，Enter 打开，/ 搜索，Esc 取消',
         schedHint: '顺序按 CFS 虚拟运行时间：跑得越久越靠后，高优先级增长更慢，新建会话从最小 vruntime 起步；等待中的会话不累积虚拟时间。优先级色点左起最高、右至最低。',
         kanbanDoing: '进行中',
         kanbanReview: '待你处理',
@@ -344,6 +345,7 @@ window.__ModuleLoader__.load({
         prioLowest: 'Lowest',
         prioHint: 'Left to right: highest -> lowest; click a dot to set the priority. Higher burns CFS virtual run time slower, so it sorts earlier',
         prioOrder: 'Dot order: left = highest, right = lowest (red -> orange -> yellow -> blue -> grey)',
+        keysHint: 'Keys: j/k select, Enter open, / search, Esc clear',
         schedHint: 'Ordered by CFS virtual run time: the longer it ran the later it sorts, higher priority accrues slower, and a new session starts at the smallest vruntime; waiting sessions accrue nothing. Priority dots read highest (left) to lowest (right).',
         kanbanDoing: 'Doing',
         kanbanReview: 'Needs you',
@@ -1813,7 +1815,7 @@ window.__ModuleLoader__.load({
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const moveByKey = event => {
@@ -1870,6 +1872,9 @@ window.__ModuleLoader__.load({
           ...(hovered ? S.cardHover : null),
           background: current || hovered ? 'var(--dsw-alias-bg-layer-2)' : S.card.background,
           borderColor: row.priority <= 1 ? TONE[row.priority === 0 ? 'danger' : 'warn'] : undefined,
+          cursor: draggable === true ? 'grab' : undefined,
+          outline: focused || selected ? '2px solid var(--dsw-alias-border-accent, #4150B8)' : 'none',
+          outlineOffset: focused || selected ? '2px' : undefined,
         },
         onMouseEnter: () => setHovered(true),
         onMouseLeave: () => setHovered(false),
@@ -1882,9 +1887,6 @@ window.__ModuleLoader__.load({
         draggable: draggable === true,
         onDragStart: draggable === true ? event => onDragStart(event, row.id) : undefined,
         onDragEnd: draggable === true ? event => onDragEnd(event, row.id) : undefined,
-        cursor: draggable === true ? 'grab' : undefined,
-        outline: focused ? '2px solid var(--dsw-alias-border-accent, #4150B8)' : 'none',
-        outlineOffset: focused ? '2px' : undefined,
       },
       h('div', { style: narrow === true ? { ...S.rowHead, flexWrap: 'wrap', rowGap: '6px' } : S.rowHead },
         h(StatusPill, { label, tone: label.tone }),
@@ -2755,6 +2757,10 @@ window.__ModuleLoader__.load({
       const [snooze, setSnooze] = useState(loadSnooze)
       const [now, setNow] = useState(Date.now())
       const [armed, setArmed] = useState(false)
+      const [selectedId, setSelectedId] = useState('')
+      const searchRef = useRef(null)
+      const selectedRef = useRef('')
+      const visibleRef = useRef([])
       // Locally remembered "finished, not opened yet" markers. completionUnread
       // covers background Sessions; this also keeps a Session that finishes in
       // the main view (or whose unread flag never flips) until it is opened.
@@ -2931,6 +2937,7 @@ window.__ModuleLoader__.load({
           style: S.input,
           value: query,
           placeholder: t('searchPlaceholder'),
+          ref: searchRef,
           onChange: event => setQuery(event.target.value),
         }),
       )
@@ -3085,6 +3092,56 @@ window.__ModuleLoader__.load({
         column,
         items: matching.filter(row => columnOf(row) === column.id),
       }))
+      const visibleIds = groups.reduce((all, group) => all.concat(group.items.map(row => row.id)), [])
+      selectedRef.current = selectedId
+      visibleRef.current = visibleIds
+      useEffect(() => {
+        if (selectedId !== '' && visibleIds.indexOf(selectedId) === -1) setSelectedId('')
+      }, [selectedId, visibleIds.join('|')])
+      useEffect(() => {
+        const inField = target => {
+          if (target === null || target === undefined || typeof target !== 'object') return false
+          const tag = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
+          return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable === true
+        }
+        const handler = event => {
+          if (event.metaKey === true || event.ctrlKey === true || event.altKey === true) return
+          const ids = visibleRef.current
+          if (event.key === '/' && inField(event.target) !== true) {
+            event.preventDefault()
+            const node = searchRef.current
+            if (node !== null && typeof node.focus === 'function') {
+              node.focus()
+              if (typeof node.select === 'function') node.select()
+            }
+            return
+          }
+          if (inField(event.target) === true) {
+            if (event.key === 'Escape') setSelectedId('')
+            return
+          }
+          if (event.key === 'j' || event.key === 'k') {
+            event.preventDefault()
+            if (ids.length === 0) return
+            const at = ids.indexOf(selectedRef.current)
+            const next = event.key === 'j'
+              ? (at < 0 ? 0 : Math.min(ids.length - 1, at + 1))
+              : (at < 0 ? ids.length - 1 : Math.max(0, at - 1))
+            setSelectedId(ids[next])
+            return
+          }
+          if (event.key === 'Enter') {
+            const at = ids.indexOf(selectedRef.current)
+            if (at < 0) return
+            event.preventDefault()
+            openRow(ids[at])
+            return
+          }
+          if (event.key === 'Escape') setSelectedId('')
+        }
+        window.addEventListener('keydown', handler)
+        return () => window.removeEventListener('keydown', handler)
+      }, [])
       const shown = groups.reduce((sum, group) => sum + group.items.length, 0)
       const listSection = shown === 0
         ? h('div', { style: S.empty }, sessions !== undefined && sessions.phase === 'ready' ? t('queueEmpty') : t('loading'))
@@ -3133,6 +3190,8 @@ window.__ModuleLoader__.load({
                     row,
                     rank: rankById.get(row.id) || 0,
                     current: row.id === sessionId,
+                    selected: row.id === selectedId,
+                    selected: row.id === selectedId,
                     sched,
                     t,
                     query,
@@ -3159,6 +3218,7 @@ window.__ModuleLoader__.load({
 
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
+        h('div', { style: S.schedHint }, t('keysHint')),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'

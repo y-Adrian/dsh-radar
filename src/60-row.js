@@ -51,7 +51,7 @@
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const moveByKey = event => {
@@ -108,6 +108,9 @@
           ...(hovered ? S.cardHover : null),
           background: current || hovered ? 'var(--dsw-alias-bg-layer-2)' : S.card.background,
           borderColor: row.priority <= 1 ? TONE[row.priority === 0 ? 'danger' : 'warn'] : undefined,
+          cursor: draggable === true ? 'grab' : undefined,
+          outline: focused || selected ? '2px solid var(--dsw-alias-border-accent, #4150B8)' : 'none',
+          outlineOffset: focused || selected ? '2px' : undefined,
         },
         onMouseEnter: () => setHovered(true),
         onMouseLeave: () => setHovered(false),
@@ -120,9 +123,6 @@
         draggable: draggable === true,
         onDragStart: draggable === true ? event => onDragStart(event, row.id) : undefined,
         onDragEnd: draggable === true ? event => onDragEnd(event, row.id) : undefined,
-        cursor: draggable === true ? 'grab' : undefined,
-        outline: focused ? '2px solid var(--dsw-alias-border-accent, #4150B8)' : 'none',
-        outlineOffset: focused ? '2px' : undefined,
       },
       h('div', { style: narrow === true ? { ...S.rowHead, flexWrap: 'wrap', rowGap: '6px' } : S.rowHead },
         h(StatusPill, { label, tone: label.tone }),
