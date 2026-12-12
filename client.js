@@ -58,6 +58,11 @@ window.__ModuleLoader__.load({
         zoomOut: '缩小',
         zoomIn: '放大',
         zoomReset: '重置缩放',
+        select: '选择',
+        selectHint: '进入批量选择，勾选卡片后一次性暂缓或调优先级',
+        batchSnooze: '批量暂缓',
+        batchCancel: '取消选择',
+        batchPrio: '优先级',
         exportQueue: '导出队列',
         exportCopied: '已复制',
         exportTitle: '调度台队列',
@@ -185,6 +190,10 @@ window.__ModuleLoader__.load({
         workspaceAll: '全部工作区',
         snoozeTitle: '搁置 30 分钟',
         snoozeRestore: '恢复搁置',
+        doneShow: '已完成',
+        doneHidden: '显示已完成',
+        doneClear: '清空已完成',
+        doneClearHint: '移除所有「已完成」标记，让卡片回到真实状态',
         batchReadOnly: '批准只读',
         batchConfirm: '确认批准',
         batchTitle: '只读工具的待批准请求，可一次性批准',
@@ -236,6 +245,11 @@ window.__ModuleLoader__.load({
         zoomOut: 'Zoom out',
         zoomIn: 'Zoom in',
         zoomReset: 'Reset zoom',
+        select: 'Select',
+        selectHint: 'Pick cards and snooze or reprioritize them in one go',
+        batchSnooze: 'Snooze',
+        batchCancel: 'Cancel',
+        batchPrio: 'Priority',
         exportQueue: 'Export',
         exportCopied: 'Copied',
         exportTitle: 'Dispatch queue',
@@ -363,6 +377,10 @@ window.__ModuleLoader__.load({
         workspaceAll: 'All workspaces',
         snoozeTitle: 'Snooze 30 min',
         snoozeRestore: 'Unsnooze',
+        doneShow: 'Done',
+        doneHidden: 'Show done',
+        doneClear: 'Clear done',
+        doneClearHint: 'Remove every finished marker and fall back to the real status',
         batchReadOnly: 'Approve read-only',
         batchConfirm: 'Confirm approve',
         batchTitle: 'Pending approvals for read-only tools; approve them all at once',
@@ -443,6 +461,14 @@ function formatRunTime(ms) {
       if (hours < 24) return `${hours}h`
       const days = Math.floor(hours / 24)
       return `${days}d`
+    }
+
+    const SHOW_DONE_KEY = 'dsh-radar:show-done'
+    function loadShowDone() {
+      try { return window.localStorage.getItem(SHOW_DONE_KEY) !== '0' } catch { return true }
+    }
+    function storeShowDone(value) {
+      try { window.localStorage.setItem(SHOW_DONE_KEY, value ? '1' : '0') } catch { /* storage may be unavailable */ }
     }
 
     const STALL_KEY = 'dsh-radar:stall-minutes'
@@ -1279,6 +1305,19 @@ function formatRunTime(ms) {
       // Priority sits last on the title line. It has a fixed width, so anchoring
       // it to the right edge keeps the five slots at the same x in every row.
       rowHead: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 },
+      check: {
+        width: '16px',
+        height: '16px',
+        padding: 0,
+        borderRadius: '4px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'transparent',
+        color: '#fff',
+        fontSize: '11px',
+        lineHeight: 1,
+        cursor: 'pointer',
+        flex: '0 0 auto',
+      },
       pill: {
         fontSize: '11px',
         fontWeight: 600,
@@ -2017,7 +2056,7 @@ function formatRunTime(ms) {
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected, checkable, checked, onCheck } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const [replyOpen, setReplyOpen] = useState(false)
@@ -2120,6 +2159,13 @@ function formatRunTime(ms) {
         onDragEnd: draggable === true ? event => onDragEnd(event, row.id) : undefined,
       },
       h('div', { style: narrow === true ? { ...S.rowHead, flexWrap: 'wrap', rowGap: '6px' } : S.rowHead },
+        checkable === true
+          ? h('button', {
+            style: { ...S.check, ...(checked === true ? { background: TONE.info, borderColor: TONE.info, color: '#fff' } : null) },
+            title: t('selectHint'),
+            onClick: event => { event.stopPropagation(); if (typeof onCheck === 'function') onCheck() },
+          }, checked === true ? '✓' : '')
+          : null,
         h(StatusPill, { label, tone: label.tone }),
         narrow === true ? null : h('span', { style: S.rank }, `#${rank}`),
         h('span', { style: S.rowTitle, title: row.title }, row.title),
@@ -3054,6 +3100,7 @@ function formatRunTime(ms) {
       // the main view (or whose unread flag never flips) until it is opened.
       const finishedRef = useRef(loadFinished())
       const [finished, setFinished] = useState(finishedRef.current)
+      const [showDone, setShowDone] = useState(loadShowDone)
       const runningRef = useRef(new Map())
       const unreadRef = useRef(new Map())
       useEffect(() => {
@@ -3129,7 +3176,8 @@ function formatRunTime(ms) {
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
-      const matching = useMemo(() => ordered.filter(row => matches(row, query)), [ordered, query])
+      const finishedCount = ordered.filter(row => row.finished === true).length
+      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || row.finished !== true)), [ordered, query, showDone])
 
       // Desktop reminder: while the tab is hidden, raise a system notification
       // when a background Session starts waiting for you or just finished.
@@ -3156,6 +3204,14 @@ function formatRunTime(ms) {
       }, [rows])
 
       const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
+      const clearFinished = () => {
+        finishedRef.current = {}
+        setFinished({})
+        storeFinished({})
+        runningRef.current.clear()
+        unreadRef.current.clear()
+      }
+      const toggleShowDone = () => setShowDone(previous => { const next = previous !== true; storeShowDone(next); return next })
 
       const openRow = id => {
         if (finishedRef.current[id] !== undefined) {
@@ -3172,6 +3228,8 @@ function formatRunTime(ms) {
 
       const [zoom, setZoom] = useState(loadZoom)
       const [alertsOpen, setAlertsOpen] = useState(false)
+      const [selecting, setSelecting] = useState(false)
+      const [picked, setPicked] = useState({})
       const [copied, setCopied] = useState(false)
       const copiedTimer = useRef(0)
       const [doneSound, setDoneSound] = useState(doneNotifyEnabled)
@@ -3457,6 +3515,17 @@ function formatRunTime(ms) {
         } catch { /* clipboard unavailable */ }
         fallback()
       }
+      const pickedIds = Object.keys(picked).filter(id => picked[id] === true)
+      const togglePick = id => setPicked(previous => ({ ...previous, [id]: previous[id] !== true }))
+      const exitSelect = () => { setSelecting(false); setPicked({}) }
+      const batchSnooze = () => {
+        for (const id of pickedIds) snoozeRow(id)
+        setPicked({})
+      }
+      const batchPriority = nice => {
+        for (const id of pickedIds) sched.set(id, nice)
+        setPicked({})
+      }
       const bar = h('div', { style: S.bar },
         h('button', {
           style: { ...S.chip, ...(workspace === '' ? S.chipActive : null) },
@@ -3474,6 +3543,37 @@ function formatRunTime(ms) {
             title: t('snoozeRestore'),
             onClick: clearSnooze,
           }, `⏸ ${t('snoozeRestore')} (${snoozedCount})`)
+          : null,
+        selecting
+          ? h('span', { style: { ...S.chip, borderColor: TONE.info, color: TONE.info } }, `${t('select')} ${pickedIds.length}`)
+          : null,
+        selecting && pickedIds.length > 0
+          ? h('button', { style: S.chip, title: t('batchSnooze'), onClick: batchSnooze }, `⏸ ${t('batchSnooze')}`)
+          : null,
+        selecting && pickedIds.length > 0
+          ? [
+            h('span', { key: 'prio', style: S.meta }, t('batchPrio')),
+            [1, 3, 4].map(level => h('button', {
+              key: `lvl${level}`,
+              style: { ...S.chip, padding: '1px 7px' },
+              onClick: () => batchPriority(level),
+            }, t(level === 1 ? 'prioHighest' : level === 3 ? 'prioMid' : 'prioLow'))),
+          ]
+          : null,
+        h('button', {
+          style: S.chip,
+          title: t('selectHint'),
+          onClick: () => (selecting ? exitSelect() : setSelecting(true)),
+        }, selecting ? `✓ ${t('batchCancel')}` : `☐ ${t('select')}`),
+        finishedCount > 0
+          ? h('button', {
+            style: { ...S.chip, ...(showDone ? null : { opacity: 0.6 }) },
+            title: t('doneShow'),
+            onClick: toggleShowDone,
+          }, `${showDone ? '◨' : '◻'} ${t('doneShow')} (${finishedCount})`)
+          : null,
+        finishedCount > 0
+          ? h('button', { style: S.chip, title: t('doneClearHint'), onClick: clearFinished }, `⌫ ${t('doneClear')}`)
           : null,
         h('button', {
           style: { ...S.chip, ...(copied ? { borderColor: '#1D7A3C', color: '#1D7A3C' } : null) },
@@ -3614,6 +3714,9 @@ function formatRunTime(ms) {
                     now,
                     column: column.id,
                     onMove: moveTo,
+                    checkable: selecting,
+                    checked: picked[row.id] === true,
+                    onCheck: () => togglePick(row.id),
                   }),
                   hint,
                   entry,

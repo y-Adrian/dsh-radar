@@ -37,6 +37,14 @@ function formatRunTime(ms) {
       return `${days}d`
     }
 
+    const SHOW_DONE_KEY = 'dsh-radar:show-done'
+    function loadShowDone() {
+      try { return window.localStorage.getItem(SHOW_DONE_KEY) !== '0' } catch { return true }
+    }
+    function storeShowDone(value) {
+      try { window.localStorage.setItem(SHOW_DONE_KEY, value ? '1' : '0') } catch { /* storage may be unavailable */ }
+    }
+
     const STALL_KEY = 'dsh-radar:stall-minutes'
     const STALL_CHOICES = [10, 15, 30]
     function stallMinutes() {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- **批量选择**：头部「选择」进入批量模式，卡片前出现勾选框，可一次「批量暂缓」或把优先级改成高/中/低。
+- **已完成归档**：「已完成 (n)」切换完成卡片显示/隐藏（偏好持久化），「清空已完成」移除所有完成标记。
+- 新增 `test/done-archive-test.mjs`、`test/batch-test.mjs`。
+
 ## 0.4.9
 
 - **搜索语法**：`@工作区`、`status:running|approval|question|plan|done|stalled`、`p:1-5`，过滤条件与自由词可组合。

@@ -123,6 +123,19 @@
       // Priority sits last on the title line. It has a fixed width, so anchoring
       // it to the right edge keeps the five slots at the same x in every row.
       rowHead: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 },
+      check: {
+        width: '16px',
+        height: '16px',
+        padding: 0,
+        borderRadius: '4px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'transparent',
+        color: '#fff',
+        fontSize: '11px',
+        lineHeight: 1,
+        cursor: 'pointer',
+        flex: '0 0 auto',
+      },
       pill: {
         fontSize: '11px',
         fontWeight: 600,

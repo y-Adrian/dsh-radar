@@ -37,6 +37,7 @@
       // the main view (or whose unread flag never flips) until it is opened.
       const finishedRef = useRef(loadFinished())
       const [finished, setFinished] = useState(finishedRef.current)
+      const [showDone, setShowDone] = useState(loadShowDone)
       const runningRef = useRef(new Map())
       const unreadRef = useRef(new Map())
       useEffect(() => {
@@ -112,7 +113,8 @@
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
-      const matching = useMemo(() => ordered.filter(row => matches(row, query)), [ordered, query])
+      const finishedCount = ordered.filter(row => row.finished === true).length
+      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || row.finished !== true)), [ordered, query, showDone])
 
       // Desktop reminder: while the tab is hidden, raise a system notification
       // when a background Session starts waiting for you or just finished.
@@ -139,6 +141,14 @@
       }, [rows])
 
       const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
+      const clearFinished = () => {
+        finishedRef.current = {}
+        setFinished({})
+        storeFinished({})
+        runningRef.current.clear()
+        unreadRef.current.clear()
+      }
+      const toggleShowDone = () => setShowDone(previous => { const next = previous !== true; storeShowDone(next); return next })
 
       const openRow = id => {
         if (finishedRef.current[id] !== undefined) {
@@ -155,6 +165,8 @@
 
       const [zoom, setZoom] = useState(loadZoom)
       const [alertsOpen, setAlertsOpen] = useState(false)
+      const [selecting, setSelecting] = useState(false)
+      const [picked, setPicked] = useState({})
       const [copied, setCopied] = useState(false)
       const copiedTimer = useRef(0)
       const [doneSound, setDoneSound] = useState(doneNotifyEnabled)
@@ -440,6 +452,17 @@
         } catch { /* clipboard unavailable */ }
         fallback()
       }
+      const pickedIds = Object.keys(picked).filter(id => picked[id] === true)
+      const togglePick = id => setPicked(previous => ({ ...previous, [id]: previous[id] !== true }))
+      const exitSelect = () => { setSelecting(false); setPicked({}) }
+      const batchSnooze = () => {
+        for (const id of pickedIds) snoozeRow(id)
+        setPicked({})
+      }
+      const batchPriority = nice => {
+        for (const id of pickedIds) sched.set(id, nice)
+        setPicked({})
+      }
       const bar = h('div', { style: S.bar },
         h('button', {
           style: { ...S.chip, ...(workspace === '' ? S.chipActive : null) },
@@ -457,6 +480,37 @@
             title: t('snoozeRestore'),
             onClick: clearSnooze,
           }, `⏸ ${t('snoozeRestore')} (${snoozedCount})`)
+          : null,
+        selecting
+          ? h('span', { style: { ...S.chip, borderColor: TONE.info, color: TONE.info } }, `${t('select')} ${pickedIds.length}`)
+          : null,
+        selecting && pickedIds.length > 0
+          ? h('button', { style: S.chip, title: t('batchSnooze'), onClick: batchSnooze }, `⏸ ${t('batchSnooze')}`)
+          : null,
+        selecting && pickedIds.length > 0
+          ? [
+            h('span', { key: 'prio', style: S.meta }, t('batchPrio')),
+            [1, 3, 4].map(level => h('button', {
+              key: `lvl${level}`,
+              style: { ...S.chip, padding: '1px 7px' },
+              onClick: () => batchPriority(level),
+            }, t(level === 1 ? 'prioHighest' : level === 3 ? 'prioMid' : 'prioLow'))),
+          ]
+          : null,
+        h('button', {
+          style: S.chip,
+          title: t('selectHint'),
+          onClick: () => (selecting ? exitSelect() : setSelecting(true)),
+        }, selecting ? `✓ ${t('batchCancel')}` : `☐ ${t('select')}`),
+        finishedCount > 0
+          ? h('button', {
+            style: { ...S.chip, ...(showDone ? null : { opacity: 0.6 }) },
+            title: t('doneShow'),
+            onClick: toggleShowDone,
+          }, `${showDone ? '◨' : '◻'} ${t('doneShow')} (${finishedCount})`)
+          : null,
+        finishedCount > 0
+          ? h('button', { style: S.chip, title: t('doneClearHint'), onClick: clearFinished }, `⌫ ${t('doneClear')}`)
           : null,
         h('button', {
           style: { ...S.chip, ...(copied ? { borderColor: '#1D7A3C', color: '#1D7A3C' } : null) },
@@ -597,6 +651,9 @@
                     now,
                     column: column.id,
                     onMove: moveTo,
+                    checkable: selecting,
+                    checked: picked[row.id] === true,
+                    onCheck: () => togglePick(row.id),
                   }),
                   hint,
                   entry,

@@ -51,7 +51,7 @@
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected, checkable, checked, onCheck } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const [replyOpen, setReplyOpen] = useState(false)
@@ -154,6 +154,13 @@
         onDragEnd: draggable === true ? event => onDragEnd(event, row.id) : undefined,
       },
       h('div', { style: narrow === true ? { ...S.rowHead, flexWrap: 'wrap', rowGap: '6px' } : S.rowHead },
+        checkable === true
+          ? h('button', {
+            style: { ...S.check, ...(checked === true ? { background: TONE.info, borderColor: TONE.info, color: '#fff' } : null) },
+            title: t('selectHint'),
+            onClick: event => { event.stopPropagation(); if (typeof onCheck === 'function') onCheck() },
+          }, checked === true ? '✓' : '')
+          : null,
         h(StatusPill, { label, tone: label.tone }),
         narrow === true ? null : h('span', { style: S.rank }, `#${rank}`),
         h('span', { style: S.rowTitle, title: row.title }, row.title),
