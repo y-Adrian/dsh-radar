@@ -24,6 +24,7 @@ const ORDER = [
   '60-row.js',
   '70-approval.js',
   '75-approval-ui.js',
+  '78-question.js',
   '80-board.js',
   '85-icon.js',
   '86-sound.js',

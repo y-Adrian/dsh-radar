@@ -74,6 +74,11 @@ window.__ModuleLoader__.load({
         statusRunningTitle: '正在运行',
         statusIdleTitle: '空闲，没有进行中的工作',
         approvalTitle: '批准请求',
+        questionOpen: '打开会话',
+        questionCustomPlaceholder: '其他回答（可选）',
+        questionSubmit: '提交回答',
+        questionSubmitting: '提交中…',
+        questionFailed: '提交失败：',
         approvalFallbackTool: '工具调用',
         approvalOpenHint: '查看工具参数',
         approvalSession: '会话',
@@ -222,6 +227,11 @@ window.__ModuleLoader__.load({
         statusRunningTitle: 'Running',
         statusIdleTitle: 'Idle, nothing in progress',
         approvalTitle: 'Approval request',
+        questionOpen: 'Open session',
+        questionCustomPlaceholder: 'Other answer (optional)',
+        questionSubmit: 'Send answer',
+        questionSubmitting: 'Sending…',
+        questionFailed: 'Failed to send:',
         approvalFallbackTool: 'Tool call',
         approvalOpenHint: 'Inspect tool arguments',
         approvalSession: 'Session',
@@ -1473,6 +1483,105 @@ window.__ModuleLoader__.load({
         cursor: 'pointer',
         transition: 'background 120ms ease, box-shadow 120ms ease',
       },
+      questionEntry: {
+        margin: '-2px 0 2px 26px',
+        border: '1px solid var(--dsw-alias-state-business-primary)',
+        borderLeftWidth: '3px',
+        background: 'var(--dsw-alias-bg-base)',
+        borderRadius: '10px',
+        padding: '8px 10px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        transition: 'background 120ms ease, box-shadow 120ms ease',
+      },
+      questionTop: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 },
+      questionCount: {
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        flex: '0 0 auto',
+      },
+      questionOpen: {
+        marginLeft: 'auto',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '11px',
+        lineHeight: '17px',
+        padding: '1px 8px',
+        borderRadius: '6px',
+        cursor: 'pointer',
+        flex: '0 0 auto',
+      },
+      questionBlock: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 },
+      questionHeader: {
+        fontSize: '10.5px',
+        fontWeight: 600,
+        color: 'var(--dsw-alias-label-tertiary)',
+        textTransform: 'uppercase',
+        letterSpacing: '0.02em',
+      },
+      questionText: {
+        fontSize: '12.5px',
+        fontWeight: 600,
+        color: 'var(--dsw-alias-label-primary)',
+        lineHeight: 1.45,
+      },
+      questionDetail: {
+        fontSize: '11.5px',
+        color: 'var(--dsw-alias-label-secondary)',
+        lineHeight: 1.4,
+        whiteSpace: 'pre-wrap',
+        maxHeight: '4.2em',
+        overflow: 'hidden',
+      },
+      questionOptions: { display: 'flex', flexWrap: 'wrap', gap: '6px' },
+      questionOption: {
+        fontFamily: 'inherit',
+        fontSize: '11.5px',
+        lineHeight: '18px',
+        padding: '1px 9px',
+        borderRadius: '999px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-secondary)',
+        cursor: 'pointer',
+        maxWidth: '100%',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      questionOptionOn: {
+        borderColor: 'var(--dsw-alias-state-business-primary)',
+        background: 'var(--dsw-alias-bg-business-weak, #EEF1FD)',
+        color: 'var(--dsw-alias-state-business-primary)',
+        fontWeight: 600,
+      },
+      questionInput: {
+        fontFamily: 'inherit',
+        fontSize: '11.5px',
+        padding: '2px 8px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        width: '100%',
+        boxSizing: 'border-box',
+      },
+      questionActions: { display: 'flex', justifyContent: 'flex-end', gap: '6px' },
+      questionSubmit: {
+        fontFamily: 'inherit',
+        fontSize: '11px',
+        lineHeight: '17px',
+        padding: '2px 10px',
+        borderRadius: '6px',
+        border: '1px solid rgba(65,80,184,0.45)',
+        background: '#EEF1FD',
+        color: '#4150B8',
+        cursor: 'pointer',
+        fontWeight: 600,
+      },
+      questionSubmitOff: { opacity: '0.45', cursor: 'not-allowed' },
       approvalHover: {
         background: 'var(--dsw-alias-bg-layer-2)',
         boxShadow: '0 2px 10px rgba(0, 0, 0, 0.08)',
@@ -2496,6 +2605,106 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /**
+     * One pending `ask_user_question` batch as a queue entry. The options are
+     * the asker's own labels, so answering here sends exactly what the
+     * composer would send: one structured batch covering every question.
+     */
+    function QuestionEntry(props) {
+      const { t, row, pending, onOpen } = props
+      const questions = Array.isArray(pending.questions) ? pending.questions : []
+      const [answers, setAnswers] = useState({})
+      const [drafts, setDrafts] = useState({})
+      const [busy, setBusy] = useState(false)
+      const [failure, setFailure] = useState('')
+      const [hovered, setHovered] = useState(false)
+      if (questions.length === 0) return null
+      const selectedOf = id => (Array.isArray(answers[id]) ? answers[id] : [])
+      const customOf = id => (typeof drafts[id] === 'string' ? drafts[id] : '')
+      const ready = questions.every(question => selectedOf(question.id).length > 0 || customOf(question.id).trim() !== '')
+      const toggle = (question, label) => setAnswers(current => {
+        const picked = Array.isArray(current[question.id]) ? current[question.id] : []
+        const next = question.multiSelect === true
+          ? (picked.includes(label) ? picked.filter(item => item !== label) : [...picked, label])
+          : [label]
+        return { ...current, [question.id]: next }
+      })
+      const submit = () => {
+        if (busy === true || ready !== true) return
+        const payload = { answers: questions.map(question => {
+          const entry = { id: question.id, selected: selectedOf(question.id) }
+          const custom = customOf(question.id).trim()
+          if (custom !== '') entry.custom = custom
+          return entry
+        }) }
+        setBusy(true)
+        setFailure('')
+        Promise.resolve(pending.answer(payload)).catch(error => {
+          setBusy(false)
+          setFailure(error instanceof Error ? error.message : String(error))
+        })
+      }
+      return h('div', {
+        style: { ...S.questionEntry, ...(hovered ? S.approvalHover : null) },
+        onMouseEnter: () => setHovered(true),
+        onMouseLeave: () => setHovered(false),
+      },
+      h('div', { style: S.questionTop },
+        h('span', { style: { ...S.statusPill, ...STATUS_STYLE.warn }, title: t('statusQuestionTitle') }, t('statusQuestion')),
+        h('span', { style: S.questionCount }, String(questions.length)),
+        onOpen !== undefined
+          ? h('button', {
+            style: S.questionOpen,
+            onClick: event => { event.stopPropagation(); onOpen() },
+            title: t('statusQuestionTitle'),
+          }, t('questionOpen'))
+          : null,
+      ),
+      questions.map((question, index) => h('div', { key: question.id, style: S.questionBlock },
+        question.header !== undefined && question.header !== ''
+          ? h('div', { style: S.questionHeader }, question.header)
+          : null,
+        h('div', { style: S.questionText, title: question.question }, question.question),
+        question.detail !== undefined && question.detail !== ''
+          ? h('div', { style: S.questionDetail, title: question.detail }, question.detail)
+          : null,
+        Array.isArray(question.options) && question.options.length > 0
+          ? h('div', { style: S.questionOptions },
+            question.options.map(option => {
+              const on = selectedOf(question.id).includes(option.label)
+              return h('button', {
+                key: option.label,
+                type: 'button',
+                style: { ...S.questionOption, ...(on ? S.questionOptionOn : null) },
+                title: option.description !== undefined ? option.description : option.label,
+                onClick: event => { event.stopPropagation(); toggle(question, option.label) },
+              }, option.label)
+            }),
+          )
+          : null,
+        h('input', {
+          type: 'text',
+          style: S.questionInput,
+          placeholder: t('questionCustomPlaceholder'),
+          value: customOf(question.id),
+          onChange: event => setDrafts(current => ({ ...current, [question.id]: event.target.value })),
+          onKeyDown: event => { if (event.key === 'Enter') submit() },
+          onClick: event => event.stopPropagation(),
+          'aria-label': `${t('questionCustomPlaceholder')} ${index + 1}`,
+        }),
+      )),
+      failure !== '' ? h('div', { style: S.approvalFailure }, `${t('questionFailed')} ${failure}`) : null,
+      h('div', { style: S.questionActions },
+        h('button', {
+          type: 'button',
+          style: { ...S.questionSubmit, ...(ready === false || busy === true ? S.questionSubmitOff : null) },
+          disabled: ready === false || busy === true,
+          onClick: event => { event.stopPropagation(); submit() },
+        }, busy === true ? t('questionSubmitting') : t('questionSubmit')),
+      ),
+      )
+    }
+
     const pendingIn = rows => rows.filter(row => row.status !== undefined && pendingKind(row.status) !== undefined).length
 
     function BoardPage(props) {
@@ -2886,10 +3095,13 @@ window.__ModuleLoader__.load({
               items.length === 0 ? h('div', { style: S.groupEmpty }, t('columnEmpty')) : null,
               items.map(row => {
                 const pending = row.status !== undefined ? row.status.pendingInteraction : undefined
-                const entry = pending !== undefined && pendingKind(row.status) === 'approval'
+                const kind = pending !== undefined ? pendingKind(row.status) : undefined
+                const entry = kind === 'approval'
                   ? h(ApprovalEntry, { key: `${row.id}:approval`, row, approval: pending, t })
-                  : null
-                const hint = pending !== undefined && pendingKind(row.status) !== 'approval'
+                  : kind === 'question'
+                    ? h(QuestionEntry, { key: `${row.id}:question`, row, pending, t, onOpen: () => openRow(row.id) })
+                    : null
+                const hint = pending !== undefined && kind !== 'approval' && kind !== 'question'
                   ? h('button', {
                     key: `${row.id}:hint`,
                     style: S.pendingHint,

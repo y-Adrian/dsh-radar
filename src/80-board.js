@@ -388,10 +388,13 @@
               items.length === 0 ? h('div', { style: S.groupEmpty }, t('columnEmpty')) : null,
               items.map(row => {
                 const pending = row.status !== undefined ? row.status.pendingInteraction : undefined
-                const entry = pending !== undefined && pendingKind(row.status) === 'approval'
+                const kind = pending !== undefined ? pendingKind(row.status) : undefined
+                const entry = kind === 'approval'
                   ? h(ApprovalEntry, { key: `${row.id}:approval`, row, approval: pending, t })
-                  : null
-                const hint = pending !== undefined && pendingKind(row.status) !== 'approval'
+                  : kind === 'question'
+                    ? h(QuestionEntry, { key: `${row.id}:question`, row, pending, t, onOpen: () => openRow(row.id) })
+                    : null
+                const hint = pending !== undefined && kind !== 'approval' && kind !== 'question'
                   ? h('button', {
                     key: `${row.id}:hint`,
                     style: S.pendingHint,
