@@ -81,6 +81,8 @@ window.__ModuleLoader__.load({
         replySending: '发送中…',
         replySent: '已发送',
         replyFailed: '发送失败（会话可能已结束或正在处理）',
+        usageTitle: '已消耗 token',
+        timelineTitle: '最近消息',
         statusApprovalTitle: '等待批准，需要放行',
         statusPlanTitle: '等待确认计划',
         statusQuestionTitle: '等待回答',
@@ -248,6 +250,8 @@ window.__ModuleLoader__.load({
         replySending: 'Sending…',
         replySent: 'Sent',
         replyFailed: 'Could not send (session may be finished or busy)',
+        usageTitle: 'Tokens used',
+        timelineTitle: 'Recent messages',
         statusApprovalTitle: 'Waiting for approval',
         statusPlanTitle: 'Waiting for plan confirmation',
         statusQuestionTitle: 'Waiting for an answer',
@@ -394,7 +398,14 @@ window.__ModuleLoader__.load({
       return parts.length === 0 ? '' : parts[parts.length - 1]
     }
 
-    function formatRunTime(ms) {
+    function formatTokens(value) {
+  if (typeof value !== 'number' || value <= 0) return '0'
+  if (value < 1000) return String(Math.round(value))
+  if (value < 1_000_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)}k`
+  return `${(value / 1_000_000).toFixed(1)}m`
+}
+
+function formatRunTime(ms) {
       const total = Math.max(0, Math.round((ms || 0) / 1000))
       const hours = Math.floor(total / 3600)
       const minutes = Math.floor((total % 3600) / 60)
@@ -1237,6 +1248,27 @@ window.__ModuleLoader__.load({
         minWidth: 0,
         flex: 1,
       },
+      usage: {
+        flex: '0 0 auto',
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        fontVariantNumeric: 'tabular-nums',
+      },
+      timeline: {
+        marginTop: '8px',
+        paddingTop: '8px',
+        borderTop: '1px dashed var(--dsw-alias-border-secondary)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+        maxHeight: '220px',
+        overflowY: 'auto',
+      },
+      timelineTitle: { fontSize: '11px', fontWeight: 600, color: 'var(--dsw-alias-label-tertiary)' },
+      timelineRow: { display: 'flex', gap: '6px', alignItems: 'baseline', fontSize: '12px', lineHeight: 1.45 },
+      timelineIcon: { flex: '0 0 auto', fontSize: '11px' },
+      timelineTime: { flex: '0 0 40px', fontSize: '10px', color: 'var(--dsw-alias-label-quaternary, var(--dsw-alias-label-tertiary))', fontVariantNumeric: 'tabular-nums' },
+      timelineText: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--dsw-alias-label-secondary)' },
       stallTag: {
         flex: '0 0 auto',
         fontSize: '10.5px',
@@ -1887,6 +1919,7 @@ window.__ModuleLoader__.load({
       // the full outline is fetched the first time this card is expanded.
       const [outline, setOutline] = useState(() => (extras !== undefined && Array.isArray(extras.outline) ? extras.outline : null))
       const [outlineError, setOutlineError] = useState(undefined)
+      const [timeline, setTimeline] = useState(null)
       const outlineCount = outline !== null
         ? outline.length
         : (extras !== undefined && typeof extras.outlineCount === 'number' ? extras.outlineCount : 0)
@@ -1902,7 +1935,10 @@ window.__ModuleLoader__.load({
             const response = await fetch(`${OUTLINE_ROUTE}?session=${encodeURIComponent(row.id)}`, { credentials: 'same-origin' })
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
             const data = await response.json()
-            if (!cancelled) setOutline(data !== null && Array.isArray(data.outline) ? data.outline : [])
+            if (!cancelled) {
+              setOutline(data !== null && Array.isArray(data.outline) ? data.outline : [])
+              setTimeline(data !== null && Array.isArray(data.messages) ? data.messages : [])
+            }
           } catch (error) {
             if (!cancelled) setOutlineError(error instanceof Error ? error.message : String(error))
           }
@@ -1973,6 +2009,12 @@ window.__ModuleLoader__.load({
           'data-runtime': formatRunTime(sched.runMsOf(row.id)),
           ref: node => registerRunClock(row.id, node),
         }, `⏱ ${formatRunTime(sched.runMsOf(row.id))}`),
+        extras !== undefined && extras.usage !== undefined
+          ? h('span', {
+            style: S.usage,
+            title: `${t('usageTitle')} · ${formatTokens(extras.usage.input)} in · ${formatTokens(extras.usage.output)} out · ${formatTokens(extras.usage.total)} total`,
+          }, `${formatTokens(extras.usage.total)} tok`)
+          : null,
         stalled ? h('span', { style: S.stallTag, title: t('stallTitle') }, t('stallTag')) : null,
         h(PriorityPicker, { row, sched, t }),
       ),
@@ -2063,19 +2105,33 @@ window.__ModuleLoader__.load({
         ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
         : null,
       expanded
-        ? h('div', { style: S.outlineBox },
-          outlineError !== undefined
-            ? h('div', { style: S.error }, `${t('outlineFailed')}: ${outlineError}`)
-            : outline === null
-              ? h('div', { style: S.outlineItem }, t('outlineLoading'))
-              : displayed.map(entry => h('div', {
-                key: String(entry.seq !== undefined ? entry.seq : entry.turn),
-                style: S.outlineItem,
-                onClick: () => onOpen(row.id),
+        ? h('div', null,
+          h('div', { style: S.outlineBox },
+            outlineError !== undefined
+              ? h('div', { style: S.error }, `${t('outlineFailed')}: ${outlineError}`)
+              : outline === null
+                ? h('div', { style: S.outlineItem }, t('outlineLoading'))
+                : displayed.map(entry => h('div', {
+                  key: String(entry.seq !== undefined ? entry.seq : entry.turn),
+                  style: S.outlineItem,
+                  onClick: () => onOpen(row.id),
+                },
+                h('span', { style: S.outlineSeq }, `#${entry.turn}`),
+                h('span', null, entry.prompt),
+                ))),
+          timeline !== null && timeline.length > 0
+            ? h('div', { style: S.timeline },
+              h('div', { style: S.timelineTitle }, t('timelineTitle')),
+              timeline.map((message, index) => h('div', {
+                key: `${index}:${message.time || 0}`,
+                style: S.timelineRow,
               },
-              h('span', { style: S.outlineSeq }, `#${entry.turn}`),
-              h('span', null, entry.prompt),
+              h('span', { style: S.timelineIcon }, message.role === 'user' ? '👤' : '🤖'),
+              typeof message.time === 'number' ? h('span', { style: S.timelineTime }, compactAge(message.time)) : null,
+              h('span', { style: S.timelineText }, message.text),
               )))
+            : null,
+        )
         : null,
       )
     }

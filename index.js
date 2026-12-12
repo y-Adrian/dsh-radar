@@ -38,6 +38,8 @@ const CACHE_TTL_MS = 20_000
 const MAX_SESSIONS = 80
 /** Outline entries returned per session (latest turns). */
 const OUTLINE_TURNS = 14
+/** Messages kept for the expanded card's timeline (newest last). */
+const TIMELINE_MESSAGES = 12
 
 /* ------------------------------------------------------------------ */
 /* Request/response plumbing                                          */
@@ -239,6 +241,8 @@ function foldSession(snapshot) {
   let messageCount = 0
   let updatedAt = 0
   const turns = []
+  const messages = []
+  const usage = { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 0, reported: 0 }
   for (const event of events) {
     if (event === null || typeof event !== 'object') continue
     if (typeof event.time === 'number' && event.time > updatedAt) updatedAt = event.time
@@ -248,6 +252,11 @@ function foldSession(snapshot) {
       if (text === '') continue
       messageCount += 1
       if (firstPrompt === '') firstPrompt = text
+      messages.push({
+        role: 'user',
+        text: clip(text, 160),
+        time: typeof event.time === 'number' ? event.time : undefined,
+      })
       turns.push({
         turn: messageCount,
         seq: typeof event.seq === 'number' ? event.seq : undefined,
@@ -257,8 +266,27 @@ function foldSession(snapshot) {
       })
     } else if (event.type === 'assistant/message') {
       const text = blockText(event.data?.message?.content)
+      const used = event.data?.usage
+      if (used !== null && typeof used === 'object') {
+        const read = numberOrZero(used.cacheReadTokens)
+        const write = numberOrZero(used.cacheWriteTokens)
+        const input = numberOrZero(used.uncachedInputTokens)
+        const output = numberOrZero(used.outputTokens)
+        const total = numberOrZero(used.totalTokens) || input + output + read + write
+        usage.uncachedInputTokens += input
+        usage.outputTokens += output
+        usage.cacheReadTokens += read
+        usage.cacheWriteTokens += write
+        usage.totalTokens += total
+        usage.reported += 1
+      }
       if (text === '') continue
       lastAnswer = text
+      messages.push({
+        role: 'assistant',
+        text: clip(text, 160),
+        time: typeof event.time === 'number' ? event.time : undefined,
+      })
       const turn = turns[turns.length - 1]
       if (turn !== undefined) turn.response = clip(text, 260)
     }
@@ -275,6 +303,14 @@ function foldSession(snapshot) {
     cwd: typeof header.cwd === 'string' ? header.cwd : undefined,
     origin: header.origin === 'subagent' ? 'subagent' : undefined,
     outline: turns.slice(-OUTLINE_TURNS),
+    messages: messages.slice(-TIMELINE_MESSAGES),
+    usage: usage.reported === 0 ? undefined : {
+      input: usage.uncachedInputTokens,
+      output: usage.outputTokens,
+      cacheRead: usage.cacheReadTokens,
+      cacheWrite: usage.cacheWriteTokens,
+      total: usage.totalTokens,
+    },
   }
 }
 
@@ -402,8 +438,8 @@ export function apply(ctx) {
     for (const id of unique) {
       const value = await fold(query, id, knownStamp(known, id))
       if (value !== null && typeof value === 'object' && Array.isArray(value.outline)) {
-        const { outline, ...rest } = value
-        sessions.push({ ...rest, outlineCount: outline.length })
+        const { outline, messages, ...rest } = value
+        sessions.push({ ...rest, outlineCount: outline.length, messageTimeline: Array.isArray(messages) ? messages.length : 0 })
       } else {
         sessions.push(value)
       }
@@ -597,7 +633,8 @@ export function apply(ctx) {
           return
         }
         const outline = Array.isArray(value.outline) ? value.outline : []
-        writeJsonWithEtag(req, res, JSON.stringify({ session: sessionId, outline }))
+        const messages = Array.isArray(value.messages) ? value.messages : []
+        writeJsonWithEtag(req, res, JSON.stringify({ session: sessionId, outline, messages }))
       } catch (error) {
         ctx.logger?.warn?.(`radar: outline route failed: ${error instanceof Error ? error.message : String(error)}`)
         res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })

@@ -8,7 +8,14 @@
       return parts.length === 0 ? '' : parts[parts.length - 1]
     }
 
-    function formatRunTime(ms) {
+    function formatTokens(value) {
+  if (typeof value !== 'number' || value <= 0) return '0'
+  if (value < 1000) return String(Math.round(value))
+  if (value < 1_000_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)}k`
+  return `${(value / 1_000_000).toFixed(1)}m`
+}
+
+function formatRunTime(ms) {
       const total = Math.max(0, Math.round((ms || 0) / 1000))
       const hours = Math.floor(total / 3600)
       const minutes = Math.floor((total % 3600) / 60)

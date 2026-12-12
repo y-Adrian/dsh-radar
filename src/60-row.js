@@ -75,6 +75,7 @@
       // the full outline is fetched the first time this card is expanded.
       const [outline, setOutline] = useState(() => (extras !== undefined && Array.isArray(extras.outline) ? extras.outline : null))
       const [outlineError, setOutlineError] = useState(undefined)
+      const [timeline, setTimeline] = useState(null)
       const outlineCount = outline !== null
         ? outline.length
         : (extras !== undefined && typeof extras.outlineCount === 'number' ? extras.outlineCount : 0)
@@ -90,7 +91,10 @@
             const response = await fetch(`${OUTLINE_ROUTE}?session=${encodeURIComponent(row.id)}`, { credentials: 'same-origin' })
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
             const data = await response.json()
-            if (!cancelled) setOutline(data !== null && Array.isArray(data.outline) ? data.outline : [])
+            if (!cancelled) {
+              setOutline(data !== null && Array.isArray(data.outline) ? data.outline : [])
+              setTimeline(data !== null && Array.isArray(data.messages) ? data.messages : [])
+            }
           } catch (error) {
             if (!cancelled) setOutlineError(error instanceof Error ? error.message : String(error))
           }
@@ -161,6 +165,12 @@
           'data-runtime': formatRunTime(sched.runMsOf(row.id)),
           ref: node => registerRunClock(row.id, node),
         }, `⏱ ${formatRunTime(sched.runMsOf(row.id))}`),
+        extras !== undefined && extras.usage !== undefined
+          ? h('span', {
+            style: S.usage,
+            title: `${t('usageTitle')} · ${formatTokens(extras.usage.input)} in · ${formatTokens(extras.usage.output)} out · ${formatTokens(extras.usage.total)} total`,
+          }, `${formatTokens(extras.usage.total)} tok`)
+          : null,
         stalled ? h('span', { style: S.stallTag, title: t('stallTitle') }, t('stallTag')) : null,
         h(PriorityPicker, { row, sched, t }),
       ),
@@ -251,19 +261,33 @@
         ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
         : null,
       expanded
-        ? h('div', { style: S.outlineBox },
-          outlineError !== undefined
-            ? h('div', { style: S.error }, `${t('outlineFailed')}: ${outlineError}`)
-            : outline === null
-              ? h('div', { style: S.outlineItem }, t('outlineLoading'))
-              : displayed.map(entry => h('div', {
-                key: String(entry.seq !== undefined ? entry.seq : entry.turn),
-                style: S.outlineItem,
-                onClick: () => onOpen(row.id),
+        ? h('div', null,
+          h('div', { style: S.outlineBox },
+            outlineError !== undefined
+              ? h('div', { style: S.error }, `${t('outlineFailed')}: ${outlineError}`)
+              : outline === null
+                ? h('div', { style: S.outlineItem }, t('outlineLoading'))
+                : displayed.map(entry => h('div', {
+                  key: String(entry.seq !== undefined ? entry.seq : entry.turn),
+                  style: S.outlineItem,
+                  onClick: () => onOpen(row.id),
+                },
+                h('span', { style: S.outlineSeq }, `#${entry.turn}`),
+                h('span', null, entry.prompt),
+                ))),
+          timeline !== null && timeline.length > 0
+            ? h('div', { style: S.timeline },
+              h('div', { style: S.timelineTitle }, t('timelineTitle')),
+              timeline.map((message, index) => h('div', {
+                key: `${index}:${message.time || 0}`,
+                style: S.timelineRow,
               },
-              h('span', { style: S.outlineSeq }, `#${entry.turn}`),
-              h('span', null, entry.prompt),
+              h('span', { style: S.timelineIcon }, message.role === 'user' ? '👤' : '🤖'),
+              typeof message.time === 'number' ? h('span', { style: S.timelineTime }, compactAge(message.time)) : null,
+              h('span', { style: S.timelineText }, message.text),
               )))
+            : null,
+        )
         : null,
       )
     }
