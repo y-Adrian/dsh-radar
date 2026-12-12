@@ -114,6 +114,30 @@
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
       const matching = useMemo(() => ordered.filter(row => matches(row, query)), [ordered, query])
 
+      // Desktop reminder: while the tab is hidden, raise a system notification
+      // when a background Session starts waiting for you or just finished.
+      const notifyPrevRef = useRef({})
+      useEffect(() => {
+        if (typeof Notification !== 'function' || typeof document === 'undefined' || document.hidden === false) return undefined
+        if (Notification.permission !== 'granted') return undefined
+        const prev = notifyPrevRef.current
+        const next = {}
+        const firstPass = Object.keys(prev).length === 0
+        for (const row of rows) {
+          const kind = row.status !== undefined ? pendingKind(row.status) : undefined
+          const state = row.finished === true ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
+          next[row.id] = state
+          if (firstPass || state === '' || prev[row.id] === state) continue
+          const key = state === 'done' ? 'notifyDone' : state === 'approval' ? 'notifyApproval' : state === 'question' ? 'notifyQuestion' : 'notifyPlan'
+          try {
+            const note = new Notification(t(key), { body: row.title, tag: `dsh-radar:${row.id}` })
+            note.onclick = () => openRow(row.id)
+          } catch { /* notifications can be unavailable */ }
+        }
+        notifyPrevRef.current = next
+        return undefined
+      }, [rows])
+
       const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
 
       const openRow = id => {

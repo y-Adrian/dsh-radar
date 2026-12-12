@@ -69,6 +69,10 @@ window.__ModuleLoader__.load({
         statusIdle: '空闲',
         stallTag: '卡住?',
         stallTitle: '运行中但 15 分钟没有日志更新，可能卡住或等待外部输入',
+        notifyApproval: '等待批准',
+        notifyQuestion: '等待回答',
+        notifyPlan: '等待确认计划',
+        notifyDone: '任务已完成',
         statusApprovalTitle: '等待批准，需要放行',
         statusPlanTitle: '等待确认计划',
         statusQuestionTitle: '等待回答',
@@ -225,6 +229,10 @@ window.__ModuleLoader__.load({
         statusIdle: 'Idle',
         stallTag: 'Stalled?',
         stallTitle: 'Running but no log update for 15 minutes; it may be stuck',
+        notifyApproval: 'Awaiting approval',
+        notifyQuestion: 'Waiting for your answer',
+        notifyPlan: 'Plan needs review',
+        notifyDone: 'Task finished',
         statusApprovalTitle: 'Waiting for approval',
         statusPlanTitle: 'Waiting for plan confirmation',
         statusQuestionTitle: 'Waiting for an answer',
@@ -2842,6 +2850,30 @@ window.__ModuleLoader__.load({
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
       const matching = useMemo(() => ordered.filter(row => matches(row, query)), [ordered, query])
+
+      // Desktop reminder: while the tab is hidden, raise a system notification
+      // when a background Session starts waiting for you or just finished.
+      const notifyPrevRef = useRef({})
+      useEffect(() => {
+        if (typeof Notification !== 'function' || typeof document === 'undefined' || document.hidden === false) return undefined
+        if (Notification.permission !== 'granted') return undefined
+        const prev = notifyPrevRef.current
+        const next = {}
+        const firstPass = Object.keys(prev).length === 0
+        for (const row of rows) {
+          const kind = row.status !== undefined ? pendingKind(row.status) : undefined
+          const state = row.finished === true ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
+          next[row.id] = state
+          if (firstPass || state === '' || prev[row.id] === state) continue
+          const key = state === 'done' ? 'notifyDone' : state === 'approval' ? 'notifyApproval' : state === 'question' ? 'notifyQuestion' : 'notifyPlan'
+          try {
+            const note = new Notification(t(key), { body: row.title, tag: `dsh-radar:${row.id}` })
+            note.onclick = () => openRow(row.id)
+          } catch { /* notifications can be unavailable */ }
+        }
+        notifyPrevRef.current = next
+        return undefined
+      }, [rows])
 
       const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
 
