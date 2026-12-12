@@ -37,6 +37,8 @@ window.__ModuleLoader__.load({
     const SAFETY_POLL_MS = 60_000
     /** Same safety net while anything runs: a dropped push must not stall the board. */
     const SAFETY_POLL_ACTIVE_MS = 30_000
+    /** On-demand turn outline for one expanded card. */
+    const OUTLINE_ROUTE = '/plugins/dsh-session-board/outline'
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-session-board/toolcall'
     /** Board -> root overlay: show this pending approval menu. */

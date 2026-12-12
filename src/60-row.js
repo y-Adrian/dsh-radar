@@ -68,10 +68,33 @@
       }
       const label = statusLabel(t, row.status, row.finished === true)
       const extras = row.extras
-      const outline = extras !== undefined && Array.isArray(extras.outline) ? extras.outline : []
+      // The list reply is lean: it only says how many outline turns exist, and
+      // the full outline is fetched the first time this card is expanded.
+      const [outline, setOutline] = useState(() => (extras !== undefined && Array.isArray(extras.outline) ? extras.outline : null))
+      const [outlineError, setOutlineError] = useState(undefined)
+      const outlineCount = outline !== null
+        ? outline.length
+        : (extras !== undefined && typeof extras.outlineCount === 'number' ? extras.outlineCount : 0)
+      const loadedOutline = outline !== null ? outline : []
       const displayed = query !== ''
-        ? outline.filter(entry => `${entry.prompt} ${entry.response || ''}`.toLowerCase().includes(query.toLowerCase()))
-        : outline
+        ? loadedOutline.filter(entry => `${entry.prompt} ${entry.response || ''}`.toLowerCase().includes(query.toLowerCase()))
+        : loadedOutline
+      useEffect(() => {
+        if (expanded !== true || outline !== null) return undefined
+        let cancelled = false
+        const load = async () => {
+          try {
+            const response = await fetch(`${OUTLINE_ROUTE}?session=${encodeURIComponent(row.id)}`, { credentials: 'same-origin' })
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            const data = await response.json()
+            if (!cancelled) setOutline(data !== null && Array.isArray(data.outline) ? data.outline : [])
+          } catch (error) {
+            if (!cancelled) setOutlineError(error instanceof Error ? error.message : String(error))
+          }
+        }
+        void load()
+        return () => { cancelled = true }
+      }, [expanded, outline])
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const metaParts = []
       if (row.cwd) metaParts.push(shortPath(row.cwd))
@@ -137,11 +160,18 @@
             style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
             onClick: () => onOpen(row.id),
           }, t('open')),
-          outline.length > 0
+          typeof onSnooze === 'function'
+            ? h('button', {
+              style: { ...S.subtleButton, padding: '3px 7px', fontSize: '12px' },
+              title: t('snoozeTitle'),
+              onClick: () => onSnooze(row.id),
+            }, '⏸')
+            : null,
+          outlineCount > 0
             ? h('button', {
               style: { ...S.subtleButton, padding: '3px 9px', fontSize: '12px' },
               onClick: () => onToggle(row.id),
-            }, `${t('outline')} · ${outline.length}${expanded ? ' ▾' : ' ▸'}`)
+            }, `${t('outline')} · ${outlineCount}${expanded ? ' ▾' : ' ▸'}`)
             : h('span', {
               style: { display: 'inline-block', width: '78px' },
               'aria-hidden': true,
@@ -155,16 +185,20 @@
       row.extrasError !== undefined
         ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
         : null,
-      expanded && displayed.length > 0
+      expanded
         ? h('div', { style: S.outlineBox },
-          displayed.map(entry => h('div', {
-            key: String(entry.seq !== undefined ? entry.seq : entry.turn),
-            style: S.outlineItem,
-            onClick: () => onOpen(row.id),
-          },
-          h('span', { style: S.outlineSeq }, `#${entry.turn}`),
-          h('span', null, entry.prompt),
-          )))
+          outlineError !== undefined
+            ? h('div', { style: S.error }, `${t('outlineFailed')}: ${outlineError}`)
+            : outline === null
+              ? h('div', { style: S.outlineItem }, t('outlineLoading'))
+              : displayed.map(entry => h('div', {
+                key: String(entry.seq !== undefined ? entry.seq : entry.turn),
+                style: S.outlineItem,
+                onClick: () => onOpen(row.id),
+              },
+              h('span', { style: S.outlineSeq }, `#${entry.turn}`),
+              h('span', null, entry.prompt),
+              )))
         : null,
       )
     }

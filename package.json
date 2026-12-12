@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-board",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "type": "module",
   "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
   "exports": {
@@ -15,7 +15,10 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
-    "icon.svg"
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {
@@ -34,7 +37,9 @@
     "build": "node scripts/build.mjs",
     "pretest": "node scripts/build.mjs",
     "test": "node test/run.mjs",
-    "prepack": "node scripts/build.mjs"
+    "prepack": "node scripts/build.mjs",
+    "pack:check": "node scripts/pack-check.mjs",
+    "demo:gif": "node scripts/demo-gif.mjs"
   },
   "keywords": [
     "dsh-plugin",

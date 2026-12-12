@@ -120,6 +120,18 @@
       return t('permOther')
     }
 
+    /**
+     * Tools whose worst case is reading: safe to approve in bulk. Anything that
+     * can write, execute, or reach the network is deliberately excluded.
+     */
+    function isReadOnlyTool(tool) {
+      const lower = typeof tool === 'string' ? tool.toLowerCase() : ''
+      if (lower === '') return false
+      if (lower === 'read' || lower === 'glob' || lower === 'grep' || lower === 'ls') return true
+      if (lower.includes('read') || lower.includes('list') || lower.includes('search')) return true
+      return false
+    }
+
     const CAPABILITY_PATTERNS = [
       [/camera|webcam|摄像/i, 'capCamera'],
       [/microphone|mic\b|录音|麦克风/i, 'capMicrophone'],

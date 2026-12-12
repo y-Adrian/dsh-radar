@@ -37,6 +37,8 @@ window.__ModuleLoader__.load({
     const SAFETY_POLL_MS = 60_000
     /** Same safety net while anything runs: a dropped push must not stall the board. */
     const SAFETY_POLL_ACTIVE_MS = 30_000
+    /** On-demand turn outline for one expanded card. */
+    const OUTLINE_ROUTE = '/plugins/dsh-session-board/outline'
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-session-board/toolcall'
     /** Board -> root overlay: show this pending approval menu. */
@@ -149,6 +151,14 @@ window.__ModuleLoader__.load({
         approvalDoFile: '访问文件：',
         open: '打开会话',
         outline: '提纲',
+        outlineLoading: '正在读取提纲…',
+        workspaceAll: '全部工作区',
+        snoozeTitle: '搁置 30 分钟',
+        snoozeRestore: '恢复搁置',
+        batchReadOnly: '批准只读',
+        batchConfirm: '确认批准',
+        batchTitle: '只读工具的待批准请求，可一次性批准',
+        outlineFailed: '提纲读取失败',
         updatedPrefix: '更新',
         turnsPrefix: '轮',
         emptySummary: '（无摘要）',
@@ -289,6 +299,14 @@ window.__ModuleLoader__.load({
         approvalDoFile: 'Access file:',
         open: 'Open',
         outline: 'Outline',
+        outlineLoading: 'Loading outline…',
+        workspaceAll: 'All workspaces',
+        snoozeTitle: 'Snooze 30 min',
+        snoozeRestore: 'Unsnooze',
+        batchReadOnly: 'Approve read-only',
+        batchConfirm: 'Confirm approve',
+        batchTitle: 'Pending approvals for read-only tools; approve them all at once',
+        outlineFailed: 'Outline unavailable',
         updatedPrefix: 'updated',
         turnsPrefix: 'turns',
         emptySummary: '(no summary)',
@@ -413,6 +431,9 @@ window.__ModuleLoader__.load({
 
 
     const FINISHED_KEY = 'dsh-session-board:finished'
+    const SNOOZE_KEY = 'dsh-session-board:snooze'
+    const WORKSPACE_KEY = 'dsh-session-board:workspace'
+    const SNOOZE_MS = 30 * 60_000
     const FINISHED_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
     /**
@@ -443,6 +464,57 @@ window.__ModuleLoader__.load({
       } catch {
         /* storage can be unavailable; markers then only last for this mount */
       }
+    }
+
+    /** id -> epoch ms until which the card stays hidden. */
+    function loadSnooze() {
+      try {
+        const raw = window.localStorage.getItem(SNOOZE_KEY)
+        if (typeof raw !== 'string' || raw === '') return {}
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return {}
+        const now = Date.now()
+        const fresh = {}
+        for (const key of Object.keys(parsed)) {
+          if (typeof parsed[key] === 'number' && parsed[key] > now) fresh[key] = parsed[key]
+        }
+        return fresh
+      } catch {
+        return {}
+      }
+    }
+
+    function storeSnooze(next) {
+      try {
+        window.localStorage.setItem(SNOOZE_KEY, JSON.stringify(next))
+      } catch {
+        /* optional */
+      }
+    }
+
+    /** '' = all workspaces; otherwise a path leaf like "dsh-session-board". */
+    function loadWorkspace() {
+      try {
+        const raw = window.localStorage.getItem(WORKSPACE_KEY)
+        return typeof raw === 'string' ? raw : ''
+      } catch {
+        return ''
+      }
+    }
+
+    function storeWorkspace(next) {
+      try {
+        window.localStorage.setItem(WORKSPACE_KEY, next)
+      } catch {
+        /* optional */
+      }
+    }
+
+    /** Leaf of a cwd, so ~/a/b and /x/b group together. */
+    function cwdGroup(cwd) {
+      if (typeof cwd !== 'string' || cwd === '') return ''
+      const parts = cwd.split('/').filter(Boolean)
+      return parts.length === 0 ? '' : parts[parts.length - 1]
     }
 
     /* ---------------------------------------------------------------- */
@@ -638,6 +710,8 @@ window.__ModuleLoader__.load({
         row.id,
         row.cwd || '',
         extras !== undefined && extras.summary ? extras.summary : '',
+        // The list reply is lean: outlines arrive on demand, so search only
+        // sees loaded outlines; title/summary always participate.
         extras !== undefined && Array.isArray(extras.outline)
           ? extras.outline.map(entry => `${entry.prompt} ${entry.response || ''}`).join(' ')
           : '',
@@ -1152,6 +1226,37 @@ window.__ModuleLoader__.load({
         WebkitBoxOrient: 'vertical',
         overflow: 'hidden',
       },
+      bar: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        flexWrap: 'wrap',
+        margin: '2px 0 6px',
+        flex: '0 0 auto',
+      },
+      chip: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        padding: '2px 8px',
+        fontSize: '12px',
+        lineHeight: '20px',
+        borderRadius: '999px',
+        border: '1px solid var(--dsw-alias-border-default, rgba(0,0,0,.12))',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary, #5a5e68)',
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+        maxWidth: '180px',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      },
+      chipActive: {
+        background: 'var(--dsw-alias-bg-layer-2, #f4f5f7)',
+        borderColor: 'var(--dsw-alias-border-accent, #4150B8)',
+        color: 'var(--dsw-alias-label-primary, #1b1d21)',
+        fontWeight: 600,
+      },
       viewButton: {
         border: '1px solid var(--dsw-alias-border-l1)',
         background: 'var(--dsw-alias-bg-layer-1)',
@@ -1592,10 +1697,33 @@ window.__ModuleLoader__.load({
       }
       const label = statusLabel(t, row.status, row.finished === true)
       const extras = row.extras
-      const outline = extras !== undefined && Array.isArray(extras.outline) ? extras.outline : []
+      // The list reply is lean: it only says how many outline turns exist, and
+      // the full outline is fetched the first time this card is expanded.
+      const [outline, setOutline] = useState(() => (extras !== undefined && Array.isArray(extras.outline) ? extras.outline : null))
+      const [outlineError, setOutlineError] = useState(undefined)
+      const outlineCount = outline !== null
+        ? outline.length
+        : (extras !== undefined && typeof extras.outlineCount === 'number' ? extras.outlineCount : 0)
+      const loadedOutline = outline !== null ? outline : []
       const displayed = query !== ''
-        ? outline.filter(entry => `${entry.prompt} ${entry.response || ''}`.toLowerCase().includes(query.toLowerCase()))
-        : outline
+        ? loadedOutline.filter(entry => `${entry.prompt} ${entry.response || ''}`.toLowerCase().includes(query.toLowerCase()))
+        : loadedOutline
+      useEffect(() => {
+        if (expanded !== true || outline !== null) return undefined
+        let cancelled = false
+        const load = async () => {
+          try {
+            const response = await fetch(`${OUTLINE_ROUTE}?session=${encodeURIComponent(row.id)}`, { credentials: 'same-origin' })
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            const data = await response.json()
+            if (!cancelled) setOutline(data !== null && Array.isArray(data.outline) ? data.outline : [])
+          } catch (error) {
+            if (!cancelled) setOutlineError(error instanceof Error ? error.message : String(error))
+          }
+        }
+        void load()
+        return () => { cancelled = true }
+      }, [expanded, outline])
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const metaParts = []
       if (row.cwd) metaParts.push(shortPath(row.cwd))
@@ -1661,11 +1789,18 @@ window.__ModuleLoader__.load({
             style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
             onClick: () => onOpen(row.id),
           }, t('open')),
-          outline.length > 0
+          typeof onSnooze === 'function'
+            ? h('button', {
+              style: { ...S.subtleButton, padding: '3px 7px', fontSize: '12px' },
+              title: t('snoozeTitle'),
+              onClick: () => onSnooze(row.id),
+            }, '⏸')
+            : null,
+          outlineCount > 0
             ? h('button', {
               style: { ...S.subtleButton, padding: '3px 9px', fontSize: '12px' },
               onClick: () => onToggle(row.id),
-            }, `${t('outline')} · ${outline.length}${expanded ? ' ▾' : ' ▸'}`)
+            }, `${t('outline')} · ${outlineCount}${expanded ? ' ▾' : ' ▸'}`)
             : h('span', {
               style: { display: 'inline-block', width: '78px' },
               'aria-hidden': true,
@@ -1679,16 +1814,20 @@ window.__ModuleLoader__.load({
       row.extrasError !== undefined
         ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
         : null,
-      expanded && displayed.length > 0
+      expanded
         ? h('div', { style: S.outlineBox },
-          displayed.map(entry => h('div', {
-            key: String(entry.seq !== undefined ? entry.seq : entry.turn),
-            style: S.outlineItem,
-            onClick: () => onOpen(row.id),
-          },
-          h('span', { style: S.outlineSeq }, `#${entry.turn}`),
-          h('span', null, entry.prompt),
-          )))
+          outlineError !== undefined
+            ? h('div', { style: S.error }, `${t('outlineFailed')}: ${outlineError}`)
+            : outline === null
+              ? h('div', { style: S.outlineItem }, t('outlineLoading'))
+              : displayed.map(entry => h('div', {
+                key: String(entry.seq !== undefined ? entry.seq : entry.turn),
+                style: S.outlineItem,
+                onClick: () => onOpen(row.id),
+              },
+              h('span', { style: S.outlineSeq }, `#${entry.turn}`),
+              h('span', null, entry.prompt),
+              )))
         : null,
       )
     }
@@ -1813,6 +1952,18 @@ window.__ModuleLoader__.load({
       if (lower.includes('web') || lower.includes('fetch') || lower.includes('search')) return t('permNetwork')
       if (lower.includes('agent') || lower.includes('task')) return t('permAgent')
       return t('permOther')
+    }
+
+    /**
+     * Tools whose worst case is reading: safe to approve in bulk. Anything that
+     * can write, execute, or reach the network is deliberately excluded.
+     */
+    function isReadOnlyTool(tool) {
+      const lower = typeof tool === 'string' ? tool.toLowerCase() : ''
+      if (lower === '') return false
+      if (lower === 'read' || lower === 'glob' || lower === 'grep' || lower === 'ls') return true
+      if (lower.includes('read') || lower.includes('list') || lower.includes('search')) return true
+      return false
     }
 
     const CAPABILITY_PATTERNS = [
@@ -2364,6 +2515,10 @@ window.__ModuleLoader__.load({
       const persisted = usePersisted(seed, live.some(row => row.running === true))
       const [query, setQuery] = useState('')
       const [expanded, setExpanded] = useState({})
+      const [workspace, setWorkspace] = useState(loadWorkspace)
+      const [snooze, setSnooze] = useState(loadSnooze)
+      const [now, setNow] = useState(Date.now())
+      const [armed, setArmed] = useState(false)
       // Locally remembered "finished, not opened yet" markers. completionUnread
       // covers background Sessions; this also keeps a Session that finishes in
       // the main view (or whose unread flag never flips) until it is opened.
@@ -2408,7 +2563,24 @@ window.__ModuleLoader__.load({
         storeFinished(next)
       }, [sessions, statuses])
 
-      const rows = useMemo(
+      // Expire snoozes on a slow clock; a hidden card must come back on its own.
+      useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 60_000)
+        return () => clearInterval(timer)
+      }, [])
+      useEffect(() => {
+        setSnooze(previous => {
+          const next = {}
+          for (const [id, until] of Object.entries(previous)) {
+            if (typeof until === 'number' && until > now) next[id] = until
+          }
+          if (Object.keys(next).length === Object.keys(previous).length) return previous
+          storeSnooze(next)
+          return next
+        })
+      }, [now])
+
+      const baseRows = useMemo(
         () => buildRows(sessions, statuses, persisted)
           .map(row => {
             if (finished[row.id] === undefined) return row
@@ -2417,6 +2589,12 @@ window.__ModuleLoader__.load({
           })
           .filter(row => row.blank !== true && row.priority < 5),
         [sessions, statuses, persisted, finished],
+      )
+      const rows = useMemo(
+        () => baseRows.filter(row =>
+          (snooze[row.id] === undefined || snooze[row.id] <= now) &&
+          (workspace === '' || cwdGroup(row.cwd) === workspace)),
+        [baseRows, snooze, workspace, now],
       )
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
@@ -2570,6 +2748,94 @@ window.__ModuleLoader__.load({
         saveCollapsed(next)
         return next
       })
+      // Workspace chips: leaf-directory groups with their queue sizes.
+      const workspaceOptions = useMemo(() => {
+        const counts = new Map()
+        for (const row of baseRows) {
+          const group = cwdGroup(row.cwd)
+          counts.set(group, (counts.get(group) || 0) + 1)
+        }
+        return [...counts.entries()]
+          .sort((left, right) => right[1] - left[1])
+          .slice(0, 10)
+      }, [baseRows])
+      const snoozedCount = Object.keys(snooze).length
+      const approveTargets = useMemo(() => {
+        const list = []
+        for (const id of sessions.ids) {
+          const status = statuses !== undefined && typeof statuses.get === 'function' ? statuses.get(id) : undefined
+          if (status === undefined || pendingKind(status) !== 'approval') continue
+          const approval = status.pendingInteraction
+          if (!isReadOnlyTool(approval.toolName)) continue
+          list.push(approval)
+        }
+        return list
+      }, [sessions, statuses])
+      useEffect(() => {
+        if (approveTargets.length === 0 && armed !== false) setArmed(false)
+      }, [approveTargets.length, armed])
+      const chooseWorkspace = next => {
+        setWorkspace(next)
+        storeWorkspace(next)
+        setArmed(false)
+      }
+      const snoozeRow = id => {
+        setSnooze(previous => {
+          const next = { ...previous, [id]: Date.now() + SNOOZE_MS }
+          storeSnooze(next)
+          return next
+        })
+      }
+      const clearSnooze = () => {
+        setSnooze({})
+        storeSnooze({})
+      }
+      const batchApprove = () => {
+        if (armed !== true) {
+          setArmed(true)
+          return
+        }
+        for (const approval of approveTargets) {
+          try {
+            approval.answer('allowed-once')
+          } catch {
+            /* already answered elsewhere */
+          }
+        }
+        setArmed(false)
+      }
+      const bar = h('div', { style: S.bar },
+        h('button', {
+          style: { ...S.chip, ...(workspace === '' ? S.chipActive : null) },
+          onClick: () => chooseWorkspace(''),
+        }, `${t('workspaceAll')} ${baseRows.length}`),
+        workspaceOptions.map(([group, count]) => h('button', {
+          key: `ws:${group}`,
+          style: { ...S.chip, ...(workspace === group ? S.chipActive : null) },
+          title: group,
+          onClick: () => chooseWorkspace(group),
+        }, `${group === '' ? '?' : group} ${count}`)),
+        snoozedCount > 0
+          ? h('button', {
+            style: S.chip,
+            title: t('snoozeRestore'),
+            onClick: clearSnooze,
+          }, `⏸ ${t('snoozeRestore')} (${snoozedCount})`)
+          : null,
+        approveTargets.length > 0
+          ? h('button', {
+            style: {
+              ...S.chip,
+              borderColor: TONE.info,
+              color: TONE.info,
+              fontWeight: 600,
+              ...(armed === true ? { background: TONE.info, color: '#fff' } : null),
+            },
+            title: t('batchTitle'),
+            onClick: batchApprove,
+          }, armed === true ? `${t('batchConfirm')} (${approveTargets.length})` : `${t('batchReadOnly')} (${approveTargets.length})`)
+          : null,
+      )
       const rankById = new Map(matching.map((row, index) => [row.id, index + 1]))
       const groups = KANBAN_COLUMNS.map(column => ({
         column,
@@ -2626,6 +2892,7 @@ window.__ModuleLoader__.load({
                     expanded: expanded[row.id] === true,
                     onToggle: toggle,
                     onOpen: openRow,
+                    onSnooze: snoozeRow,
                     narrow,
                     draggable: true,
                     onDragStart: startDrag,
@@ -2652,7 +2919,7 @@ window.__ModuleLoader__.load({
 
       return h('div', {
         style: S.page,
-      }, header, h('div', { style: S.scroll, ref: scrollRef },
+      }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
         h('div', { style: zoom === 1 ? null : { zoom } }, listSection)), footer)
     }
 

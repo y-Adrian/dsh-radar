@@ -24,6 +24,8 @@ export const inject = ['webServer']
 const ROUTE_PATH = '/plugins/dsh-session-board/sessions'
 /** On-demand lookup of one Tool call, for the approval detail card. */
 const TOOLCALL_PATH = '/plugins/dsh-session-board/toolcall'
+/** On-demand turn outline for one expanded card (the list stays lean). */
+const OUTLINE_PATH = '/plugins/dsh-session-board/outline'
 /** Argument text kept for the approval detail card. */
 const MAX_TOOLCALL_ARGUMENTS = 6_000
 /** How long a folded session stays reusable; the panel polls slowly. */
@@ -328,7 +330,9 @@ export function apply(ctx) {
     return
   }
 
-  /** id -> { at, value } folded-log cache, per plugin instance. */
+  /** id -> { at, value } folded-log cache, per plugin instance. The value
+   *  keeps its full `outline`; list replies drop it so a 40-session board does
+   *  not ship every turn twice. */
   const cache = new Map()
   const routes = authenticatedWebRoutes(raw, () => {
     try {
@@ -392,7 +396,13 @@ export function apply(ctx) {
     const unique = [...new Set(ids)].slice(0, MAX_SESSIONS)
     const sessions = []
     for (const id of unique) {
-      sessions.push(await fold(query, id, knownStamp(known, id)))
+      const value = await fold(query, id, knownStamp(known, id))
+      if (value !== null && typeof value === 'object' && Array.isArray(value.outline)) {
+        const { outline, ...rest } = value
+        sessions.push({ ...rest, outlineCount: outline.length })
+      } else {
+        sessions.push(value)
+      }
     }
     if (cache.size > MAX_SESSIONS * 2) {
       const now = Date.now()
@@ -480,8 +490,52 @@ export function apply(ctx) {
     },
   }
 
+  const outlineRoute = {
+    kind: 'exact',
+    path: OUTLINE_PATH,
+    async handler(req, res) {
+      if (req.method !== 'GET') {
+        res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'method not allowed' }))
+        return
+      }
+      const query = providerOf(ctx)
+      if (query === undefined) {
+        res.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'sessionQuery unavailable' }))
+        return
+      }
+      let url
+      try {
+        url = new URL(req.url ?? '', 'http://localhost')
+      } catch {
+        url = undefined
+      }
+      const sessionId = url?.searchParams.get('session') ?? ''
+      if (sessionId === '') {
+        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'session is required' }))
+        return
+      }
+      try {
+        const value = await fold(query, sessionId)
+        if (value === null || typeof value !== 'object' || typeof value.error === 'string') {
+          res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          res.end(JSON.stringify({ error: 'session not found' }))
+          return
+        }
+        const outline = Array.isArray(value.outline) ? value.outline : []
+        writeJsonWithEtag(req, res, JSON.stringify({ session: sessionId, outline }))
+      } catch (error) {
+        ctx.logger?.warn?.(`session-board: outline route failed: ${error instanceof Error ? error.message : String(error)}`)
+        res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'internal' }))
+      }
+    },
+  }
+
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

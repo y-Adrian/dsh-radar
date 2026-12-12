@@ -84,6 +84,9 @@
 
 
     const FINISHED_KEY = 'dsh-session-board:finished'
+    const SNOOZE_KEY = 'dsh-session-board:snooze'
+    const WORKSPACE_KEY = 'dsh-session-board:workspace'
+    const SNOOZE_MS = 30 * 60_000
     const FINISHED_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
     /**
@@ -114,6 +117,57 @@
       } catch {
         /* storage can be unavailable; markers then only last for this mount */
       }
+    }
+
+    /** id -> epoch ms until which the card stays hidden. */
+    function loadSnooze() {
+      try {
+        const raw = window.localStorage.getItem(SNOOZE_KEY)
+        if (typeof raw !== 'string' || raw === '') return {}
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return {}
+        const now = Date.now()
+        const fresh = {}
+        for (const key of Object.keys(parsed)) {
+          if (typeof parsed[key] === 'number' && parsed[key] > now) fresh[key] = parsed[key]
+        }
+        return fresh
+      } catch {
+        return {}
+      }
+    }
+
+    function storeSnooze(next) {
+      try {
+        window.localStorage.setItem(SNOOZE_KEY, JSON.stringify(next))
+      } catch {
+        /* optional */
+      }
+    }
+
+    /** '' = all workspaces; otherwise a path leaf like "dsh-session-board". */
+    function loadWorkspace() {
+      try {
+        const raw = window.localStorage.getItem(WORKSPACE_KEY)
+        return typeof raw === 'string' ? raw : ''
+      } catch {
+        return ''
+      }
+    }
+
+    function storeWorkspace(next) {
+      try {
+        window.localStorage.setItem(WORKSPACE_KEY, next)
+      } catch {
+        /* optional */
+      }
+    }
+
+    /** Leaf of a cwd, so ~/a/b and /x/b group together. */
+    function cwdGroup(cwd) {
+      if (typeof cwd !== 'string' || cwd === '') return ''
+      const parts = cwd.split('/').filter(Boolean)
+      return parts.length === 0 ? '' : parts[parts.length - 1]
     }
 
     /* ---------------------------------------------------------------- */
@@ -309,6 +363,8 @@
         row.id,
         row.cwd || '',
         extras !== undefined && extras.summary ? extras.summary : '',
+        // The list reply is lean: outlines arrive on demand, so search only
+        // sees loaded outlines; title/summary always participate.
         extras !== undefined && Array.isArray(extras.outline)
           ? extras.outline.map(entry => `${entry.prompt} ${entry.response || ''}`).join(' ')
           : '',

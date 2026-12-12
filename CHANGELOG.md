@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.0 — 2026-12-12
+
+- 列表精简：会话回复不再内联每张卡片的轮次提纲，只带 `outlineCount`；新增
+  `GET /plugins/dsh-session-board/outline`，卡片首次展开时按需拉取并缓存。
+- 工作区过滤：头部 chips 按 cwd 末段分组过滤队列，选择持久化到 localStorage。
+- 搁置：卡片 ⏸ 隐藏 30 分钟，头部「恢复搁置 (n)」一次恢复，到期自动回来。
+- 批量批准：只读工具（read / glob / grep / list / search）的待批准请求可批量批准，
+  首次点击仅armed、二次确认才下发；写文件/执行/联网请求永不批量。
+- 发布：`npm run pack:check` tarball 自检、README 演示 GIF（`npm run demo:gif`）、
+  新增 `features-test` / `outline-test`，共 17 个测试文件。
+
+## 0.3.2 — 2026-12-12
+
+- known 路径折叠不再列语料：`updatedAt` 与缓存一致时直接复用，GET 枚举才列目录。
+
+## 0.3.1 — 2026-12-12
+
+- 宿主折叠改走 `sessionQuery.observeSession` 点读（按 revision 缓存、用后释放租约），
+  不再对每个 id `readSession` 重放与克隆；无观察 API 时回退读取。
+
+## 0.3.0 — 2026-12-12
+
+- 刷新改为事件驱动：跟随会话列表 `updatedAt`/`running`，700ms 去抖合并突发活动；
+  页面隐藏时延后，可见补拉；60s（运行中 30s）安全兜底只防漏推。
+
 ## 0.2.0 — 2026-12-12
 
 - 发布就绪：MIT LICENSE、GitHub Actions CI、CHANGELOG、详情页预览图（docs/preview.svg）。

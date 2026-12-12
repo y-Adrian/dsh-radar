@@ -26,6 +26,7 @@ function makeQuery (counters, withObservation = true) {
   }
   if (withObservation) {
     query.observeSession = async (id) => {
+      if (id !== 'S1' && id !== 'S2') throw new Error(`no such session: ${id}`)
       counters.observe += 1
       const events = id === 'S1' ? s1Events : s2Events
       return {
@@ -83,7 +84,8 @@ const { ctx, routes } = makeCtx(counters)
 mod.apply(ctx)
 const sessionsRoute = routes.find(route => route.path === '/plugins/dsh-session-board/sessions')
 const toolcallRoute = routes.find(route => route.path === '/plugins/dsh-session-board/toolcall')
-if (sessionsRoute === undefined || toolcallRoute === undefined) {
+const outlineRoute = routes.find(route => route.path === '/plugins/dsh-session-board/outline')
+if (sessionsRoute === undefined || toolcallRoute === undefined || outlineRoute === undefined) {
   console.error('FAIL  routes not registered')
   process.exit(1)
 }
@@ -97,6 +99,28 @@ if (res.code !== 200) {
 const payload = JSON.parse(res.body)
 if (payload.sessions.length !== 2) {
   console.error('FAIL  expected two folded sessions, got', payload.sessions.length)
+  process.exit(1)
+}
+// The list reply is lean: outlines are fetched per expanded card.
+if (JSON.stringify(payload.sessions[0]).includes('"outline"')) {
+  console.error('FAIL  list reply must not inline the outline:', JSON.stringify(payload.sessions[0]))
+  process.exit(1)
+}
+if (payload.sessions[0].outlineCount !== 1 || payload.sessions[1].outlineCount !== 1) {
+  console.error('FAIL  outlineCount is wrong:', payload.sessions[0].outlineCount, payload.sessions[1].outlineCount)
+  process.exit(1)
+}
+const outlineRes = makeRes()
+await outlineRoute.handler(makeReq('GET', '/plugins/dsh-session-board/outline?session=S1'), outlineRes)
+const outlinePayload = JSON.parse(outlineRes.body)
+if (outlineRes.code !== 200 || !Array.isArray(outlinePayload.outline) || outlinePayload.outline.length !== 1 || outlinePayload.outline[0].prompt !== 'hello') {
+  console.error('FAIL  outline route is wrong:', outlineRes.code, outlineRes.body)
+  process.exit(1)
+}
+const missingOutline = makeRes()
+await outlineRoute.handler(makeReq('GET', '/plugins/dsh-session-board/outline?session=NOPE'), missingOutline)
+if (missingOutline.code !== 404) {
+  console.error('FAIL  unknown session must be 404, got', missingOutline.code)
   process.exit(1)
 }
 const [first, second] = payload.sessions
@@ -167,4 +191,4 @@ if (counters.listed !== 1) {
   process.exit(1)
 }
 
-console.log('PASS  observe-test.mjs  (point reads, lease release, listing only for enumeration, readSession fallback)')
+console.log('PASS  observe-test.mjs  (point reads, lease release, listing only for enumeration, readSession fallback, lean list, lazy outline)')

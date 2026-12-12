@@ -24,6 +24,10 @@
       const persisted = usePersisted(seed, live.some(row => row.running === true))
       const [query, setQuery] = useState('')
       const [expanded, setExpanded] = useState({})
+      const [workspace, setWorkspace] = useState(loadWorkspace)
+      const [snooze, setSnooze] = useState(loadSnooze)
+      const [now, setNow] = useState(Date.now())
+      const [armed, setArmed] = useState(false)
       // Locally remembered "finished, not opened yet" markers. completionUnread
       // covers background Sessions; this also keeps a Session that finishes in
       // the main view (or whose unread flag never flips) until it is opened.
@@ -68,7 +72,24 @@
         storeFinished(next)
       }, [sessions, statuses])
 
-      const rows = useMemo(
+      // Expire snoozes on a slow clock; a hidden card must come back on its own.
+      useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 60_000)
+        return () => clearInterval(timer)
+      }, [])
+      useEffect(() => {
+        setSnooze(previous => {
+          const next = {}
+          for (const [id, until] of Object.entries(previous)) {
+            if (typeof until === 'number' && until > now) next[id] = until
+          }
+          if (Object.keys(next).length === Object.keys(previous).length) return previous
+          storeSnooze(next)
+          return next
+        })
+      }, [now])
+
+      const baseRows = useMemo(
         () => buildRows(sessions, statuses, persisted)
           .map(row => {
             if (finished[row.id] === undefined) return row
@@ -77,6 +98,12 @@
           })
           .filter(row => row.blank !== true && row.priority < 5),
         [sessions, statuses, persisted, finished],
+      )
+      const rows = useMemo(
+        () => baseRows.filter(row =>
+          (snooze[row.id] === undefined || snooze[row.id] <= now) &&
+          (workspace === '' || cwdGroup(row.cwd) === workspace)),
+        [baseRows, snooze, workspace, now],
       )
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
@@ -230,6 +257,94 @@
         saveCollapsed(next)
         return next
       })
+      // Workspace chips: leaf-directory groups with their queue sizes.
+      const workspaceOptions = useMemo(() => {
+        const counts = new Map()
+        for (const row of baseRows) {
+          const group = cwdGroup(row.cwd)
+          counts.set(group, (counts.get(group) || 0) + 1)
+        }
+        return [...counts.entries()]
+          .sort((left, right) => right[1] - left[1])
+          .slice(0, 10)
+      }, [baseRows])
+      const snoozedCount = Object.keys(snooze).length
+      const approveTargets = useMemo(() => {
+        const list = []
+        for (const id of sessions.ids) {
+          const status = statuses !== undefined && typeof statuses.get === 'function' ? statuses.get(id) : undefined
+          if (status === undefined || pendingKind(status) !== 'approval') continue
+          const approval = status.pendingInteraction
+          if (!isReadOnlyTool(approval.toolName)) continue
+          list.push(approval)
+        }
+        return list
+      }, [sessions, statuses])
+      useEffect(() => {
+        if (approveTargets.length === 0 && armed !== false) setArmed(false)
+      }, [approveTargets.length, armed])
+      const chooseWorkspace = next => {
+        setWorkspace(next)
+        storeWorkspace(next)
+        setArmed(false)
+      }
+      const snoozeRow = id => {
+        setSnooze(previous => {
+          const next = { ...previous, [id]: Date.now() + SNOOZE_MS }
+          storeSnooze(next)
+          return next
+        })
+      }
+      const clearSnooze = () => {
+        setSnooze({})
+        storeSnooze({})
+      }
+      const batchApprove = () => {
+        if (armed !== true) {
+          setArmed(true)
+          return
+        }
+        for (const approval of approveTargets) {
+          try {
+            approval.answer('allowed-once')
+          } catch {
+            /* already answered elsewhere */
+          }
+        }
+        setArmed(false)
+      }
+      const bar = h('div', { style: S.bar },
+        h('button', {
+          style: { ...S.chip, ...(workspace === '' ? S.chipActive : null) },
+          onClick: () => chooseWorkspace(''),
+        }, `${t('workspaceAll')} ${baseRows.length}`),
+        workspaceOptions.map(([group, count]) => h('button', {
+          key: `ws:${group}`,
+          style: { ...S.chip, ...(workspace === group ? S.chipActive : null) },
+          title: group,
+          onClick: () => chooseWorkspace(group),
+        }, `${group === '' ? '?' : group} ${count}`)),
+        snoozedCount > 0
+          ? h('button', {
+            style: S.chip,
+            title: t('snoozeRestore'),
+            onClick: clearSnooze,
+          }, `⏸ ${t('snoozeRestore')} (${snoozedCount})`)
+          : null,
+        approveTargets.length > 0
+          ? h('button', {
+            style: {
+              ...S.chip,
+              borderColor: TONE.info,
+              color: TONE.info,
+              fontWeight: 600,
+              ...(armed === true ? { background: TONE.info, color: '#fff' } : null),
+            },
+            title: t('batchTitle'),
+            onClick: batchApprove,
+          }, armed === true ? `${t('batchConfirm')} (${approveTargets.length})` : `${t('batchReadOnly')} (${approveTargets.length})`)
+          : null,
+      )
       const rankById = new Map(matching.map((row, index) => [row.id, index + 1]))
       const groups = KANBAN_COLUMNS.map(column => ({
         column,
@@ -286,6 +401,7 @@
                     expanded: expanded[row.id] === true,
                     onToggle: toggle,
                     onOpen: openRow,
+                    onSnooze: snoozeRow,
                     narrow,
                     draggable: true,
                     onDragStart: startDrag,
@@ -312,6 +428,6 @@
 
       return h('div', {
         style: S.page,
-      }, header, h('div', { style: S.scroll, ref: scrollRef },
+      }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
         h('div', { style: zoom === 1 ? null : { zoom } }, listSection)), footer)
     }
