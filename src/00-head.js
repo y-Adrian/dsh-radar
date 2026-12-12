@@ -14,7 +14,7 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-radar',
+  id: 'dsh-radar-board',
   factory(require) {
     const React = require('react')
     const h = React.createElement
