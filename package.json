@@ -1,0 +1,53 @@
+{
+  "name": "dsh-session-board",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pretest": "node scripts/build.mjs",
+    "test": "node test/run.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dispatch",
+    "session-board",
+    "queue",
+    "kanban"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "react": "^19.3.1"
+  }
+}

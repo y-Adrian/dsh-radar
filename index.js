@@ -1,0 +1,464 @@
+/**
+ * Host half of dsh-session-board.
+ *
+ * The board needs one thing the browser half cannot get by itself: a
+ * summary/outline of sessions it has never opened. Projections are
+ * session-scoped (a Client hook reads only its bound Session), and a
+ * hand-written bundle cannot mount Typert Remote descriptors, so the panel
+ * reads persisted session logs through one authenticated same-origin route —
+ * the same arrangement the installed agent-teams bundle uses for its
+ * cross-session state.
+ *
+ * The route is read-only: it never sends, approves, cancels or resumes
+ * anything. `ctx.sessionQuery` reads logs from disk without activating a
+ * Session, so browsing a cold conversation costs no Agent.
+ */
+
+import { createHash } from 'node:crypto'
+
+export const name = 'session-board'
+
+/** The Web server is the only required dependency; sessionQuery is probed lazily. */
+export const inject = ['webServer']
+
+const ROUTE_PATH = '/plugins/dsh-session-board/sessions'
+/** On-demand lookup of one Tool call, for the approval detail card. */
+const TOOLCALL_PATH = '/plugins/dsh-session-board/toolcall'
+/** Argument text kept for the approval detail card. */
+const MAX_TOOLCALL_ARGUMENTS = 6_000
+/** How long a folded session stays reusable; the panel polls slowly. */
+const CACHE_TTL_MS = 20_000
+/** Upper bound on sessions folded per request. */
+const MAX_SESSIONS = 80
+/** Outline entries returned per session (latest turns). */
+const OUTLINE_TURNS = 14
+
+/* ------------------------------------------------------------------ */
+/* Request/response plumbing                                          */
+/* ------------------------------------------------------------------ */
+
+export class RequestBodyError extends Error {
+  status
+
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** Drain a JSON object body with a byte cap so the route can answer 413. */
+async function readJsonRequest(req, maxBytes = 1_000_000) {
+  const raw = await new Promise((resolve, reject) => {
+    let size = 0
+    let settled = false
+    const chunks = []
+    const finish = (error) => {
+      if (settled) return
+      settled = true
+      req.off('data', onData)
+      req.off('end', onEnd)
+      req.off('aborted', onAborted)
+      req.off('error', onError)
+      if (error) {
+        chunks.length = 0
+        req.once('error', () => {})
+        req.resume()
+        reject(error)
+      } else {
+        resolve(Buffer.concat(chunks).toString('utf8'))
+      }
+    }
+    const onData = (chunk) => {
+      const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += part.length
+      if (size > maxBytes) finish(new RequestBodyError('request body is too large', 413))
+      else chunks.push(part)
+    }
+    const onEnd = () => finish()
+    const onAborted = () => finish(new RequestBodyError('request body was aborted', 400))
+    const onError = () => finish(new RequestBodyError('invalid request body', 400))
+    req.on('data', onData)
+    req.once('end', onEnd)
+    req.once('aborted', onAborted)
+    req.once('error', onError)
+  })
+  let value
+  try {
+    value = raw.trim() === '' ? {} : JSON.parse(raw)
+  } catch {
+    throw new RequestBodyError('invalid JSON', 400)
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new RequestBodyError('body must be an object', 400)
+  }
+  return value
+}
+
+function matchesEntityTagList(header, tag) {
+  if (header === undefined) return false
+  if (header.trim() === '*') return true
+  const entry = /[ \t]*(?:(?:W\/)?("[\x21\x23-\x7e\x80-\xff]*"))?[ \t]*(?:,|$)/y
+  let matched = false
+  while (entry.lastIndex < header.length) {
+    const parsed = entry.exec(header)
+    if (parsed === null) return false
+    matched ||= parsed[1] === tag
+  }
+  return matched
+}
+
+/** Revalidate a current JSON representation without letting caches hold stale state. */
+function writeJsonWithEtag(req, res, body) {
+  const tag = `"${createHash('sha256').update(body).digest('base64url')}"`
+  const headers = { 'cache-control': 'no-store', etag: `W/${tag}` }
+  if ((req.method === 'GET' || req.method === 'HEAD')
+    && matchesEntityTagList(req.headers['if-none-match'], tag)) {
+    res.writeHead(304, headers)
+    res.end()
+    return
+  }
+  res.writeHead(200, { ...headers, 'content-type': 'application/json; charset=utf-8' })
+  res.end(body)
+}
+
+function rejectAdmittedPeer(peer) {
+  if (peer.signal?.aborted === true) return 401
+  if (peer.principal?.kind !== undefined && peer.principal.kind !== 'owner') return 403
+  return undefined
+}
+
+function resolveRequestRejection(gate, req, peer) {
+  // Harness 0.2.3+ authenticates auth:'required' routes in WebServer and passes
+  // the admitted Peer as the third handler argument.
+  if (peer !== undefined) return rejectAdmittedPeer(peer)
+  // Missing/disposing Connection is an assembly failure, never an invitation to
+  // expose workspace state.
+  if (gate === undefined) return 503
+  if (typeof gate.requestRejection === 'function') return gate.requestRejection(req)
+  if (typeof gate.admit === 'function') {
+    try {
+      const admission = gate.admit(req)
+      if ('rejection' in admission) return admission.rejection
+      return rejectAdmittedPeer(admission.peer)
+    } catch {
+      // Calling Connection.admit() from a plugin fiber without injecting
+      // connection.authentication throws a Cordis guard error; fail closed.
+      return 503
+    }
+  }
+  return 503
+}
+
+/** Enforce browser request authentication across both Harness route-auth models. */
+function authenticatedWebRoutes(server, connection) {
+  return {
+    register(route) {
+      return server.register({
+        ...route,
+        auth: route.auth ?? 'required',
+        async handler(req, res, peer) {
+          const rejection = resolveRequestRejection(connection(), req, peer)
+          if (rejection !== undefined) {
+            res.writeHead(rejection, {
+              'content-type': 'application/json; charset=utf-8',
+              'cache-control': 'no-store',
+            })
+            res.end(JSON.stringify({
+              error: rejection === 503 ? 'authentication unavailable'
+                : rejection === 401 ? 'unauthorized' : 'forbidden',
+            }))
+            return
+          }
+          await route.handler(req, res, peer)
+        },
+      })
+    },
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Log folding                                                        */
+/* ------------------------------------------------------------------ */
+
+function blockText(blocks) {
+  if (!Array.isArray(blocks)) return ''
+  let out = ''
+  for (const block of blocks) {
+    if (block !== null && typeof block === 'object' && block.type === 'text'
+      && typeof block.text === 'string') {
+      out += out === '' ? block.text : ` ${block.text}`
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+function clip(text, limit) {
+  return text.length > limit ? `${text.slice(0, Math.max(0, limit - 1))}…` : text
+}
+
+/**
+ * Fold one persisted log into the board's view: first request, latest answer,
+ * turn count and a user-message outline. `ignorable` events (framework
+ * reminders, transcript noise) never become prompts.
+ */
+function foldSession(snapshot) {
+  const events = Array.isArray(snapshot?.events) ? snapshot.events : []
+  let firstPrompt = ''
+  let lastAnswer = ''
+  let messageCount = 0
+  let updatedAt = 0
+  const turns = []
+  for (const event of events) {
+    if (event === null || typeof event !== 'object') continue
+    if (typeof event.time === 'number' && event.time > updatedAt) updatedAt = event.time
+    if (event.ignorable === true) continue
+    if (event.type === 'user/message') {
+      const text = blockText(event.data?.content)
+      if (text === '') continue
+      messageCount += 1
+      if (firstPrompt === '') firstPrompt = text
+      turns.push({
+        turn: messageCount,
+        seq: typeof event.seq === 'number' ? event.seq : undefined,
+        time: typeof event.time === 'number' ? event.time : undefined,
+        prompt: clip(text, 180),
+        response: '',
+      })
+    } else if (event.type === 'assistant/message') {
+      const text = blockText(event.data?.message?.content)
+      if (text === '') continue
+      lastAnswer = text
+      const turn = turns[turns.length - 1]
+      if (turn !== undefined) turn.response = clip(text, 260)
+    }
+  }
+  const header = snapshot?.session ?? {}
+  return {
+    summary: clip(firstPrompt === '' ? lastAnswer : firstPrompt, 220),
+    firstPrompt: clip(firstPrompt, 220),
+    lastAnswer: clip(lastAnswer, 220),
+    messageCount,
+    turnCount: turns.length,
+    updatedAt,
+    createdAt: typeof header.createdAt === 'number' ? header.createdAt : undefined,
+    cwd: typeof header.cwd === 'string' ? header.cwd : undefined,
+    origin: header.origin === 'subagent' ? 'subagent' : undefined,
+    outline: turns.slice(-OUTLINE_TURNS),
+  }
+}
+
+/**
+ * Find the Tool call an approval is asking about. The approval request only
+ * carries the tool name and a reason, so the detail card reads the matching
+ * `tool/call` event (name + arguments) from the same persisted log.
+ */
+async function findToolCall(query, sessionId, callId) {
+  const snapshot = await query.readSession(sessionId)
+  const events = Array.isArray(snapshot?.events) ? snapshot.events : []
+  for (const event of events) {
+    if (event === null || typeof event !== 'object') continue
+    if (event.type !== 'tool/call') continue
+    const data = event.data
+    if (data === null || typeof data !== 'object' || data.callId !== callId) continue
+    return {
+      session: sessionId,
+      callId,
+      name: typeof data.name === 'string' ? data.name : '',
+      turn: typeof data.turn === 'number' ? data.turn : undefined,
+      step: typeof data.step === 'number' ? data.step : undefined,
+      arguments: typeof data.arguments === 'string'
+        ? clip(data.arguments, MAX_TOOLCALL_ARGUMENTS)
+        : '',
+    }
+  }
+  return undefined
+}
+
+/* ------------------------------------------------------------------ */
+/* Plugin                                                             */
+/* ------------------------------------------------------------------ */
+
+function providerOf(ctx) {
+  try {
+    const service = ctx.get('sessionQuery')
+    return service !== undefined && typeof service.readSession === 'function' ? service : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function apply(ctx) {
+  const raw = ctx.get('webServer') ?? (() => {
+    try {
+      return ctx.get('httpServer')
+    } catch {
+      return undefined
+    }
+  })()
+  if (raw === undefined || typeof raw.register !== 'function') {
+    ctx.logger?.warn?.('session-board: no web server; the board route stays unmounted')
+    return
+  }
+
+  /** id -> { at, value } folded-log cache, per plugin instance. */
+  const cache = new Map()
+  const routes = authenticatedWebRoutes(raw, () => {
+    try {
+      return ctx.get('connection')
+    } catch {
+      return undefined
+    }
+  })
+
+  const fold = async (query, id) => {
+    const cached = cache.get(id)
+    if (cached !== undefined && Date.now() - cached.at < CACHE_TTL_MS) return cached.value
+    try {
+      const snapshot = await query.readSession(id)
+      const value = { id, ...foldSession(snapshot) }
+      cache.set(id, { at: Date.now(), value })
+      return value
+    } catch (error) {
+      return { id, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+
+  // The client reports the updatedAt it already has; a session whose header
+  // stamp did not move cannot have new content, so its folded log is reused
+  // without touching disk. This is what keeps a large idle queue cheap.
+  const headerIndex = async (query) => {
+    const index = new Map()
+    try {
+      const records = await query.listSessions()
+      for (const record of records) {
+        const header = record?.header
+        if (header !== null && typeof header === 'object' && typeof header.id === 'string') index.set(header.id, header)
+      }
+    } catch {
+      /* listing is an optimisation only; fall back to folding */
+    }
+    return index
+  }
+
+  const knownStamp = (known, id) => {
+    if (known === null || typeof known !== 'object') return undefined
+    const value = known[id]
+    return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+  }
+
+  const collect = async (requested, known) => {
+    const query = providerOf(ctx)
+    if (query === undefined) {
+      return { sessions: [], unavailable: 'sessionQuery' }
+    }
+    let ids = requested
+    const needsIndex = known !== undefined || ids === undefined || ids.length === 0
+    const headers = needsIndex ? await headerIndex(query) : new Map()
+    if (ids === undefined || ids.length === 0) {
+      ids = [...headers.keys()]
+    }
+    const unique = [...new Set(ids)].slice(0, MAX_SESSIONS)
+    const sessions = []
+    for (const id of unique) {
+      const cached = cache.get(id)
+      const header = headers.get(id)
+      const stamp = header !== undefined && typeof header.updatedAt === 'number' ? header.updatedAt : undefined
+      if (cached !== undefined && stamp !== undefined && knownStamp(known, id) === stamp) {
+        sessions.push(cached.value)
+        continue
+      }
+      sessions.push(await fold(query, id))
+    }
+    if (cache.size > MAX_SESSIONS * 2) {
+      const now = Date.now()
+      for (const [id, entry] of cache) {
+        if (now - entry.at > CACHE_TTL_MS * 6) cache.delete(id)
+      }
+    }
+    return { sessions }
+  }
+
+  const route = {
+    kind: 'exact',
+    path: ROUTE_PATH,
+    async handler(req, res) {
+      try {
+        if (req.method === 'POST') {
+          const body = await readJsonRequest(req)
+          const ids = Array.isArray(body.ids)
+            ? body.ids.filter((id) => typeof id === 'string')
+            : []
+          const known = body.known !== null && typeof body.known === 'object' ? body.known : undefined
+          writeJsonWithEtag(req, res, JSON.stringify(await collect(ids, known)))
+          return
+        }
+        if (req.method === 'GET') {
+          writeJsonWithEtag(req, res, JSON.stringify(await collect([])))
+          return
+        }
+        res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'method not allowed' }))
+      } catch (error) {
+        if (error instanceof RequestBodyError) {
+          res.writeHead(error.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          res.end(JSON.stringify({ error: error.message }))
+          return
+        }
+        ctx.logger?.warn?.(`session-board: route failed: ${error instanceof Error ? error.message : String(error)}`)
+        res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'internal' }))
+      }
+    },
+  }
+
+  const toolcallRoute = {
+    kind: 'exact',
+    path: TOOLCALL_PATH,
+    async handler(req, res) {
+      if (req.method !== 'GET') {
+        res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'method not allowed' }))
+        return
+      }
+      const query = providerOf(ctx)
+      if (query === undefined) {
+        res.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'sessionQuery unavailable' }))
+        return
+      }
+      let url
+      try {
+        url = new URL(req.url ?? '', 'http://localhost')
+      } catch {
+        url = undefined
+      }
+      const sessionId = url?.searchParams.get('session') ?? ''
+      const callId = url?.searchParams.get('call') ?? ''
+      if (sessionId === '' || callId === '') {
+        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'session and call are required' }))
+        return
+      }
+      try {
+        const found = await findToolCall(query, sessionId, callId)
+        if (found === undefined) {
+          res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+          res.end(JSON.stringify({ error: 'tool call not found' }))
+          return
+        }
+        writeJsonWithEtag(req, res, JSON.stringify(found))
+      } catch (error) {
+        ctx.logger?.warn?.(`session-board: toolcall route failed: ${error instanceof Error ? error.message : String(error)}`)
+        res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'internal' }))
+      }
+    },
+  }
+
+  ctx.effect(() => {
+    const disposals = [routes.register(route), routes.register(toolcallRoute)]
+    return () => {
+      for (const dispose of disposals) dispose?.()
+    }
+  }, 'session-board: routes')
+}

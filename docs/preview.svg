@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="Session board: three columns with colored status pills on the left, and a sidebar queue of cards with priority dots on the right">
+  <rect width="640" height="300" fill="#F4F5F8"/>
+  <rect x="8" y="8" width="624" height="284" rx="12" fill="#FFFFFF" stroke="#DDE0E7"/>
+  <path d="M8 20a12 12 0 0 1 12-12h600a12 12 0 0 1 12 12v22H8z" fill="#F7F8FA"/>
+  <circle cx="28" cy="26" r="4" fill="#D2D5DC"/>
+  <circle cx="42" cy="26" r="4" fill="#D2D5DC"/>
+  <circle cx="56" cy="26" r="4" fill="#D2D5DC"/>
+
+  <!-- left: kanban columns -->
+  <g>
+    <rect x="24" y="56" width="112" height="8" rx="4" fill="#4150B8"/>
+    <rect x="148" y="56" width="112" height="8" rx="4" fill="#B73535"/>
+    <rect x="272" y="56" width="112" height="8" rx="4" fill="#1D7A3C"/>
+
+    <g>
+      <rect x="24" y="74" width="112" height="48" rx="8" fill="#FBFBFC" stroke="#E4E6EB"/>
+      <rect x="32" y="82" width="26" height="8" rx="3" fill="#4150B8"/>
+      <rect x="32" y="96" width="88" height="6" rx="3" fill="#D7DAE1"/>
+      <rect x="32" y="106" width="62" height="6" rx="3" fill="#E5E7EC"/>
+      <circle cx="104" cy="96" r="4" fill="#1D7A3C"/>
+      <circle cx="114" cy="96" r="3" fill="#C9CDD5"/>
+      <rect x="24" y="130" width="112" height="48" rx="8" fill="#FBFBFC" stroke="#E4E6EB"/>
+      <rect x="32" y="138" width="26" height="8" rx="3" fill="#4150B8"/>
+      <rect x="32" y="152" width="80" height="6" rx="3" fill="#D7DAE1"/>
+      <rect x="32" y="162" width="54" height="6" rx="3" fill="#E5E7EC"/>
+      <circle cx="104" cy="152" r="4" fill="#A9540E"/>
+      <circle cx="114" cy="152" r="3" fill="#C9CDD5"/>
+      <rect x="24" y="186" width="112" height="40" rx="8" fill="#FBFBFC" stroke="#E4E6EB"/>
+      <rect x="32" y="194" width="26" height="8" rx="3" fill="#6B6E7A"/>
+      <rect x="32" y="208" width="70" height="6" rx="3" fill="#E5E7EC"/>
+    </g>
+
+    <g>
+      <rect x="148" y="74" width="112" height="56" rx="8" fill="#FFF7F7" stroke="#E7B4B4"/>
+      <rect x="156" y="82" width="26" height="44" rx="4" fill="#B73535" opacity="0.85"/>
+      <rect x="188" y="84" width="64" height="6" rx="3" fill="#D7DAE1"/>
+      <rect x="188" y="94" width="52" height="6" rx="3" fill="#E5E7EC"/>
+      <rect x="188" y="112" width="30" height="10" rx="5" fill="#B73535" opacity="0.18"/>
+      <rect x="224" y="112" width="22" height="10" rx="5" fill="#1D7A3C" opacity="0.2"/>
+    </g>
+    <g>
+      <rect x="272" y="74" width="112" height="48" rx="8" fill="#F4FAF6" stroke="#B8DFC6"/>
+      <rect x="280" y="82" width="26" height="8" rx="3" fill="#1D7A3C"/>
+      <rect x="280" y="96" width="86" height="6" rx="3" fill="#D7DAE1"/>
+      <rect x="280" y="106" width="58" height="6" rx="3" fill="#E5E7EC"/>
+      <circle cx="352" cy="96" r="4" fill="#4150B8"/>
+    </g>
+  </g>
+
+  <!-- right: sidebar dispatch queue -->
+  <rect x="400" y="52" width="216" height="232" rx="10" fill="#FBFBFC" stroke="#E4E6EB"/>
+  <rect x="412" y="62" width="18" height="18" rx="5" fill="#4150B8"/>
+  <rect x="438" y="66" width="86" height="8" rx="4" fill="#D7DAE1"/>
+  <rect x="536" y="64" width="44" height="13" rx="6" fill="#EEF0F4"/>
+  <rect x="412" y="90" width="192" height="46" rx="8" fill="#FFF7F7" stroke="#E7B4B4"/>
+  <rect x="420" y="98" width="30" height="9" rx="3" fill="#B73535"/>
+  <rect x="456" y="99" width="86" height="7" rx="3" fill="#D7DAE1"/>
+  <rect x="420" y="114" width="150" height="6" rx="3" fill="#E8D3D3"/>
+  <circle cx="568" cy="102" r="4" fill="#B73535"/>
+  <rect x="412" y="144" width="192" height="46" rx="8" fill="#FBFBFC" stroke="#E4E6EB"/>
+  <rect x="420" y="152" width="30" height="9" rx="3" fill="#4150B8"/>
+  <rect x="456" y="153" width="72" height="7" rx="3" fill="#D7DAE1"/>
+  <rect x="420" y="168" width="132" height="6" rx="3" fill="#E5E7EC"/>
+  <circle cx="548" cy="156" r="4" fill="#1D7A3C"/>
+  <circle cx="560" cy="156" r="3" fill="#C9CDD5"/>
+  <circle cx="570" cy="156" r="3" fill="#C9CDD5"/>
+  <rect x="412" y="198" width="192" height="40" rx="8" fill="#F4FAF6" stroke="#B8DFC6"/>
+  <rect x="420" y="206" width="30" height="9" rx="3" fill="#1D7A3C"/>
+  <rect x="456" y="207" width="96" height="7" rx="3" fill="#D7DAE1"/>
+  <rect x="420" y="221" width="110" height="6" rx="3" fill="#E3EEE6"/>
+  <rect x="412" y="246" width="192" height="26" rx="8" fill="#F1F2F6"/>
+  <circle cx="426" cy="259" r="4" fill="#A9540E"/>
+  <rect x="438" y="256" width="70" height="6" rx="3" fill="#D9DCE3"/>
+  <rect x="540" y="254" width="48" height="10" rx="5" fill="#1D7A3C" opacity="0.16"/>
+</svg>

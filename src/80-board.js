@@ -1,0 +1,317 @@
+    const pendingIn = rows => rows.filter(row => row.status !== undefined && pendingKind(row.status) !== undefined).length
+
+    function BoardPage(props) {
+      const { t, useSessions, useSessionStatus, openSession, sessionId } = props
+      if (typeof useSessions !== 'function' || typeof useSessionStatus !== 'function') {
+        return h('div', { style: S.page }, h('div', { style: S.empty }, t('unsupported')))
+      }
+      const sessions = useSessions(state => state)
+      const statuses = useSessionStatus(state => state)
+      // The left Sidebar already lists every Session, so this board is the work
+      // queue instead: Sessions that are running, queued, waiting for the user,
+      // or finished and unchecked. The Session whose right Sidebar hosts the
+      // tab stays in the queue too, marked as the current one.
+      const live = useMemo(
+        () => buildRows(sessions, statuses, { byId: {} })
+          .filter(row => row.blank !== true && row.priority < 5),
+        [sessions, statuses],
+      )
+      // Only background work needs a summary, so the host reads just these logs.
+      const seed = useMemo(() => ({
+        phase: sessions !== undefined ? sessions.phase : undefined,
+        ids: live.map(row => row.id),
+      }), [sessions, live])
+      const persisted = usePersisted(seed, live.some(row => row.running === true))
+      const [query, setQuery] = useState('')
+      const [expanded, setExpanded] = useState({})
+      // Locally remembered "finished, not opened yet" markers. completionUnread
+      // covers background Sessions; this also keeps a Session that finishes in
+      // the main view (or whose unread flag never flips) until it is opened.
+      const finishedRef = useRef(loadFinished())
+      const [finished, setFinished] = useState(finishedRef.current)
+      const runningRef = useRef(new Map())
+      const unreadRef = useRef(new Map())
+      useEffect(() => {
+        if (sessions === undefined || sessions.phase !== 'ready') return
+        const next = { ...finishedRef.current }
+        let changed = false
+        const running = new Map()
+        const unread = new Map()
+        for (const id of sessions.ids) {
+          const status = statuses !== undefined && typeof statuses.get === 'function' ? statuses.get(id) : undefined
+          const isRunning = status !== undefined && status.running === true
+          const isUnread = status !== undefined && status.completionUnread === true
+          const wasRunning = runningRef.current.get(id) === true
+          const wasUnread = unreadRef.current.get(id) === true
+          running.set(id, isRunning)
+          unread.set(id, isUnread)
+          if (isRunning) {
+            if (next[id] !== undefined) { delete next[id]; changed = true }
+          } else if (wasUnread && !isUnread) {
+            // The unread flag was just cleared by viewing it elsewhere.
+            if (next[id] !== undefined) { delete next[id]; changed = true }
+          } else if (wasRunning && next[id] === undefined) {
+            next[id] = Date.now()
+            changed = true
+          }
+        }
+        for (const id of Object.keys(next)) {
+          if (sessions.ids.indexOf(id) !== -1) continue
+          delete next[id]
+          changed = true
+        }
+        runningRef.current = running
+        unreadRef.current = unread
+        if (!changed) return
+        finishedRef.current = next
+        setFinished(next)
+        storeFinished(next)
+      }, [sessions, statuses])
+
+      const rows = useMemo(
+        () => buildRows(sessions, statuses, persisted)
+          .map(row => {
+            if (finished[row.id] === undefined) return row
+            // A finished but unopened row sorts like an unread one.
+            return { ...row, finished: true, priority: Math.min(row.priority, 3) }
+          })
+          .filter(row => row.blank !== true && row.priority < 5),
+        [sessions, statuses, persisted, finished],
+      )
+      const visibleRows = disambiguateTitles(rows)
+      const sched = useSched(rows)
+      const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
+      const matching = useMemo(() => ordered.filter(row => matches(row, query)), [ordered, query])
+
+      const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
+
+      const openRow = id => {
+        if (finishedRef.current[id] !== undefined) {
+          const next = { ...finishedRef.current }
+          delete next[id]
+          finishedRef.current = next
+          setFinished(next)
+          storeFinished(next)
+          runningRef.current.delete(id)
+          unreadRef.current.delete(id)
+        }
+        openSession(id)
+      }
+
+      const [zoom, setZoom] = useState(loadZoom)
+      const [kanban, setKanban] = useState(loadKanban)
+      const [collapsedMap, setCollapsedMap] = useState(loadCollapsed)
+      const [dropTarget, setDropTarget] = useState(null)
+      const dragRef = useRef(null)
+      const lastDropRef = useRef(0)
+      const [narrow, setNarrow] = useState(false)
+      const scrollRef = useRef(null)
+      useEffect(() => {
+        const el = scrollRef.current
+        if (el === null || el === undefined) return
+        let frame = 0
+        const apply = () => {
+          frame = 0
+          const width = el.clientWidth
+          if (width <= 0) return
+          // Wide hysteresis: a narrow panel must grow past 440px again before
+          // the compact layout is dropped, so a reflow that changes the width
+          // by a few pixels cannot flip the layout back and forth.
+          setNarrow(previous => (previous ? width > 440 : width < 360))
+        }
+        const schedule = () => {
+          if (frame !== 0) return
+          if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(apply)
+          else apply()
+        }
+        apply()
+        if (typeof ResizeObserver === 'function') {
+          const observer = new ResizeObserver(schedule)
+          observer.observe(el)
+          return () => {
+            if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
+            observer.disconnect()
+          }
+        }
+        window.addEventListener('resize', schedule)
+        return () => window.removeEventListener('resize', schedule)
+      }, [])
+      const applyZoom = next => {
+        const clamped = clampZoom(next)
+        setZoom(clamped)
+        saveZoom(clamped)
+      }
+
+      const header = h('div', { style: S.head },
+        h('h2', { style: S.title }, t('title')),
+        h('span', { style: S.spacer }),
+        h('button', {
+          style: S.viewButton,
+          title: t('kanbanReset'),
+          onClick: () => {
+            setKanban({})
+            saveKanban({})
+            setCollapsedMap({})
+            saveCollapsed({})
+          },
+        }, '↺'),
+        h('div', { style: S.zoomGroup },
+          h('button', {
+            style: S.zoomButton,
+            title: t('zoomOut'),
+            onClick: () => applyZoom(zoom - ZOOM_STEP),
+          }, '−'),
+          h('button', {
+            style: { ...S.zoomButton, width: 'auto', minWidth: '38px', padding: '0 4px' },
+            title: t('zoomReset'),
+            onClick: () => applyZoom(1),
+          }, `${Math.round(zoom * 100)}%`),
+          h('button', {
+            style: S.zoomButton,
+            title: t('zoomIn'),
+            onClick: () => applyZoom(zoom + ZOOM_STEP),
+          }, '+'),
+        ),
+        h('input', {
+          style: S.input,
+          value: query,
+          placeholder: t('searchPlaceholder'),
+          onChange: event => setQuery(event.target.value),
+        }),
+      )
+
+      // One fused board: the CFS-scheduled queue is grouped into the kanban
+      // columns (todo / doing / needs-you / done). A session's group defaults
+      // to its real state; dragging writes a local override that wins until
+      // the columns are reset. Rows stay fully functional (priority picker,
+      // open, summary, inline approvals).
+      const manualColumn = row => {
+        const entry = kanban[row.id]
+        if (entry === undefined) return undefined
+        if (Date.now() - entry.at > KANBAN_OVERRIDE_TTL_MS) return undefined
+        return entry.column
+      }
+      const columnOf = row => {
+        const manual = manualColumn(row)
+        if (manual !== undefined) return manual
+        if (finished[row.id] !== undefined) return 'done'
+        if (row.status !== undefined && pendingKind(row.status) !== undefined) return 'review'
+        if (row.running === true) return 'doing'
+        return undefined
+      }
+      const startDrag = (event, id) => {
+        dragRef.current = id
+        try {
+          event.dataTransfer.setData('text/plain', id)
+          event.dataTransfer.effectAllowed = 'move'
+        } catch {}
+      }
+      const moveTo = (id, columnId) => {
+        setKanban(previous => {
+          const next = { ...previous, [id]: { column: columnId, at: Date.now() } }
+          saveKanban(next)
+          return next
+        })
+      }
+      const dropOn = (event, columnId) => {
+        event.preventDefault()
+        let id = dragRef.current
+        if (id === null || id === undefined) {
+          try { id = event.dataTransfer.getData('text/plain') } catch { id = null }
+        }
+        dragRef.current = null
+        setDropTarget(current => (current === columnId ? null : current))
+        if (id === null || id === undefined || id === '') return
+        lastDropRef.current = Date.now()
+        moveTo(id, columnId)
+      }
+      const toggleCollapse = columnId => setCollapsedMap(previous => {
+        const next = { ...previous, [columnId]: previous[columnId] !== true }
+        saveCollapsed(next)
+        return next
+      })
+      const rankById = new Map(matching.map((row, index) => [row.id, index + 1]))
+      const groups = KANBAN_COLUMNS.map(column => ({
+        column,
+        items: matching.filter(row => columnOf(row) === column.id),
+      }))
+      const shown = groups.reduce((sum, group) => sum + group.items.length, 0)
+      const listSection = shown === 0
+        ? h('div', { style: S.empty }, sessions !== undefined && sessions.phase === 'ready' ? t('queueEmpty') : t('loading'))
+        : h('div', { style: S.groups },
+          groups.map(({ column, items }) => h('section', {
+            key: column.id,
+            style: { ...S.group, ...(dropTarget === column.id ? S.groupOver : null) },
+            onDragOver: event => {
+              event.preventDefault()
+              setDropTarget(current => (current === column.id ? current : column.id))
+            },
+            onDragLeave: () => setDropTarget(current => (current === column.id ? null : current)),
+            onDrop: event => dropOn(event, column.id),
+          },
+            h('div', {
+              style: S.groupHead,
+              onClick: () => toggleCollapse(column.id),
+              title: t('groupToggleHint'),
+            },
+              h('span', { style: S.groupChevron }, collapsedMap[column.id] === true ? '▸' : '▾'),
+              h('span', { style: S.groupTitle }, t(column.labelKey)),
+              h('span', { style: S.count }, String(items.length)),
+              collapsedMap[column.id] === true && pendingIn(items) > 0
+                ? h('span', { style: S.groupAlert, title: t('statusQuestionTitle') }, `⚠ ${pendingIn(items)}`)
+                : null,
+            ),
+            collapsedMap[column.id] === true ? null : h('div', { style: S.groupBody },
+              items.length === 0 ? h('div', { style: S.groupEmpty }, t('columnEmpty')) : null,
+              items.map(row => {
+                const pending = row.status !== undefined ? row.status.pendingInteraction : undefined
+                const entry = pending !== undefined && pendingKind(row.status) === 'approval'
+                  ? h(ApprovalEntry, { key: `${row.id}:approval`, row, approval: pending, t })
+                  : null
+                const hint = pending !== undefined && pendingKind(row.status) !== 'approval'
+                  ? h('button', {
+                    key: `${row.id}:hint`,
+                    style: S.pendingHint,
+                    onClick: () => openRow(row.id),
+                  }, t('openToHandle'))
+                  : null
+                return h(React.Fragment, { key: row.id },
+                  h(SessionRow, {
+                    row,
+                    rank: rankById.get(row.id) || 0,
+                    current: row.id === sessionId,
+                    sched,
+                    t,
+                    query,
+                    expanded: expanded[row.id] === true,
+                    onToggle: toggle,
+                    onOpen: openRow,
+                    narrow,
+                    draggable: true,
+                    onDragStart: startDrag,
+                    manual: manualColumn(row),
+                    column: column.id,
+                    onMove: moveTo,
+                  }),
+                  hint,
+                  entry,
+                )
+              }),
+            ),
+          )),
+        )
+
+      const footer = h('div', { style: S.footer },
+        h('div', { style: S.schedHint }, t('schedHint')),
+        persisted.phase === 'unavailable'
+          ? h('div', { style: S.error }, t('routeUnavailable'))
+          : persisted.phase === 'error'
+            ? h('div', { style: S.error }, `${t('routeError')}: ${persisted.error || ''}`)
+            : null,
+      )
+
+      return h('div', {
+        style: S.page,
+      }, header, h('div', { style: S.scroll, ref: scrollRef },
+        h('div', { style: zoom === 1 ? null : { zoom } }, listSection)), footer)
+    }

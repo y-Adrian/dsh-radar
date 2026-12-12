@@ -1,0 +1,170 @@
+    /* ---------------------------------------------------------------- */
+    /* Components                                                       */
+    /* ---------------------------------------------------------------- */
+
+    function StatusPill(props) {
+      const { label } = props
+      const palette = STATUS_STYLE[label.tone] || STATUS_STYLE.muted
+      return h('span', {
+        style: { ...S.statusPill, ...palette },
+        title: label.title !== undefined ? label.title : label.text,
+        'data-tone': label.tone,
+      }, label.text)
+    }
+
+    function PriorityPicker(props) {
+      const { row, sched, t } = props
+      const current = levelOf(sched.niceOf(row.id))
+      return h('span', { style: S.prioGroup, title: t('prioHint'), 'aria-label': t('prioOrder') },
+        h('span', { style: S.prioLabel, title: t('priority') }, t('priority')),
+        PRIORITY_LEVELS.map(level => {
+          const active = level.nice === current.nice
+          return h('button', {
+            key: level.key,
+            style: S.prioSlot,
+            title: `${t(level.key)}（${level.nice > 0 ? '+' : ''}${level.nice}）`,
+            'aria-pressed': active,
+            'data-prio': level.key,
+            'data-active': active ? 'true' : 'false',
+            onClick: event => {
+              event.stopPropagation()
+              sched.set(row.id, level.nice)
+            },
+          },
+            h('span', {
+              style: {
+                ...S.prioDot,
+                background: level.color,
+                opacity: active ? 1 : 0.35,
+                transform: active ? 'scale(1.25)' : 'none',
+                // Selected: white gap + coloured halo, so the choice is
+                // unmistakable without moving any of the five slots.
+                boxShadow: active
+                  ? `0 0 0 2px var(--dsw-alias-bg-layer-1), 0 0 0 3.5px ${level.color}`
+                  : 'none',
+              },
+            }),
+          )
+        }),
+        h('span', { style: { ...S.prioLevel, color: current.color }, title: t(current.key) }, t(current.key)),
+      )
+    }
+
+    function SessionRow(props) {
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, manual, column, onMove } = props
+      const [hovered, setHovered] = useState(false)
+      const [focused, setFocused] = useState(false)
+      const moveByKey = event => {
+        if (event.altKey !== true) return
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+        if (typeof onMove !== 'function') return
+        const index = KANBAN_IDS.indexOf(column)
+        if (index === -1) return
+        const next = KANBAN_IDS[index + (event.key === 'ArrowRight' ? 1 : -1)]
+        if (next === undefined) return
+        event.preventDefault()
+        event.stopPropagation()
+        onMove(row.id, next)
+      }
+      const label = statusLabel(t, row.status, row.finished === true)
+      const extras = row.extras
+      const outline = extras !== undefined && Array.isArray(extras.outline) ? extras.outline : []
+      const displayed = query !== ''
+        ? outline.filter(entry => `${entry.prompt} ${entry.response || ''}`.toLowerCase().includes(query.toLowerCase()))
+        : outline
+      const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
+      const metaParts = []
+      if (row.cwd) metaParts.push(shortPath(row.cwd))
+      if (extras !== undefined && extras.messageCount > 0) metaParts.push(`${extras.messageCount} ${t('turnsPrefix')}`)
+      if (row.updatedAt !== undefined) metaParts.push(`${t('updatedPrefix')} ${compactAge(row.updatedAt)}`)
+      if (row.origin === 'subagent') metaParts.push(t('subagent'))
+      return h('div', {
+        style: {
+          ...S.card,
+          ...(hovered ? S.cardHover : null),
+          background: current || hovered ? 'var(--dsw-alias-bg-layer-2)' : S.card.background,
+          borderColor: row.priority <= 1 ? TONE[row.priority === 0 ? 'danger' : 'warn'] : undefined,
+        },
+        onMouseEnter: () => setHovered(true),
+        onMouseLeave: () => setHovered(false),
+        onFocus: () => setFocused(true),
+        onBlur: () => setFocused(false),
+        tabIndex: 0,
+        onKeyDown: moveByKey,
+        'data-column': column,
+        'aria-label': `${label.text} · ${row.title}`,
+        draggable: draggable === true,
+        onDragStart: draggable === true ? event => onDragStart(event, row.id) : undefined,
+        cursor: draggable === true ? 'grab' : undefined,
+        outline: focused ? '2px solid var(--dsw-alias-border-accent, #4150B8)' : 'none',
+        outlineOffset: focused ? '2px' : undefined,
+      },
+      h('div', { style: narrow === true ? { ...S.rowHead, flexWrap: 'wrap', rowGap: '6px' } : S.rowHead },
+        h(StatusPill, { label, tone: label.tone }),
+        narrow === true ? null : h('span', { style: S.rank }, `#${rank}`),
+        h('span', { style: S.rowTitle, title: row.title }, row.title),
+        manual !== undefined ? h('span', { style: S.manualTag, title: t('manualTagTitle') }, t('manualTag')) : null,
+        narrow === true ? null : h('span', { style: S.meta, title: metaParts.join(' · ') }, metaParts.join(' · ')),
+        narrow === true ? null : h('span', {
+          style: S.runTime,
+          title: t('runTimeTitle'),
+          'data-runtime': formatRunTime(sched.runMsOf(row.id)),
+          ref: node => registerRunClock(row.id, node),
+        }, `⏱ ${formatRunTime(sched.runMsOf(row.id))}`),
+        h(PriorityPicker, { row, sched, t }),
+      ),
+      h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'flex-end',
+          gap: '10px',
+          flexWrap: narrow === true ? 'wrap' : 'nowrap',
+          minWidth: 0,
+        },
+      },
+        // Actions anchor to the card's left edge so the button column is the
+        // same x in every card; the summary fills whatever width is left.
+        h('div', {
+          style: {
+            display: 'flex',
+            gap: '6px',
+            alignItems: 'center',
+            flex: '0 0 auto',
+            order: narrow === true ? 2 : 0,
+          },
+        },
+          h('button', {
+            style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
+            onClick: () => onOpen(row.id),
+          }, t('open')),
+          outline.length > 0
+            ? h('button', {
+              style: { ...S.subtleButton, padding: '3px 9px', fontSize: '12px' },
+              onClick: () => onToggle(row.id),
+            }, `${t('outline')} · ${outline.length}${expanded ? ' ▾' : ' ▸'}`)
+            : h('span', {
+              style: { display: 'inline-block', width: '78px' },
+              'aria-hidden': true,
+            }),
+        ),
+        h('div', {
+          style: { ...S.summary, flex: '1 1 auto', minWidth: 0, order: narrow === true ? 1 : 0 },
+          title: summary,
+        }, summary),
+      ),
+      row.extrasError !== undefined
+        ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
+        : null,
+      expanded && displayed.length > 0
+        ? h('div', { style: S.outlineBox },
+          displayed.map(entry => h('div', {
+            key: String(entry.seq !== undefined ? entry.seq : entry.turn),
+            style: S.outlineItem,
+            onClick: () => onOpen(row.id),
+          },
+          h('span', { style: S.outlineSeq }, `#${entry.turn}`),
+          h('span', null, entry.prompt),
+          )))
+        : null,
+      )
+    }

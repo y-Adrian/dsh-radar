@@ -1,0 +1,2973 @@
+/**
+ * Browser half of dsh-session-board — the cross-session dispatch board.
+ *
+ * Data comes from two places:
+ *  - live UI status from the framework hook seats (`useSessions`,
+ *    `useSessionStatus`): running state, the pending interaction awaiting the
+ *    user (approval / question), and completion-unread;
+ *  - persisted summaries and user-message outlines from the Host route
+ *    `/plugins/dsh-session-board/sessions` (a cross-session projection read is
+ *    unsupported, so the Host folds the logs).
+ *
+ * The board is read-only. It never answers, approves or stops anything: it
+ * tells you which conversation is waiting and opens it.
+ */
+
+window.__ModuleLoader__.load({
+  id: 'dsh-session-board',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const { useEffect, useMemo, useRef, useState } = React
+
+    const NS = 'session-board.board'
+    const PANEL_ID = 'session-board'
+    const ROUTE = '/plugins/dsh-session-board/sessions'
+
+    const SIDEBAR_TAB_ID = 'session-board'
+    const SIDEBAR_TAB_KIND = 'sessionBoard'
+    /** Poll cadence: quick while anything runs, lazy when the queue is idle. */
+    const POLL_ACTIVE_MS = 5_000
+    const POLL_IDLE_MS = 20_000
+    /** On-demand Tool call lookup for the approval detail menu. */
+    const TOOLCALL_ROUTE = '/plugins/dsh-session-board/toolcall'
+    /** Board -> root overlay: show this pending approval menu. */
+    const MENU_EVENT = 'dsh-session-board:approval-menu'
+    /** Root overlay -> board: close the approval menu. */
+    const MENU_CLOSE_EVENT = 'dsh-session-board:approval-menu-close'
+
+    const DICTS = {
+      zh: {
+        title: '会话调度台',
+        navLabel: '调度台',
+        searchPlaceholder: '搜索会话、摘要、提纲…',
+        refresh: '刷新',
+        queueEmpty: '没有正在运行、排队或等待你的会话。',
+        allTitle: '全部会话',
+        zoomOut: '缩小',
+        zoomIn: '放大',
+        zoomReset: '重置缩放',
+        noSessions: '还没有会话',
+        loading: '读取会话…',
+        routeUnavailable: '界面已就绪，但 Host 读取端点未挂载（sessionQuery 不可用）。',
+        routeError: '读取会话摘要失败',
+        statusApproval: '等待批准',
+        statusPlan: '等待计划',
+        statusQuestion: '等待回答',
+        statusUnread: '已完成',
+        statusRunning: '运行中',
+        statusIdle: '空闲',
+        statusApprovalTitle: '等待批准，需要放行',
+        statusPlanTitle: '等待确认计划',
+        statusQuestionTitle: '等待回答',
+        statusUnreadTitle: '已完成，尚未查看',
+        statusRunningTitle: '正在运行',
+        statusIdleTitle: '空闲，没有进行中的工作',
+        approvalTitle: '批准请求',
+        approvalFallbackTool: '工具调用',
+        approvalOpenHint: '查看工具参数',
+        approvalSession: '会话',
+        approvalLoading: '正在读取调用详情…',
+        approvalNoArgs: '这个请求没有关联的工具调用详情。',
+        approvalArgsError: '读取调用详情失败：',
+        approvalFailed: '提交失败：',
+        approvalLater: '稍后',
+        approvalReject: '拒绝',
+        approvalAllow: '批准一次',
+        approvalBusy: '提交中…',
+        approvalRawToggle: '显示原始参数',
+        approvalRawHide: '隐藏原始参数',
+        approvalFieldCommand: '命令',
+        approvalFieldDescription: '说明',
+        approvalFieldFile: '文件',
+        approvalFieldPath: '路径',
+        approvalFieldEdit: '变更',
+        approvalFieldRemoved: '删除',
+        approvalFieldAdded: '新增',
+        approvalFieldLines: '行',
+        approvalFieldContent: '内容',
+        approvalFieldUrl: '链接',
+        approvalFieldQueries: '查询',
+        approvalFieldPattern: '模式',
+        approvalFieldPrompt: '任务说明',
+        approvalDoCommand: '执行命令：',
+        approvalFieldPermission: '触发权限',
+        labelSeparator: '：',
+        approvalFieldAction: '操作',
+        approvalFieldTarget: '目标',
+        approvalFieldName: '名称',
+        approvalFieldEnabled: '状态',
+        approvalFieldSession: '会话',
+        approvalFieldTool: '工具',
+        approvalFieldLimit: '数量',
+        approvalFieldOffset: '偏移',
+        approvalFieldMessage: '消息',
+        approvalFieldId: '标识',
+        approvalFieldSandbox: '沙箱权限',
+        approvalFieldJustification: '理由',
+        approvalDoPlugin: '插件操作：',
+        permSandbox: '提升沙箱权限',
+        sandboxModeWorkspaceWrite: '仅工作区写入',
+        sandboxModeFullAccess: '完全磁盘访问',
+        escalationTarget: '申请访问',
+        escalationExplain: '该请求希望临时扩大本会话的沙箱写入范围，仅对本次操作生效；拒绝则保持现有沙箱限制，不会改动任何文件。',
+        permCommand: '执行终端命令',
+        permFileWrite: '写入本地文件',
+        permFileRead: '读取本地文件',
+        permNetwork: '访问网络',
+        permPlugin: '管理插件与配置',
+        permAgent: '启动子代理任务',
+        permOther: '调用工具',
+        actInstallBundle: '安装插件包',
+        actRemoveBundle: '卸载插件包',
+        actSetPlugin: '修改插件开关',
+        actListPlugins: '查看插件列表',
+        actListBundles: '查看插件包列表',
+        actSetExemption: '设置版本豁免',
+        approvalReasonLabel: '申请说明',
+        approvalResourceLabel: '目标资源',
+        capCamera: '摄像头（拍照/录像）',
+        capMicrophone: '麦克风（录音）',
+        capScreen: '屏幕捕获',
+        capClipboard: '剪贴板读写',
+        capLocation: '位置信息',
+        capContacts: '通讯录',
+        capCalendar: '日历',
+        capNotification: '发送通知',
+        capCredentials: '密钥/凭据访问',
+        capDevice: '蓝牙/USB 等设备',
+        approvalDoOpen: '打开链接：',
+        approvalDoSearch: '搜索：',
+        approvalDoFile: '访问文件：',
+        open: '打开会话',
+        outline: '提纲',
+        updatedPrefix: '更新',
+        turnsPrefix: '轮',
+        emptySummary: '（无摘要）',
+        subagent: '子代理',
+        filterAll: '全部',
+        filterWaiting: '等待中',
+        errorAuth: '需要浏览器会话认证，无法读取',
+        expandPage: '展开',
+        toSidebar: '侧栏',
+        collapse: '收起',
+        close: '关闭',
+        dockWaiting: '等待',
+        dockRunning: '运行中',
+        viewAll: '全部会话',
+        guideHint: '跨会话查看谁在等你处理',
+        priority: '优先级',
+        prioHighest: '最高',
+        prioHigh: '高',
+        prioMid: '中',
+        prioLow: '低',
+        prioLowest: '最低',
+        prioHint: '从左到右：最高 → 最低；点击色点设置优先级，越高 CFS 虚拟运行时间增长越慢、排得越靠前',
+        prioOrder: '色点顺序：左 = 最高，右 = 最低（红 → 橙 → 黄 → 蓝 → 灰）',
+        schedHint: '顺序按 CFS 虚拟运行时间：跑得越久越靠后，高优先级增长更慢，新建会话从最小 vruntime 起步；等待中的会话不累积虚拟时间。优先级色点左起最高、右至最低。',
+        kanbanDoing: '进行中',
+        kanbanReview: '待你处理',
+        kanbanDone: '已完成',
+        kanbanReset: '重置归类',
+        columnEmpty: '暂无会话',
+        groupToggleHint: '点击折叠/展开；把会话拖到其他分组可调整归类',
+        unsupported: '当前 DSH 版本缺少会话状态接口，调度台无法显示任务队列。',
+        manualTag: '手动',
+        manualTagTitle: '已手动拖动归类，30 分钟后自动恢复真实状态；点右上角 ↺ 立即恢复',
+        openToHandle: '打开会话处理',
+        runTimeTitle: '累计执行时间（调度器统计）',
+      },
+      en: {
+        title: 'Session Board',
+        navLabel: 'Board',
+        searchPlaceholder: 'Search sessions, summaries, outlines…',
+        refresh: 'Refresh',
+        queueEmpty: 'Nothing is running, queued, or waiting for you.',
+        allTitle: 'All sessions',
+        zoomOut: 'Zoom out',
+        zoomIn: 'Zoom in',
+        zoomReset: 'Reset zoom',
+        noSessions: 'No sessions yet',
+        loading: 'Reading sessions…',
+        routeUnavailable: 'The UI is ready, but the Host read route is not mounted (sessionQuery unavailable).',
+        routeError: 'Failed to read session summaries',
+        statusApproval: 'Approval',
+        statusPlan: 'Plan',
+        statusQuestion: 'Question',
+        statusUnread: 'Done',
+        statusRunning: 'Running',
+        statusIdle: 'Idle',
+        statusApprovalTitle: 'Waiting for approval',
+        statusPlanTitle: 'Waiting for plan confirmation',
+        statusQuestionTitle: 'Waiting for an answer',
+        statusUnreadTitle: 'Finished, not viewed yet',
+        statusRunningTitle: 'Running',
+        statusIdleTitle: 'Idle, nothing in progress',
+        approvalTitle: 'Approval request',
+        approvalFallbackTool: 'Tool call',
+        approvalOpenHint: 'Inspect tool arguments',
+        approvalSession: 'Session',
+        approvalLoading: 'Reading the call details…',
+        approvalNoArgs: 'This request has no correlated tool-call detail.',
+        approvalArgsError: 'Failed to read the call detail:',
+        approvalFailed: 'Submit failed:',
+        approvalLater: 'Later',
+        approvalReject: 'Reject',
+        approvalAllow: 'Allow once',
+        approvalBusy: 'Submitting…',
+        approvalRawToggle: 'Show raw arguments',
+        approvalRawHide: 'Hide raw arguments',
+        approvalFieldCommand: 'Command',
+        approvalFieldDescription: 'Description',
+        approvalFieldFile: 'File',
+        approvalFieldPath: 'Path',
+        approvalFieldEdit: 'Change',
+        approvalFieldRemoved: 'removed',
+        approvalFieldAdded: 'added',
+        approvalFieldLines: 'line(s)',
+        approvalFieldContent: 'Content',
+        approvalFieldUrl: 'URL',
+        approvalFieldQueries: 'Queries',
+        approvalFieldPattern: 'Pattern',
+        approvalFieldPrompt: 'Task',
+        approvalDoCommand: 'Run:',
+        approvalFieldPermission: 'Triggered permission',
+        labelSeparator: ': ',
+        approvalFieldAction: 'Action',
+        approvalFieldTarget: 'Target',
+        approvalFieldName: 'Name',
+        approvalFieldEnabled: 'Enabled',
+        approvalFieldSession: 'Session',
+        approvalFieldTool: 'Tool',
+        approvalFieldLimit: 'Limit',
+        approvalFieldOffset: 'Offset',
+        approvalFieldMessage: 'Message',
+        approvalFieldId: 'ID',
+        approvalFieldSandbox: 'Sandbox',
+        approvalFieldJustification: 'Justification',
+        approvalDoPlugin: 'Plugin action:',
+        permSandbox: 'Escalate sandbox permissions',
+        sandboxModeWorkspaceWrite: 'workspace write only',
+        sandboxModeFullAccess: 'full disk access',
+        escalationTarget: 'Requested path',
+        escalationExplain: 'This request temporarily widens the sandbox write scope for this call only; rejecting keeps the current limits and touches no files.',
+        permCommand: 'Run a terminal command',
+        permFileWrite: 'Write a local file',
+        permFileRead: 'Read a local file',
+        permNetwork: 'Access the network',
+        permPlugin: 'Manage plugins and settings',
+        permAgent: 'Start a subagent task',
+        permOther: 'Call a tool',
+        actInstallBundle: 'Install plugin bundle',
+        actRemoveBundle: 'Remove plugin bundle',
+        actSetPlugin: 'Toggle plugin',
+        actListPlugins: 'List plugins',
+        actListBundles: 'List bundles',
+        actSetExemption: 'Set version exemption',
+        approvalReasonLabel: 'Request',
+        approvalResourceLabel: 'Target',
+        capCamera: 'Camera (photo/video)',
+        capMicrophone: 'Microphone (recording)',
+        capScreen: 'Screen capture',
+        capClipboard: 'Clipboard access',
+        capLocation: 'Location',
+        capContacts: 'Contacts',
+        capCalendar: 'Calendar',
+        capNotification: 'Notifications',
+        capCredentials: 'Keys and credentials',
+        capDevice: 'Bluetooth/USB devices',
+        approvalDoOpen: 'Open:',
+        approvalDoSearch: 'Search:',
+        approvalDoFile: 'Access file:',
+        open: 'Open',
+        outline: 'Outline',
+        updatedPrefix: 'updated',
+        turnsPrefix: 'turns',
+        emptySummary: '(no summary)',
+        subagent: 'subagent',
+        filterAll: 'All',
+        filterWaiting: 'Waiting',
+        errorAuth: 'Browser authentication required',
+        expandPage: 'Expand',
+        toSidebar: 'Sidebar',
+        collapse: 'Collapse',
+        close: 'Close',
+        dockWaiting: 'waiting',
+        dockRunning: 'running',
+        viewAll: 'All sessions',
+        guideHint: 'See across sessions who is waiting for you',
+        priority: 'Priority',
+        prioHighest: 'Highest',
+        prioHigh: 'High',
+        prioMid: 'Normal',
+        prioLow: 'Low',
+        prioLowest: 'Lowest',
+        prioHint: 'Left to right: highest -> lowest; click a dot to set the priority. Higher burns CFS virtual run time slower, so it sorts earlier',
+        prioOrder: 'Dot order: left = highest, right = lowest (red -> orange -> yellow -> blue -> grey)',
+        schedHint: 'Ordered by CFS virtual run time: the longer it ran the later it sorts, higher priority accrues slower, and a new session starts at the smallest vruntime; waiting sessions accrue nothing. Priority dots read highest (left) to lowest (right).',
+        kanbanDoing: 'Doing',
+        kanbanReview: 'Needs you',
+        kanbanDone: 'Done',
+        kanbanReset: 'Reset columns',
+        columnEmpty: 'No sessions',
+        groupToggleHint: 'Click to collapse; drag a session to another group to reclassify it',
+        unsupported: 'This DSH build does not expose the session services the board needs.',
+        manualTag: 'Manual',
+        manualTagTitle: 'Moved by hand; snaps back to the real state after 30 minutes (or use ↺)',
+        openToHandle: 'Open session to respond',
+        runTimeTitle: 'Accumulated execution time (scheduler)',
+      },
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Helpers                                                          */
+    /* ---------------------------------------------------------------- */
+
+    function shortPath(cwd) {
+      if (typeof cwd !== 'string' || cwd === '') return ''
+      const parts = cwd.split('/').filter(Boolean)
+      return parts.length === 0 ? '' : parts[parts.length - 1]
+    }
+
+    function formatRunTime(ms) {
+      const total = Math.max(0, Math.round((ms || 0) / 1000))
+      const hours = Math.floor(total / 3600)
+      const minutes = Math.floor((total % 3600) / 60)
+      const seconds = total % 60
+      if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`
+      if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`
+      return `${seconds}s`
+    }
+
+    function compactAge(ms) {
+      if (typeof ms !== 'number' || ms <= 0) return ''
+      const delta = Date.now() - ms
+      if (delta < 60_000) return 'now'
+      const minutes = Math.floor(delta / 60_000)
+      if (minutes < 60) return `${minutes}m`
+      const hours = Math.floor(minutes / 60)
+      if (hours < 24) return `${hours}h`
+      const days = Math.floor(hours / 24)
+      return `${days}d`
+    }
+
+    function pendingKind(status) {
+      if (status === undefined || status.pendingInteraction === undefined) return undefined
+      const kind = status.pendingInteraction.kind
+      if (typeof kind !== 'string' || kind === '') return 'question'
+      return kind
+    }
+
+    function priorityOf(status) {
+      const kind = pendingKind(status)
+      if (kind === 'approval') return 0
+      if (kind === 'plan' || kind === 'plan-review') return 1
+      if (kind !== undefined) return 2
+      if (status !== undefined && status.completionUnread === true) return 3
+      if (status !== undefined && status.running === true) return 4
+      return 5
+    }
+
+    function statusLabel(t, status, finished) {
+      const kind = pendingKind(status)
+      if (kind === 'approval') return { text: t('statusApproval'), tone: 'danger', title: t('statusApprovalTitle') }
+      if (kind === 'plan' || kind === 'plan-review') return { text: t('statusPlan'), tone: 'plan', title: t('statusPlanTitle') }
+      if (kind !== undefined) return { text: t('statusQuestion'), tone: 'warn', title: t('statusQuestionTitle') }
+      if (status !== undefined && status.running === true) {
+        return { text: t('statusRunning'), tone: 'info', title: t('statusRunningTitle') }
+      }
+      if ((status !== undefined && status.completionUnread === true) || finished === true) {
+        return { text: t('statusUnread'), tone: 'ok', title: t('statusUnreadTitle') }
+      }
+      return { text: t('statusIdle'), tone: 'muted', title: t('statusIdleTitle') }
+    }
+
+    const TONE = {
+      danger: 'var(--dsw-alias-state-error-primary)',
+      warn: 'var(--dsw-alias-state-warning-primary)',
+      plan: 'var(--dsw-alias-state-warning-primary)',
+      info: 'var(--dsw-alias-state-business-primary)',
+      ok: 'var(--dsw-alias-state-success-primary)',
+      muted: 'var(--dsw-alias-label-tertiary)',
+    }
+
+    // One colour per task state. Distinct hues so a column of states reads
+    // at a glance: running green, waiting-for-approval red, waiting-for-answer
+    // orange, waiting-for-plan amber, finished blue, idle grey.
+    const STATUS_STYLE = {
+      danger: { background: '#FDECEC', color: '#B73535', borderColor: '#F1B7B4' },
+      plan: { background: '#FBF6E3', color: '#8A6A00', borderColor: '#E7D190' },
+      warn: { background: '#FDF0E6', color: '#A9540E', borderColor: '#F2C79B' },
+      info: { background: '#EAEDFB', color: '#4150B8', borderColor: '#C6CCF1' },
+      ok: { background: '#E7F6EC', color: '#1D7A3C', borderColor: '#A9D9BB' },
+      muted: { background: '#F0F1F4', color: '#6B6E7A', borderColor: '#DADDDF' },
+    }
+
+
+    const FINISHED_KEY = 'dsh-session-board:finished'
+    const FINISHED_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+    /**
+     * Sessions that finished while the board was watching them. A finished row
+     * stays in the queue (as 已完成) until the user opens that session, views it
+     * in the workspace, or it starts running again.
+     */
+    function loadFinished() {
+      try {
+        const raw = window.localStorage.getItem(FINISHED_KEY)
+        if (typeof raw !== 'string' || raw === '') return {}
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return {}
+        const fresh = {}
+        const now = Date.now()
+        for (const key of Object.keys(parsed)) {
+          if (typeof parsed[key] === 'number' && now - parsed[key] < FINISHED_TTL_MS) fresh[key] = parsed[key]
+        }
+        return fresh
+      } catch {
+        return {}
+      }
+    }
+
+    function storeFinished(next) {
+      try {
+        window.localStorage.setItem(FINISHED_KEY, JSON.stringify(next))
+      } catch {
+        /* storage can be unavailable; markers then only last for this mount */
+      }
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Persisted summaries                                              */
+    /* ---------------------------------------------------------------- */
+
+    function usePersisted(sessions, running) {
+      const idsKey = sessions !== undefined && sessions.phase === 'ready'
+        ? (sessions.ids || []).join('|')
+        : ''
+      const [state, setState] = useState({ phase: 'idle', byId: {}, error: undefined })
+      const knownRef = useRef({})
+      const runningRef = useRef(running === true)
+      runningRef.current = running === true
+
+      useEffect(() => {
+        if (idsKey === '') {
+          setState({ phase: 'ready', byId: {}, error: undefined })
+          return undefined
+        }
+        let cancelled = false
+        let timer
+        // Remember the last known updatedAt per session so the host can skip
+        // re-folding logs whose mtime did not move (the common steady state).
+        const known = knownRef.current
+        const load = async () => {
+          try {
+            const response = await fetch(ROUTE, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ ids: idsKey.split('|'), known }),
+            })
+            if (!response.ok) {
+              if (!cancelled) {
+                setState(previous => ({
+                  ...previous,
+                  phase: previous.phase === 'ready' ? 'ready' : 'error',
+                  error: `HTTP ${response.status}`,
+                }))
+              }
+            } else {
+              const data = await response.json()
+              const byId = {}
+              const list = data !== null && Array.isArray(data.sessions) ? data.sessions : []
+              for (const entry of list) {
+                if (entry === null || typeof entry !== 'object' || typeof entry.id !== 'string') continue
+                byId[entry.id] = entry
+                if (typeof entry.updatedAt === 'number') known[entry.id] = entry.updatedAt
+              }
+              if (!cancelled) {
+                setState({
+                  phase: data !== null && data.unavailable === 'sessionQuery' ? 'unavailable' : 'ready',
+                  byId,
+                  error: undefined,
+                })
+              }
+            }
+          } catch (error) {
+            if (!cancelled) {
+              setState(previous => ({
+                ...previous,
+                phase: previous.phase === 'ready' ? 'ready' : 'error',
+                error: error instanceof Error ? error.message : String(error),
+              }))
+            }
+          } finally {
+            if (!cancelled) timer = setTimeout(load, runningRef.current ? POLL_ACTIVE_MS : POLL_IDLE_MS)
+          }
+        }
+        load()
+        return () => {
+          cancelled = true
+          if (timer !== undefined) clearTimeout(timer)
+        }
+      }, [idsKey])
+
+      return state
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Rows                                                             */
+    /* ---------------------------------------------------------------- */
+
+    function shortSessionId(id) {
+      if (typeof id !== 'string') return ''
+      const trimmed = id.startsWith('session-') ? id.slice(8) : id
+      return trimmed.slice(0, 6)
+    }
+
+    /** Append a short id when two visible rows share a title, so they never look identical. */
+    function disambiguateTitles(rows) {
+      const counts = new Map()
+      for (const row of rows) counts.set(row.title, (counts.get(row.title) || 0) + 1)
+      return rows.map(row => {
+        if ((counts.get(row.title) || 0) < 2) return row
+        return { ...row, title: `${row.title} · ${shortSessionId(row.id)}` }
+      })
+    }
+
+    function buildRows(sessions, statuses, persisted) {
+      if (sessions === undefined || sessions.phase !== 'ready') return []
+      const rows = []
+      // The Host list can repeat an id (live + retained views); the sidebar dedupes
+      // defensively, so the board does the same: first occurrence wins.
+      const accounted = new Set()
+      for (const id of sessions.ids || []) {
+        if (accounted.has(id)) continue
+        accounted.add(id)
+        const summary = sessions.byId[id] || {}
+        const status = statuses !== undefined && typeof statuses.get === 'function'
+          ? statuses.get(id)
+          : undefined
+        const extras = persisted.byId[id]
+        rows.push({
+          id,
+          title: summary.displayTitle || summary.title || id,
+          cwd: summary.cwd,
+          updatedAt: typeof summary.updatedAt === 'number' ? summary.updatedAt : undefined,
+          blank: summary.blank === true,
+          origin: summary.origin,
+          retained: summary.retainedBy !== undefined && summary.retainedBy.mainView > 0,
+          status,
+          priority: priorityOf(status),
+          running: status !== undefined ? status.running === true : false,
+          waiting: status !== undefined && status.pendingInteraction !== undefined,
+          unread: status !== undefined && status.completionUnread === true,
+          extras: extras !== undefined && extras !== null && extras.error === undefined ? extras : undefined,
+          extrasError: extras !== undefined && extras !== null && extras.error !== undefined ? extras.error : undefined,
+        })
+      }
+      return rows
+    }
+
+    function matches(row, query) {
+      if (query === '') return true
+      const needle = query.toLowerCase()
+      const extras = row.extras
+      const haystack = [
+        row.title,
+        row.id,
+        row.cwd || '',
+        extras !== undefined && extras.summary ? extras.summary : '',
+        extras !== undefined && Array.isArray(extras.outline)
+          ? extras.outline.map(entry => `${entry.prompt} ${entry.response || ''}`).join(' ')
+          : '',
+      ].join('\n').toLowerCase()
+      return haystack.includes(needle)
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* CFS-inspired ordering                                            */
+    /* ---------------------------------------------------------------- */
+
+    const SCHED_KEY = 'dsh-session-board:sched'
+    const ZOOM_KEY = 'dsh-session-board:zoom'
+    const ZOOM_MIN = 0.75
+    const ZOOM_MAX = 1.4
+    /** 5 % per click: fine grained enough to fit narrow sidebars. */
+    const ZOOM_STEP = 0.05
+
+    function clampZoom(value) {
+      if (typeof value !== 'number' || Number.isNaN(value)) return 1
+      return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 100) / 100))
+    }
+
+    function loadZoom() {
+      if (typeof window === 'undefined' || window.localStorage === undefined) return 1
+      try {
+        const raw = window.localStorage.getItem(ZOOM_KEY)
+        const parsed = raw === null ? NaN : Number.parseFloat(raw)
+        return Number.isNaN(parsed) ? 1 : clampZoom(parsed)
+      } catch {
+        return 1
+      }
+    }
+
+    function saveZoom(zoom) {
+      if (typeof window === 'undefined' || window.localStorage === undefined) return
+      try {
+        window.localStorage.setItem(ZOOM_KEY, String(zoom))
+      } catch {}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Kanban view (borrowed from Vibe Kanban's session board)          */
+    /* ---------------------------------------------------------------- */
+
+    const KANBAN_KEY = 'dsh-session-board:kanban'
+    const COLLAPSE_KEY = 'dsh-session-board:collapsed'
+    // A dragged column is a personal override, not a truth claim: after half an
+    // hour the session snaps back to its real state so the board cannot lie.
+    const KANBAN_OVERRIDE_TTL_MS = 30 * 60 * 1000
+    // Idle sessions are not part of the queue: nothing to start, nothing to
+    // approve, nothing to read. Only actionable states get a column.
+    const KANBAN_COLUMNS = [
+      { id: 'doing', labelKey: 'kanbanDoing' },
+      { id: 'review', labelKey: 'kanbanReview' },
+      { id: 'done', labelKey: 'kanbanDone' },
+    ]
+    const KANBAN_IDS = KANBAN_COLUMNS.map(column => column.id)
+
+    function loadKanban() {
+      if (typeof window === 'undefined' || window.localStorage === undefined) return {}
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(KANBAN_KEY) || '{}')
+        if (parsed === null || typeof parsed !== 'object') return {}
+        const next = {}
+        for (const id of Object.keys(parsed)) {
+          const raw = parsed[id]
+          // Older builds stored the bare column id; migrate to { column, at }.
+          const entry = typeof raw === 'string' ? { column: raw, at: 0 } : raw
+          if (entry !== null && typeof entry === 'object' && KANBAN_IDS.indexOf(entry.column) !== -1) {
+            next[id] = { column: entry.column, at: typeof entry.at === 'number' ? entry.at : 0 }
+          }
+        }
+        return next
+      } catch {
+        return {}
+      }
+    }
+
+    function saveKanban(columns) {
+      if (typeof window === 'undefined' || window.localStorage === undefined) return
+      try {
+        window.localStorage.setItem(KANBAN_KEY, JSON.stringify(columns))
+      } catch {}
+    }
+
+    function loadCollapsed() {
+      if (typeof window === 'undefined' || window.localStorage === undefined) return {}
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(COLLAPSE_KEY) || '{}')
+        if (parsed === null || typeof parsed !== 'object') return {}
+        const next = {}
+        for (const id of Object.keys(parsed)) {
+          if (parsed[id] === true && KANBAN_IDS.indexOf(id) !== -1) next[id] = true
+        }
+        return next
+      } catch {
+        return {}
+      }
+    }
+
+    function saveCollapsed(collapsed) {
+      if (typeof window === 'undefined' || window.localStorage === undefined) return
+      try {
+        window.localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsed))
+      } catch {}
+    }
+
+    const NICE_0_LOAD = 1024
+    // CFS maps a nice step to roughly 1.25x weight; the five levels span a ~87x
+    // spread of virtual-time growth rates.
+    // Colour ladder follows the Jira / kanban convention for five tiers:
+    // red = will block progress, orange = blocks progress, yellow = may affect,
+    // blue = minor, grey = trivial. Fixed hues so they stay distinguishable in
+    // both light and dark themes; left -> right is highest -> lowest.
+    const PRIORITY_LEVELS = [
+      { nice: -10, key: 'prioHighest', color: '#E5484D' },
+      { nice: -5, key: 'prioHigh', color: '#F76B15' },
+      { nice: 0, key: 'prioMid', color: '#E2B203' },
+      { nice: 5, key: 'prioLow', color: '#3E63DD' },
+      { nice: 10, key: 'prioLowest', color: '#8B8D98' },
+    ]
+
+    function weightOf(nice) {
+      return Math.round(NICE_0_LOAD * Math.pow(1.25, -nice))
+    }
+
+    function levelOf(nice) {
+      let best = PRIORITY_LEVELS[2]
+      for (const level of PRIORITY_LEVELS) {
+        if (Math.abs(level.nice - nice) < Math.abs(best.nice - nice)) best = level
+      }
+      return best
+    }
+
+    function loadSched() {
+      const fallback = { byId: {} }
+      try {
+        const raw = window.localStorage.getItem(SCHED_KEY)
+        if (typeof raw !== 'string' || raw === '') return fallback
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return fallback
+        if (parsed.byId === null || typeof parsed.byId !== 'object') return fallback
+        const byId = {}
+        for (const [id, entry] of Object.entries(parsed.byId)) {
+          if (entry === null || typeof entry !== 'object') continue
+          byId[id] = {
+            nice: typeof entry.nice === 'number' && Number.isFinite(entry.nice) ? entry.nice : 0,
+            vruntime: typeof entry.vruntime === 'number' && Number.isFinite(entry.vruntime) && entry.vruntime >= 0
+              ? entry.vruntime
+              : undefined,
+            lastTick: typeof entry.lastTick === 'number' && Number.isFinite(entry.lastTick) ? entry.lastTick : 0,
+            runMs: typeof entry.runMs === 'number' && Number.isFinite(entry.runMs) && entry.runMs >= 0
+              ? entry.runMs
+              : 0,
+          }
+        }
+        return { byId }
+      } catch {
+        return fallback
+      }
+    }
+
+    function saveSched(state) {
+      try {
+        window.localStorage.setItem(SCHED_KEY, JSON.stringify({ byId: state.byId }))
+      } catch {
+        /* storage can be unavailable; ordering then only lasts for this mount */
+      }
+    }
+
+    /**
+     * Advance virtual run times. A Session that is running consumes virtual time
+     * at `NICE_0_LOAD / weight` per second — the heavier the weight (the higher
+     * the priority), the slower its virtual time grows and the earlier it keeps
+     * sorting. A waiting Session accrues nothing, and a Session first seen starts
+     * at the smallest virtual time, so new background work is served first.
+     */
+    function tickSched(state, rows, now) {
+      let min = Infinity
+      for (const row of rows) {
+        const entry = state.byId[row.id]
+        if (entry !== undefined && entry.vruntime !== undefined && entry.vruntime < min) min = entry.vruntime
+      }
+      if (min === Infinity) min = 0
+      let changed = false
+      const byId = { ...state.byId }
+      for (const row of rows) {
+        const entry = byId[row.id]
+        if (row.running) {
+          const base = entry !== undefined && entry.vruntime !== undefined ? entry.vruntime : min
+          const previous = entry !== undefined ? entry.lastTick : 0
+          const last = previous > 0 && now - previous < 5000 ? previous : now
+          const elapsed = Math.max(0, now - last)
+          const weight = weightOf(entry !== undefined ? entry.nice : 0)
+          byId[row.id] = {
+            nice: entry !== undefined ? entry.nice : 0,
+            vruntime: base + elapsed / 1000 * (NICE_0_LOAD / weight),
+            lastTick: now,
+            runMs: (entry !== undefined && entry.runMs !== undefined ? entry.runMs : 0) + elapsed,
+          }
+          changed = true
+        } else if (entry === undefined || entry.vruntime === undefined) {
+          byId[row.id] = {
+            nice: entry !== undefined ? entry.nice : 0,
+            vruntime: min,
+            lastTick: now,
+            runMs: entry !== undefined && entry.runMs !== undefined ? entry.runMs : 0,
+          }
+          changed = true
+        }
+      }
+      return changed ? { byId } : state
+    }
+
+    /** A weight change rescales virtual time, as CFS does, so priority acts at once. */
+    function rescaleNice(entry, nice) {
+      const current = entry !== undefined && entry.nice !== undefined ? entry.nice : 0
+      const vruntime = entry !== undefined && entry.vruntime !== undefined ? entry.vruntime : 0
+      return {
+        nice,
+        vruntime: vruntime * (weightOf(current) / weightOf(nice)),
+        lastTick: Date.now(),
+        runMs: entry !== undefined && entry.runMs !== undefined ? entry.runMs : 0,
+      }
+    }
+
+    const chipNodes = new Map()
+    const chipTexts = new Map()
+
+    /** Runtime chips are painted directly so a clock tick never re-renders the board. */
+    function registerRunClock(id, node) {
+      if (node === null || node === undefined) {
+        chipNodes.delete(id)
+        chipTexts.delete(id)
+        return
+      }
+      chipNodes.set(id, node)
+    }
+
+    function paintRunClocks(byId) {
+      for (const [id, node] of chipNodes) {
+        const entry = byId[id]
+        const text = `⏱ ${formatRunTime(entry !== undefined && entry.runMs !== undefined ? entry.runMs : 0)}`
+        if (chipTexts.get(id) === text) continue
+        chipTexts.set(id, text)
+        if (node.isConnected !== false) node.textContent = text
+      }
+    }
+
+    /** Scheduler order signature: a tick only re-renders when the order really moves. */
+    function schedOrder(rows, byId) {
+      return sortSched(rows, byId).map(row => row.id).join('|')
+    }
+
+    function useSched(rows) {
+      const [state, setState] = useState(loadSched)
+      const rowsRef = useRef(rows)
+      const stateRef = useRef(state)
+      const orderRef = useRef(schedOrder(rows, state.byId))
+      const savedAtRef = useRef(0)
+      rowsRef.current = rows
+      useEffect(() => {
+        const tick = () => {
+          if (typeof document !== 'undefined' && document.hidden === true) return
+          const next = tickSched(stateRef.current, rowsRef.current, Date.now())
+          const order = schedOrder(rowsRef.current, next.byId)
+          paintRunClocks(next.byId)
+          stateRef.current = next
+          if (order === orderRef.current) return
+          orderRef.current = order
+          setState(next)
+          const now = Date.now()
+          if (now - savedAtRef.current >= 5000) {
+            savedAtRef.current = now
+            saveSched(next)
+          }
+        }
+        tick()
+        const timer = setInterval(tick, 1000)
+        return () => clearInterval(timer)
+      }, [])
+      const niceOf = id => {
+        const entry = state.byId[id]
+        return entry !== undefined ? entry.nice : 0
+      }
+      const runMsOf = id => {
+        const entry = state.byId[id]
+        return entry !== undefined && entry.runMs !== undefined ? entry.runMs : 0
+      }
+      const set = (id, nice) => {
+        setState(previous => {
+          const next = { byId: { ...previous.byId, [id]: rescaleNice(previous.byId[id], nice) } }
+          stateRef.current = next
+          orderRef.current = schedOrder(rowsRef.current, next.byId)
+          saveSched(next)
+          return next
+        })
+      }
+      return { byId: state.byId, niceOf, runMsOf, set }
+    }
+
+    /** Smallest virtual run time first; ties go to the higher weight, then urgency. */
+    function compareSched(left, right, byId) {
+      const a = byId[left.id]
+      const b = byId[right.id]
+      const av = a !== undefined && a.vruntime !== undefined ? a.vruntime : 0
+      const bv = b !== undefined && b.vruntime !== undefined ? b.vruntime : 0
+      if (av !== bv) return av - bv
+      const an = a !== undefined ? a.nice : 0
+      const bn = b !== undefined ? b.nice : 0
+      if (an !== bn) return an - bn
+      if (left.priority !== right.priority) return left.priority - right.priority
+      return (left.updatedAt !== undefined ? left.updatedAt : 0) - (right.updatedAt !== undefined ? right.updatedAt : 0)
+    }
+
+    function sortSched(rows, byId) {
+      return rows.slice().sort((left, right) => compareSched(left, right, byId))
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Styles                                                           */
+    /* ---------------------------------------------------------------- */
+
+    const S = {
+      page: {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        padding: '20px 22px 48px',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-primary)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        boxSizing: 'border-box',
+      },
+      head: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '12px',
+        flexWrap: 'wrap',
+      },
+      title: { fontSize: '17px', fontWeight: 600, margin: 0 },
+      spacer: { flex: 1 },
+      zoomGroup: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '2px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: '8px',
+        padding: '2px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        flex: '0 0 auto',
+      },
+      zoomButton: {
+        fontFamily: 'inherit',
+        fontSize: '12px',
+        lineHeight: '18px',
+        width: '24px',
+        height: '24px',
+        padding: 0,
+        border: 'none',
+        borderRadius: '6px',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        cursor: 'pointer',
+      },
+      input: {
+        minWidth: '120px',
+        flex: 1,
+        padding: '7px 10px',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: '13px',
+        outline: 'none',
+      },
+      button: {
+        padding: '6px 12px',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: '13px',
+        cursor: 'pointer',
+      },
+      buttonPrimary: {
+        padding: '6px 12px',
+        borderRadius: '8px',
+        border: '1px solid transparent',
+        background: 'var(--dsw-alias-state-business-primary)',
+        color: 'var(--dsw-alias-bg-base)',
+        fontSize: '13px',
+        fontWeight: 600,
+        cursor: 'pointer',
+      },
+      scroll: {
+        flex: '1 1 auto',
+        minHeight: 0,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        // A stable gutter stops the scrollbar from appearing/disappearing as
+        // rows reflow, which otherwise feeds a resize -> wrap -> resize loop
+        // that reads as flicker when the panel is narrow.
+        scrollbarGutter: 'stable',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+      },
+      footer: {
+        flex: '0 0 auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        paddingTop: '8px',
+        borderTop: '1px solid var(--dsw-alias-border-l1)',
+      },
+      count: {
+        fontSize: '11px',
+        fontWeight: 500,
+        padding: '1px 7px',
+        borderRadius: '999px',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      card: {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        borderRadius: '10px',
+        padding: '10px 12px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        transition: 'background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease',
+      },
+      cardHover: {
+        boxShadow: '0 2px 10px rgba(0, 0, 0, 0.08)',
+        transform: 'translateY(-1px)',
+      },
+      // Priority sits last on the title line. It has a fixed width, so anchoring
+      // it to the right edge keeps the five slots at the same x in every row.
+      rowHead: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 },
+      pill: {
+        fontSize: '11px',
+        fontWeight: 600,
+        padding: '2px 8px',
+        borderRadius: '999px',
+        border: '1px solid currentColor',
+        whiteSpace: 'nowrap',
+      },
+      // Fixed width so the rank and title that follow start at the same x in
+      // every row, whatever the label length is.
+      statusPill: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flex: '0 0 66px',
+        width: '66px',
+        boxSizing: 'border-box',
+        height: '20px',
+        padding: '0 4px',
+        fontSize: '11px',
+        fontWeight: 600,
+        lineHeight: '18px',
+        borderRadius: '5px',
+        border: '1px solid transparent',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        textAlign: 'center',
+      },
+      rowTitle: {
+        minWidth: 0,
+        fontSize: '13.5px',
+        fontWeight: 600,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        minWidth: 0,
+        flex: 1,
+      },
+      runTime: {
+        flex: '0 0 52px',
+        width: '52px',
+        textAlign: 'right',
+        fontSize: '10.5px',
+        fontVariantNumeric: 'tabular-nums',
+        color: 'var(--dsw-alias-label-tertiary)',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      },
+      meta: {
+        flex: '0 1 auto',
+        minWidth: 0,
+        fontSize: '11.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        textAlign: 'right',
+      },
+      summary: {
+        fontSize: '12.5px',
+        color: 'var(--dsw-alias-label-secondary)',
+        lineHeight: 1.5,
+        display: '-webkit-box',
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: 'vertical',
+        overflow: 'hidden',
+      },
+      viewButton: {
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '11.5px',
+        padding: '2px 8px',
+        borderRadius: '6px',
+        cursor: 'pointer',
+        lineHeight: 1.4,
+      },
+      groups: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+      },
+      group: {
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: '10px',
+        border: '1px solid transparent',
+        transition: 'border-color 120ms ease',
+      },
+      groupOver: {
+        borderColor: 'var(--dsw-alias-brand-primary, #4150B8)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+      },
+      groupHead: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '4px 6px',
+        borderRadius: '8px',
+        cursor: 'pointer',
+        userSelect: 'none',
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      groupChevron: {
+        width: '10px',
+        fontSize: '10px',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      groupTitle: {
+        fontSize: '12px',
+        fontWeight: 600,
+        letterSpacing: '0.02em',
+        flex: '1 1 auto',
+      },
+      groupBody: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        padding: '2px 4px 4px',
+      },
+      manualTag: {
+        fontSize: '10px',
+        lineHeight: 1.4,
+        padding: '0 5px',
+        borderRadius: '999px',
+        border: '1px dashed var(--dsw-alias-border-l1)',
+        color: 'var(--dsw-alias-label-tertiary)',
+        flex: '0 0 auto',
+      },
+      groupAlert: {
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '0 6px',
+        borderRadius: '999px',
+        background: 'var(--dsw-alias-bg-warning-weak, #FDF0E6)',
+        color: '#A9540E',
+        flex: '0 0 auto',
+      },
+      pendingHint: {
+        alignSelf: 'flex-start',
+        marginLeft: '4px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '11.5px',
+        padding: '2px 8px',
+        borderRadius: '6px',
+        cursor: 'pointer',
+      },
+      groupEmpty: {
+        fontSize: '11.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        padding: '2px 6px 4px',
+      },
+      outlineBox: {
+        borderTop: '1px solid var(--dsw-alias-border-l1)',
+        paddingTop: '8px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+      },
+      outlineItem: {
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-secondary)',
+        display: 'flex',
+        gap: '8px',
+        cursor: 'pointer',
+        padding: '2px 4px',
+        borderRadius: '6px',
+      },
+      outlineSeq: { color: 'var(--dsw-alias-label-tertiary)', minWidth: '22px', fontSize: '11px' },
+      empty: { fontSize: '12.5px', color: 'var(--dsw-alias-label-tertiary)', padding: '6px 2px' },
+      error: { fontSize: '12.5px', color: 'var(--dsw-alias-state-error-primary)' },
+      rank: {
+        flex: '0 0 auto',
+        fontSize: '11px',
+        fontWeight: 700,
+        color: 'var(--dsw-alias-label-tertiary)',
+        minWidth: '18px',
+      },
+      subtleButton: {
+        padding: '3px 10px',
+        borderRadius: '7px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '12px',
+        cursor: 'pointer',
+      },
+      headerChip: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '2px',
+        height: '22px',
+        padding: '0 4px',
+        border: 'none',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        borderRadius: '6px',
+        cursor: 'pointer',
+      },
+      prioGroup: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '2px',
+        whiteSpace: 'nowrap',
+        flex: '0 0 auto',
+      },
+      // Fixed label width and one fixed-width slot per level: the five dots
+      // sit at identical x positions in every row, whatever the selection is.
+      prioLabel: {
+        width: '40px',
+        flex: '0 0 40px',
+        fontSize: '10.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      prioSlot: {
+        width: '16px',
+        height: '16px',
+        flex: '0 0 16px',
+        padding: 0,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'transparent',
+        border: 'none',
+        cursor: 'pointer',
+        position: 'relative',
+      },
+      prioDot: {
+        width: '10px',
+        height: '10px',
+        borderRadius: '50%',
+        display: 'block',
+        transition: 'transform 100ms ease, box-shadow 100ms ease, opacity 100ms ease',
+      },
+      prioLevel: {
+        width: '36px',
+        flex: '0 0 36px',
+        textAlign: 'center',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      schedHint: {
+        fontSize: '11px',
+        lineHeight: '1.5',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      headerBadge: {
+        fontSize: '10.5px',
+        fontWeight: 700,
+        minWidth: '15px',
+        textAlign: 'center',
+        padding: '0 4px',
+        borderRadius: '999px',
+        background: 'var(--dsw-alias-state-error-primary)',
+        color: 'var(--dsw-alias-bg-base)',
+      },
+      approvalEntry: {
+        margin: '-2px 0 2px 26px',
+        border: '1px solid var(--dsw-alias-state-error-primary)',
+        borderLeftWidth: '3px',
+        background: 'var(--dsw-alias-bg-base)',
+        borderRadius: '10px',
+        padding: '8px 10px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+        cursor: 'pointer',
+        transition: 'background 120ms ease, box-shadow 120ms ease',
+      },
+      approvalHover: {
+        background: 'var(--dsw-alias-bg-layer-2)',
+        boxShadow: '0 2px 10px rgba(0, 0, 0, 0.08)',
+      },
+      approvalTop: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 },
+      approvalTool: {
+        fontSize: '12px',
+        fontWeight: 600,
+        fontFamily: 'var(--dsw-font-mono, ui-monospace, monospace)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      approvalActions: {
+        marginLeft: 'auto',
+        display: 'flex',
+        gap: '6px',
+        flex: '0 0 auto',
+        flexWrap: 'wrap',
+        justifyContent: 'flex-end',
+      },
+      approvalAction: {
+        fontFamily: 'inherit',
+        fontSize: '11px',
+        lineHeight: '17px',
+        padding: '1px 8px',
+        borderRadius: '6px',
+        border: '1px solid',
+        background: 'transparent',
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+      },
+      approvalRejectButton: {
+        color: '#B73535',
+        borderColor: 'rgba(183,53,53,0.4)',
+        background: '#FFF5F5',
+      },
+      approvalAllowButton: {
+        color: '#1D7A3C',
+        borderColor: 'rgba(29,122,60,0.45)',
+        background: '#F1FAF4',
+      },
+      approvalFailure: {
+        fontSize: '11px',
+        color: 'var(--dsw-alias-state-error-primary)',
+        lineHeight: 1.4,
+      },
+      approvalRequest: {
+        fontSize: '12px',
+        fontWeight: 600,
+        color: 'var(--dsw-alias-label-primary)',
+        lineHeight: 1.45,
+        display: '-webkit-box',
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: 'vertical',
+        overflow: 'hidden',
+      },
+      approvalNote: {
+        fontSize: '11.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        lineHeight: 1.4,
+        display: '-webkit-box',
+        WebkitLineClamp: 1,
+        WebkitBoxOrient: 'vertical',
+        overflow: 'hidden',
+      },
+      approvalReason: {
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-secondary)',
+        lineHeight: 1.45,
+        display: '-webkit-box',
+        WebkitLineClamp: 2,
+        WebkitBoxOrient: 'vertical',
+        overflow: 'hidden',
+      },
+      menu: {
+        position: 'fixed',
+        zIndex: 60,
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        color: 'var(--dsw-alias-label-primary)',
+        borderRadius: '12px',
+        boxShadow: '0 12px 32px rgba(0,0,0,0.24)',
+        padding: '10px 12px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        boxSizing: 'border-box',
+      },
+      menuHead: { display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 },
+      menuTool: {
+        fontSize: '12.5px',
+        fontWeight: 600,
+        fontFamily: 'var(--dsw-font-mono, ui-monospace, monospace)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      menuBody: { display: 'flex', flexDirection: 'column', gap: '6px' },
+      menuSession: { fontSize: '11.5px', color: 'var(--dsw-alias-label-tertiary)' },
+      menuReason: { fontSize: '12.5px', lineHeight: 1.5, color: 'var(--dsw-alias-label-primary)' },
+      menuMuted: { fontSize: '11.5px', color: 'var(--dsw-alias-label-tertiary)' },
+      menuSummary: {
+        fontSize: '12.5px',
+        fontWeight: 600,
+        lineHeight: 1.45,
+        color: 'var(--dsw-alias-label-primary)',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      },
+      menuPermission: {
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        lineHeight: 1.45,
+      },
+      menuFields: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+      },
+      menuField: {
+        display: 'flex',
+        gap: '8px',
+        fontSize: '12px',
+        lineHeight: 1.45,
+      },
+      menuFieldLabel: {
+        flex: '0 0 auto',
+        minWidth: '36px',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      menuFieldValue: {
+        flex: '1 1 auto',
+        minWidth: 0,
+        color: 'var(--dsw-alias-label-secondary)',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      },
+      menuFieldMono: {
+        fontFamily: 'var(--dsw-font-mono, ui-monospace, monospace)',
+        fontSize: '11.5px',
+      },
+      menuArgs: {
+        margin: 0,
+        padding: '8px 10px',
+        maxHeight: '160px',
+        overflow: 'auto',
+        background: 'var(--dsw-alias-bg-base)',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: '8px',
+        fontSize: '11.5px',
+        lineHeight: 1.45,
+        fontFamily: 'var(--dsw-font-mono, ui-monospace, monospace)',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      },
+      menuFailure: { fontSize: '11.5px', color: 'var(--dsw-alias-state-error-primary)' },
+      menuActions: { display: 'flex', gap: '6px', justifyContent: 'flex-end' },
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Components                                                       */
+    /* ---------------------------------------------------------------- */
+
+    function StatusPill(props) {
+      const { label } = props
+      const palette = STATUS_STYLE[label.tone] || STATUS_STYLE.muted
+      return h('span', {
+        style: { ...S.statusPill, ...palette },
+        title: label.title !== undefined ? label.title : label.text,
+        'data-tone': label.tone,
+      }, label.text)
+    }
+
+    function PriorityPicker(props) {
+      const { row, sched, t } = props
+      const current = levelOf(sched.niceOf(row.id))
+      return h('span', { style: S.prioGroup, title: t('prioHint'), 'aria-label': t('prioOrder') },
+        h('span', { style: S.prioLabel, title: t('priority') }, t('priority')),
+        PRIORITY_LEVELS.map(level => {
+          const active = level.nice === current.nice
+          return h('button', {
+            key: level.key,
+            style: S.prioSlot,
+            title: `${t(level.key)}（${level.nice > 0 ? '+' : ''}${level.nice}）`,
+            'aria-pressed': active,
+            'data-prio': level.key,
+            'data-active': active ? 'true' : 'false',
+            onClick: event => {
+              event.stopPropagation()
+              sched.set(row.id, level.nice)
+            },
+          },
+            h('span', {
+              style: {
+                ...S.prioDot,
+                background: level.color,
+                opacity: active ? 1 : 0.35,
+                transform: active ? 'scale(1.25)' : 'none',
+                // Selected: white gap + coloured halo, so the choice is
+                // unmistakable without moving any of the five slots.
+                boxShadow: active
+                  ? `0 0 0 2px var(--dsw-alias-bg-layer-1), 0 0 0 3.5px ${level.color}`
+                  : 'none',
+              },
+            }),
+          )
+        }),
+        h('span', { style: { ...S.prioLevel, color: current.color }, title: t(current.key) }, t(current.key)),
+      )
+    }
+
+    function SessionRow(props) {
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, manual, column, onMove } = props
+      const [hovered, setHovered] = useState(false)
+      const [focused, setFocused] = useState(false)
+      const moveByKey = event => {
+        if (event.altKey !== true) return
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+        if (typeof onMove !== 'function') return
+        const index = KANBAN_IDS.indexOf(column)
+        if (index === -1) return
+        const next = KANBAN_IDS[index + (event.key === 'ArrowRight' ? 1 : -1)]
+        if (next === undefined) return
+        event.preventDefault()
+        event.stopPropagation()
+        onMove(row.id, next)
+      }
+      const label = statusLabel(t, row.status, row.finished === true)
+      const extras = row.extras
+      const outline = extras !== undefined && Array.isArray(extras.outline) ? extras.outline : []
+      const displayed = query !== ''
+        ? outline.filter(entry => `${entry.prompt} ${entry.response || ''}`.toLowerCase().includes(query.toLowerCase()))
+        : outline
+      const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
+      const metaParts = []
+      if (row.cwd) metaParts.push(shortPath(row.cwd))
+      if (extras !== undefined && extras.messageCount > 0) metaParts.push(`${extras.messageCount} ${t('turnsPrefix')}`)
+      if (row.updatedAt !== undefined) metaParts.push(`${t('updatedPrefix')} ${compactAge(row.updatedAt)}`)
+      if (row.origin === 'subagent') metaParts.push(t('subagent'))
+      return h('div', {
+        style: {
+          ...S.card,
+          ...(hovered ? S.cardHover : null),
+          background: current || hovered ? 'var(--dsw-alias-bg-layer-2)' : S.card.background,
+          borderColor: row.priority <= 1 ? TONE[row.priority === 0 ? 'danger' : 'warn'] : undefined,
+        },
+        onMouseEnter: () => setHovered(true),
+        onMouseLeave: () => setHovered(false),
+        onFocus: () => setFocused(true),
+        onBlur: () => setFocused(false),
+        tabIndex: 0,
+        onKeyDown: moveByKey,
+        'data-column': column,
+        'aria-label': `${label.text} · ${row.title}`,
+        draggable: draggable === true,
+        onDragStart: draggable === true ? event => onDragStart(event, row.id) : undefined,
+        cursor: draggable === true ? 'grab' : undefined,
+        outline: focused ? '2px solid var(--dsw-alias-border-accent, #4150B8)' : 'none',
+        outlineOffset: focused ? '2px' : undefined,
+      },
+      h('div', { style: narrow === true ? { ...S.rowHead, flexWrap: 'wrap', rowGap: '6px' } : S.rowHead },
+        h(StatusPill, { label, tone: label.tone }),
+        narrow === true ? null : h('span', { style: S.rank }, `#${rank}`),
+        h('span', { style: S.rowTitle, title: row.title }, row.title),
+        manual !== undefined ? h('span', { style: S.manualTag, title: t('manualTagTitle') }, t('manualTag')) : null,
+        narrow === true ? null : h('span', { style: S.meta, title: metaParts.join(' · ') }, metaParts.join(' · ')),
+        narrow === true ? null : h('span', {
+          style: S.runTime,
+          title: t('runTimeTitle'),
+          'data-runtime': formatRunTime(sched.runMsOf(row.id)),
+          ref: node => registerRunClock(row.id, node),
+        }, `⏱ ${formatRunTime(sched.runMsOf(row.id))}`),
+        h(PriorityPicker, { row, sched, t }),
+      ),
+      h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'flex-end',
+          gap: '10px',
+          flexWrap: narrow === true ? 'wrap' : 'nowrap',
+          minWidth: 0,
+        },
+      },
+        // Actions anchor to the card's left edge so the button column is the
+        // same x in every card; the summary fills whatever width is left.
+        h('div', {
+          style: {
+            display: 'flex',
+            gap: '6px',
+            alignItems: 'center',
+            flex: '0 0 auto',
+            order: narrow === true ? 2 : 0,
+          },
+        },
+          h('button', {
+            style: { ...S.buttonPrimary, padding: '3px 9px', fontSize: '12px' },
+            onClick: () => onOpen(row.id),
+          }, t('open')),
+          outline.length > 0
+            ? h('button', {
+              style: { ...S.subtleButton, padding: '3px 9px', fontSize: '12px' },
+              onClick: () => onToggle(row.id),
+            }, `${t('outline')} · ${outline.length}${expanded ? ' ▾' : ' ▸'}`)
+            : h('span', {
+              style: { display: 'inline-block', width: '78px' },
+              'aria-hidden': true,
+            }),
+        ),
+        h('div', {
+          style: { ...S.summary, flex: '1 1 auto', minWidth: 0, order: narrow === true ? 1 : 0 },
+          title: summary,
+        }, summary),
+      ),
+      row.extrasError !== undefined
+        ? h('div', { style: S.error }, `read error: ${row.extrasError}`)
+        : null,
+      expanded && displayed.length > 0
+        ? h('div', { style: S.outlineBox },
+          displayed.map(entry => h('div', {
+            key: String(entry.seq !== undefined ? entry.seq : entry.turn),
+            style: S.outlineItem,
+            onClick: () => onOpen(row.id),
+          },
+          h('span', { style: S.outlineSeq }, `#${entry.turn}`),
+          h('span', null, entry.prompt),
+          )))
+        : null,
+      )
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Pending approvals                                                */
+    /* ---------------------------------------------------------------- */
+
+    function clipText(text, limit) {
+      return text.length > limit ? `${text.slice(0, Math.max(0, limit - 1))}…` : text
+    }
+
+    /** Resolve the approval's localized presentation copy, falling back to the audit reason. */
+    function approvalReason(t, approval) {
+      const display = approval.displayReason
+      if (display !== null && typeof display === 'object') {
+        const language = typeof navigator !== 'undefined' && typeof navigator.language === 'string'
+          && navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+        if (typeof display[language] === 'string' && display[language] !== '') return display[language]
+        if (typeof display.en === 'string' && display.en !== '') return display.en
+      }
+      if (typeof approval.reason === 'string' && approval.reason !== '') return approval.reason
+      return ''
+    }
+
+    /** Pretty-print a Tool call's JSON arguments, falling back to raw text. */
+    function formatToolArguments(raw) {
+      if (typeof raw !== 'string' || raw === '') return ''
+      try {
+        return JSON.stringify(JSON.parse(raw), null, 2)
+      } catch {
+        return raw
+      }
+    }
+
+    function parseToolArguments(raw) {
+      if (typeof raw !== 'string' || raw === '') return {}
+      try {
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        return parsed
+      } catch {
+        return {}
+      }
+    }
+
+    function firstLineOf(text, max) {
+      const lines = String(text).split('\n')
+      for (const line of lines) {
+        if (line.trim() !== '') return clipText(line.trim(), max)
+      }
+      return ''
+    }
+
+    function countLines(text) {
+      if (typeof text !== 'string' || text === '') return 0
+      return text.split('\n').length
+    }
+
+    const FIELD_KEY_NAMES = {
+      action: 'approvalFieldAction',
+      target: 'approvalFieldTarget',
+      name: 'approvalFieldName',
+      id: 'approvalFieldId',
+      tool_name: 'approvalFieldTool',
+      enabled: 'approvalFieldEnabled',
+      session: 'approvalFieldSession',
+      limit: 'approvalFieldLimit',
+      offset: 'approvalFieldOffset',
+      message: 'approvalFieldMessage',
+      file_path: 'approvalFieldFile',
+      path: 'approvalFieldPath',
+      command: 'approvalFieldCommand',
+      description: 'approvalFieldDescription',
+      content: 'approvalFieldContent',
+      url: 'approvalFieldUrl',
+      queries: 'approvalFieldQueries',
+      pattern: 'approvalFieldPattern',
+      prompt: 'approvalFieldPrompt',
+      sandbox_permissions: 'approvalFieldSandbox',
+      justification: 'approvalFieldJustification',
+    }
+
+    function fieldKeyLabel(t, key) {
+      const dictKey = FIELD_KEY_NAMES[key]
+      return dictKey !== undefined ? t(dictKey) : key
+    }
+
+    const SANDBOX_PATTERN = /sandbox|escalat|danger-full-access|workspace-write/i
+    const ESCALATION_MODE = /escalate(?:d)? sandbox (?:to|from)\s+([a-z][a-z-]*)/i
+
+    function escalationMode(reason) {
+      if (typeof reason !== 'string') return ''
+      const match = ESCALATION_MODE.exec(reason)
+      return match !== null ? match[1] : ''
+    }
+
+    const SANDBOX_MODE_KEYS = {
+      'workspace-write': 'sandboxModeWorkspaceWrite',
+      'danger-full-access': 'sandboxModeFullAccess',
+    }
+
+    function escalationModeLabel(t, mode) {
+      const key = SANDBOX_MODE_KEYS[mode]
+      return key !== undefined ? t(key) : mode
+    }
+
+    function escalationTarget(reason) {
+      if (typeof reason !== 'string') return ''
+      const match = /((?:~\/|\/)[^\s,;，；)）]+)/.exec(reason)
+      return match !== null ? clipText(match[1], 120) : ''
+    }
+
+    function permissionOf(t, tool, reason) {
+      const lower = typeof tool === 'string' ? tool.toLowerCase() : ''
+      if (typeof reason === 'string' && SANDBOX_PATTERN.test(reason)) return t('permSandbox')
+      if (lower === '' ) return ''
+      if (lower === 'plugin_manager' || lower.includes('plugin')) return t('permPlugin')
+      if (lower === 'bash' || lower.includes('shell') || lower.includes('terminal')) return t('permCommand')
+      if (lower === 'edit' || lower === 'write' || lower.includes('patch')) return t('permFileWrite')
+      if (lower === 'read') return t('permFileRead')
+      if (lower.includes('web') || lower.includes('fetch') || lower.includes('search')) return t('permNetwork')
+      if (lower.includes('agent') || lower.includes('task')) return t('permAgent')
+      return t('permOther')
+    }
+
+    const CAPABILITY_PATTERNS = [
+      [/camera|webcam|摄像/i, 'capCamera'],
+      [/microphone|mic\b|录音|麦克风/i, 'capMicrophone'],
+      [/screen|screenshot|截屏|屏幕录制/i, 'capScreen'],
+      [/clipboard|剪切板|剪贴板/i, 'capClipboard'],
+      [/location|geolocation|定位/i, 'capLocation'],
+      [/contacts|通讯录/i, 'capContacts'],
+      [/calendar|日历/i, 'capCalendar'],
+      [/notification|通知/i, 'capNotification'],
+      [/keychain|credential|secret|token|密钥|凭据/i, 'capCredentials'],
+      [/bluetooth|usb|设备/i, 'capDevice'],
+    ]
+
+    function capabilityOf(t, tool, args) {
+      let haystack = typeof tool === 'string' ? tool : ''
+      for (const key of Object.keys(args)) {
+        haystack += ` ${key}`
+        const value = args[key]
+        if (typeof value === 'string') {
+          if (value.length <= 120) haystack += ` ${value}`
+        } else if (value !== null && typeof value === 'object') {
+          haystack += ` ${JSON.stringify(value).slice(0, 120)}`
+        }
+      }
+      for (const [pattern, dictKey] of CAPABILITY_PATTERNS) {
+        if (pattern.test(haystack)) return t(dictKey)
+      }
+      return ''
+    }
+
+    const RESOURCE_KEYS = ['file_path', 'path', 'target', 'dir', 'directory', 'cwd', 'workdir', 'url', 'bundle', 'files', 'paths']
+
+    function resourcesOf(args) {
+      const found = []
+      const push = value => {
+        if (typeof value !== 'string' || value.trim() === '') return
+        if (found.indexOf(value) !== -1) return
+        found.push(value)
+      }
+      for (const key of RESOURCE_KEYS) {
+        const value = args[key]
+        if (Array.isArray(value)) value.forEach(push)
+        else push(value)
+      }
+      for (const value of Object.values(args)) {
+        if (typeof value === 'string' && /^(\/|~\.\/|~\/)/.test(value)) push(value)
+      }
+      return found.slice(0, 6)
+    }
+
+    const ACTION_DICT = {
+      install_bundle: 'actInstallBundle',
+      remove_bundle: 'actRemoveBundle',
+      set_plugin: 'actSetPlugin',
+      list_plugins: 'actListPlugins',
+      list_bundles: 'actListBundles',
+      set_version_exemption: 'actSetExemption',
+    }
+
+    function actionSummary(t, tool, args) {
+      const action = typeof args.action === 'string' ? ACTION_DICT[args.action] : undefined
+      if (action !== undefined) {
+        const target = args.target !== undefined ? clipText(String(args.target), 90) : ''
+        return target !== '' ? `${t(action)}${t('labelSeparator')}${target}` : t(action)
+      }
+      const scalars = []
+      for (const key of ['action', 'target', 'name', 'id', 'path', 'tool_name', 'message', 'prompt', 'url', 'enabled']) {
+        if (args[key] === undefined || args[key] === null || typeof args[key] === 'object') continue
+        scalars.push(`${fieldKeyLabel(t, key)}=${clipText(String(args[key]), 60)}`)
+        if (scalars.length >= 2) break
+      }
+      if (scalars.length === 0) {
+        for (const key of Object.keys(args)) {
+          const value = args[key]
+          if (value === null || value === undefined || typeof value === 'object') continue
+          scalars.push(`${fieldKeyLabel(t, key)}=${clipText(String(value), 40)}`)
+          if (scalars.length >= 2) break
+        }
+      }
+      if (scalars.length === 0) return ''
+      return `${tool} ${scalars.join(' ')}`
+    }
+
+    /**
+     * Translate a tool call into something a person can read without parsing
+     * JSON: a one-line summary plus labelled fields. The raw arguments stay
+     * available behind a toggle in the approval menu.
+     */
+    function describeToolCall(t, name, raw) {
+      const args = parseToolArguments(raw)
+      const fields = []
+      const add = (label, value, mono) => {
+        if (value === undefined || value === null || value === '') return
+        fields.push({ label: String(label), value: clipText(String(value), 600), mono: mono === true })
+      }
+      const tool = typeof name === 'string' ? name : ''
+      const path = args.file_path !== undefined ? args.file_path : args.path
+      const reasonText = typeof args.reason === 'string'
+        ? args.reason
+        : typeof args.sandbox_permissions === 'string'
+          ? args.sandbox_permissions
+          : typeof args.justification === 'string' ? args.justification : ''
+      if (args.command !== undefined) {
+        add(t('approvalFieldCommand'), args.command, true)
+        add(t('approvalFieldDescription'), args.description)
+      } else if (args.old_string !== undefined || args.new_string !== undefined) {
+        add(t('approvalFieldFile'), path, true)
+        add(t('approvalFieldEdit'), `${t('approvalFieldRemoved')} ${countLines(args.old_string)} ${t('approvalFieldLines')} ${t('approvalFieldAdded')} ${countLines(args.new_string)} ${t('approvalFieldLines')}`)
+      } else if (args.content !== undefined) {
+        add(t('approvalFieldFile'), path, true)
+        add(t('approvalFieldContent'), `${firstLineOf(args.content, 120)} (${countLines(args.content)} ${t('approvalFieldLines')})`)
+      } else if (args.url !== undefined) {
+        add(t('approvalFieldUrl'), args.url, true)
+      } else if (args.queries !== undefined) {
+        add(t('approvalFieldQueries'), [].concat(args.queries).join(' / '))
+      } else if (args.pattern !== undefined) {
+        add(t('approvalFieldPattern'), args.pattern, true)
+        add(t('approvalFieldPath'), args.path)
+      } else if (args.prompt !== undefined) {
+        add(t('approvalFieldPrompt'), args.prompt)
+      }
+      const seen = ['command', 'description', 'old_string', 'new_string', 'content', 'url', 'queries', 'pattern', 'path', 'prompt', 'file_path']
+      for (const key of Object.keys(args)) {
+        if (seen.indexOf(key) !== -1) continue
+        const value = args[key]
+        const shown = key === 'action' && typeof value === 'string' && ACTION_DICT[value] !== undefined
+          ? t(ACTION_DICT[value])
+          : (typeof value === 'string' ? value : JSON.stringify(value))
+        add(fieldKeyLabel(t, key), shown, typeof value === 'object')
+      }
+      let summary = tool
+      if (args.command !== undefined) summary = `${t('approvalDoCommand')}${firstLineOf(args.command, 90)}`
+      else if (args.url !== undefined) summary = `${t('approvalDoOpen')}${clipText(String(args.url), 90)}`
+      else if (args.queries !== undefined) summary = `${t('approvalDoSearch')}${clipText([].concat(args.queries).join(' / '), 90)}`
+      else if (args.pattern !== undefined) summary = `${t('approvalDoSearch')}${clipText(String(args.pattern), 90)}`
+      else if (path !== undefined) summary = `${t('approvalDoFile')}${clipText(String(path), 110)}`
+      else summary = actionSummary(t, tool, args)
+      const capability = capabilityOf(t, tool, args)
+      const sandboxArg = typeof args.sandbox_permissions === 'string' ? args.sandbox_permissions : ''
+      const escalation = escalationMode(reasonText) !== ''
+        ? escalationMode(reasonText)
+        : (/^[a-z][a-z-]*$/.test(sandboxArg) ? sandboxArg : '')
+      return {
+        summary,
+        fields,
+        permission: permissionOf(t, tool, reasonText),
+        capability,
+        resources: resourcesOf(args),
+        escalation,
+      }
+    }
+
+    /** Fetch the Tool call an approval is waiting on (the host reads the persisted log). */
+    async function requestToolCall(sessionId, callId) {
+      const url = `${TOOLCALL_ROUTE}?session=${encodeURIComponent(sessionId)}&call=${encodeURIComponent(callId)}`
+      const response = await fetch(url, { credentials: 'same-origin' })
+      // An older Host that predates this route simply has no detail to show;
+      // the request itself is still answerable from here.
+      if (response.status === 404 || response.status === 503) return null
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return response.json()
+    }
+
+    /** Tool-call details are immutable once recorded, so the inline approval
+     *  box and the detail menu can share one cached lookup. */
+    const toolCallCache = new Map()
+    async function cachedToolCall(sessionId, callId) {
+      const cacheKey = `${sessionId}:${callId}`
+      if (toolCallCache.has(cacheKey)) return toolCallCache.get(cacheKey)
+      let detail = null
+      try {
+        detail = await requestToolCall(sessionId, callId)
+      } catch (error) {
+        detail = null
+      }
+      toolCallCache.set(cacheKey, detail)
+      return detail
+    }
+
+    function openApprovalMenu(approval, row, target) {
+      const rect = target !== null && target !== undefined && typeof target.getBoundingClientRect === 'function'
+        ? target.getBoundingClientRect()
+        : { left: 0, top: 0, right: 0, bottom: 0, width: 0 }
+      window.dispatchEvent(new CustomEvent(MENU_EVENT, {
+        detail: {
+          approval,
+          sessionId: row.id,
+          sessionTitle: row.title,
+          anchor: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+          anchorElement: target,
+        },
+      }))
+    }
+
+    /**
+     * One pending approval as a queue entry. It renders right after its
+     * Session, so the blocking request sits where that Session sits in the
+     * schedule; clicking it opens the detail menu.
+     */
+    function ApprovalEntry(props) {
+      const { t, row, approval } = props
+      const [busy, setBusy] = useState('')
+      const [failure, setFailure] = useState('')
+      const [hovered, setHovered] = useState(false)
+      const [described, setDescribed] = useState(null)
+      const reason = approvalReason(t, approval)
+      const rawReason = typeof approval.reason === 'string' ? approval.reason : ''
+      const escalation = escalationMode(rawReason) !== '' ? escalationMode(rawReason) : (described !== null ? described.escalation : '')
+      const toolName = approval.toolName || ''
+      const sessionId = approval.sessionId !== undefined ? approval.sessionId : row.id
+      useEffect(() => {
+        const callId = approval.callId
+        if (typeof callId !== 'string' || callId === '') return undefined
+        let alive = true
+        setDescribed(null)
+        void cachedToolCall(String(sessionId), callId).then(detail => {
+          if (!alive || detail === null) return
+          setDescribed(describeToolCall(t, toolName, detail.arguments))
+        })
+        return () => { alive = false }
+      }, [approval.callId, sessionId, toolName])
+      const open = event => openApprovalMenu(approval, row, event.currentTarget)
+      const answer = async (outcome, event) => {
+        if (event !== undefined && typeof event.stopPropagation === 'function') event.stopPropagation()
+        if (busy !== '') return
+        setBusy(outcome)
+        setFailure('')
+        try {
+          await approval.answer(outcome)
+        } catch (error) {
+          setFailure(error instanceof Error ? error.message : String(error))
+          setBusy('')
+        }
+      }
+      const noteField = described !== null
+        ? described.fields.find(field => field.label === t('approvalFieldDescription'))
+        : undefined
+      const leftoverResources = described !== null
+        ? described.resources.filter(value => !described.summary.includes(value))
+        : []
+      const resourcesLine = described !== null && leftoverResources.length > 0
+        ? h('div', { style: S.approvalNote, title: leftoverResources.join('\n') }, `${t('approvalResourceLabel')}${t('labelSeparator')}${clipText(leftoverResources.join('、'), 120)}`)
+        : null
+      const permissionWithMode = escalation !== ''
+        ? `${t('permSandbox')} → ${escalationModeLabel(t, escalation)}`
+        : (described !== null && (described.capability !== '' || described.permission !== '') ? (described.capability !== '' ? described.capability : described.permission) : '')
+      const escalationPath = escalation !== '' ? escalationTarget(rawReason) : ''
+      const permissionLine = permissionWithMode !== '' ? permissionWithMode : t('permOther')
+      const action = (outcome, label, style) => h('button', {
+        style: { ...S.approvalAction, ...style },
+        disabled: busy !== '',
+        title: label,
+        onClick: event => { void answer(outcome, event) },
+        onKeyDown: event => event.stopPropagation(),
+      }, busy === outcome ? t('approvalBusy') : label)
+      return h('div', {
+        style: { ...S.approvalEntry, ...(hovered ? S.approvalHover : null) },
+        title: t('approvalOpenHint'),
+        onClick: open,
+        onMouseEnter: () => setHovered(true),
+        onMouseLeave: () => setHovered(false),
+      },
+      h('div', { style: S.approvalTop },
+        h('span', { style: { ...S.statusPill, ...STATUS_STYLE.danger }, title: t('statusApprovalTitle') }, t('statusApproval')),
+        h('span', { style: S.approvalTool, title: approval.toolName || t('approvalFallbackTool') }, approval.toolName || t('approvalFallbackTool')),
+        h('div', { style: S.approvalActions },
+          action('rejected', t('approvalReject'), S.approvalRejectButton),
+          action('allowed-once', t('approvalAllow'), S.approvalAllowButton),
+        ),
+      ),
+      described !== null && described.summary !== ''
+        ? h('div', { style: S.approvalRequest, title: described.summary }, described.summary)
+        : (reason !== '' ? h('div', { style: S.approvalReason }, reason) : null),
+      described !== null || escalation !== ''
+        ? h('div', { style: S.approvalNote }, `${t('approvalFieldPermission')}${t('labelSeparator')}${permissionLine}`)
+        : null,
+      resourcesLine,
+      escalationPath !== ''
+        ? h('div', { style: S.approvalNote, title: escalationPath }, `${t('escalationTarget')}${t('labelSeparator')}${escalationPath}`)
+        : null,
+      escalation !== ''
+        ? h('div', { style: S.approvalNote }, t('escalationExplain'))
+        : null,
+      described !== null && described.summary !== '' && reason !== '' && reason !== toolName && !described.summary.includes(reason)
+        ? h('div', { style: S.approvalReason, title: reason }, `${t('approvalReasonLabel')}${t('labelSeparator')}${reason}`)
+        : null,
+      noteField !== undefined ? h('div', { style: S.approvalNote }, noteField.value) : null,
+      failure !== '' ? h('div', { style: S.approvalFailure }, `${t('approvalFailed')} ${failure}`) : null,
+      )
+    }
+
+    /**
+     * Floating approval menu: details plus the single decision this request
+     * accepts. Root-scoped overlay so the narrow right Sidebar cannot clip it.
+     */
+    function ApprovalMenuOverlay(props) {
+      const { t } = props
+      const [menu, setMenu] = useState(null)
+      const [detail, setDetail] = useState({ phase: 'idle' })
+      const [busy, setBusy] = useState(false)
+      const [failure, setFailure] = useState('')
+      const [showRaw, setShowRaw] = useState(false)
+      const panelRef = useRef(null)
+      const menuRef = useRef(null)
+
+      useEffect(() => {
+        const show = event => {
+          if (event === null || typeof event !== 'object' || event.detail === undefined) return
+          const next = event.detail
+          // Re-clicking the same entry keeps the open menu (and its detail).
+          if (menuRef.current !== null && menuRef.current.approval === next.approval) return
+          menuRef.current = next
+          setFailure('')
+          setBusy(false)
+          setShowRaw(false)
+          setDetail({ phase: 'idle' })
+          setMenu(next)
+        }
+        const close = () => {
+          menuRef.current = null
+          setMenu(null)
+        }
+        window.addEventListener(MENU_EVENT, show)
+        window.addEventListener(MENU_CLOSE_EVENT, close)
+        return () => {
+          window.removeEventListener(MENU_EVENT, show)
+          window.removeEventListener(MENU_CLOSE_EVENT, close)
+        }
+      }, [])
+
+      useEffect(() => {
+        if (menu === null) return undefined
+        const callId = menu.approval.callId
+        if (typeof callId !== 'string' || callId === '') {
+          setDetail({ phase: 'none' })
+          return undefined
+        }
+        let cancelled = false
+        setDetail({ phase: 'loading' })
+        requestToolCall(menu.sessionId, callId)
+          .then(value => {
+            if (cancelled) return
+            setDetail(value === null ? { phase: 'none' } : { phase: 'ready', value })
+          })
+          .catch(error => {
+            if (!cancelled) {
+              setDetail({ phase: 'error', error: error instanceof Error ? error.message : String(error) })
+            }
+          })
+        return () => { cancelled = true }
+      }, [menu])
+
+      // Answering elsewhere settles the request; drop the menu with it.
+      useEffect(() => {
+        if (menu === null) return undefined
+        const timer = setInterval(() => {
+          if (menu.approval.answerable !== true) {
+            menuRef.current = null
+            setMenu(null)
+          }
+        }, 1_000)
+        return () => clearInterval(timer)
+      }, [menu])
+
+      useEffect(() => {
+        if (menu === null) return undefined
+        const outside = event => {
+          const panel = panelRef.current
+          if (panel !== null && event.target instanceof Node && panel.contains(event.target)) return
+          const anchorElement = menu.anchorElement
+          if (anchorElement instanceof Node && anchorElement.contains(event.target)) return
+          menuRef.current = null
+          setMenu(null)
+        }
+        const escape = event => {
+          if (event.key !== 'Escape') return
+          event.stopPropagation()
+          menuRef.current = null
+          setMenu(null)
+        }
+        // Keep Tab inside the dialog: the menu floats over the whole shell, so
+        // focus escaping behind it would be a keyboard dead end.
+        const trapTab = event => {
+          if (event.key !== 'Tab') return
+          const panel = panelRef.current
+          if (panel === null || typeof panel.querySelectorAll !== 'function') return
+          const nodes = Array.from(panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+            .filter(node => node.disabled !== true && node.tabIndex !== -1)
+          if (nodes.length === 0) { event.preventDefault(); return }
+          const first = nodes[0]
+          const last = nodes[nodes.length - 1]
+          const active = typeof document !== 'undefined' ? document.activeElement : null
+          if (event.shiftKey && (active === first || active === panel)) { event.preventDefault(); last.focus() }
+          else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus() }
+        }
+        document.addEventListener('pointerdown', outside, true)
+        document.addEventListener('keydown', escape, true)
+        document.addEventListener('keydown', trapTab, true)
+        return () => {
+          document.removeEventListener('pointerdown', outside, true)
+          document.removeEventListener('keydown', escape, true)
+          document.removeEventListener('keydown', trapTab, true)
+        }
+      }, [menu])
+
+      // Move focus into the dialog once it is on screen.
+      useEffect(() => {
+        if (menu === null) return
+        const panel = panelRef.current
+        if (panel !== null && typeof panel.focus === 'function') {
+          try { panel.focus() } catch { /* detached */ }
+        }
+      }, [menu])
+
+      if (menu === null) return null
+
+      const answer = async outcome => {
+        if (busy) return
+        setBusy(true)
+        setFailure('')
+        try {
+          await menu.approval.answer(outcome)
+          menuRef.current = null
+          setMenu(null)
+        } catch (error) {
+          setFailure(error instanceof Error ? error.message : String(error))
+          if (menu.approval.answerable !== true) {
+            menuRef.current = null
+            setMenu(null)
+          }
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const anchor = menu.anchor
+      const width = Math.min(320, Math.max(220, window.innerWidth - 24))
+      const estimate = 300
+      const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8))
+      const top = anchor.bottom + estimate < window.innerHeight
+        ? anchor.bottom + 8
+        : Math.max(8, anchor.top - estimate - 8)
+      const toolName = menu.approval.toolName || (detail.phase === 'ready' ? detail.value.name : '')
+      const described = detail.phase === 'ready'
+        ? describeToolCall(t, toolName, detail.value.arguments)
+        : { summary: '', fields: [], permission: '', capability: '', resources: [], escalation: '' }
+      const menuReasonRaw = menu !== null && typeof menu.approval.reason === 'string' ? menu.approval.reason : ''
+      const menuEscalation = escalationMode(menuReasonRaw) !== '' ? escalationMode(menuReasonRaw) : described.escalation
+      const menuEscalationPath = menuEscalation !== '' ? escalationTarget(menuReasonRaw) : ''
+      const rawText = detail.phase === 'ready' ? clipText(formatToolArguments(detail.value.arguments), 1_600) : ''
+      const reason = approvalReason(t, menu.approval)
+
+      return h('div', {
+        ref: panelRef,
+        tabIndex: -1,
+        style: { ...S.menu, left: `${left}px`, top: `${top}px`, width: `${width}px` },
+        role: 'dialog',
+        'aria-label': t('approvalTitle'),
+      },
+      h('div', { style: S.menuHead },
+        h('span', { style: { ...S.statusPill, ...STATUS_STYLE.danger }, title: t('statusApprovalTitle') }, t('statusApproval')),
+        h('span', { style: S.menuTool }, menu.approval.toolName || t('approvalFallbackTool')),
+      ),
+      h('div', { style: S.menuBody },
+        h('div', { style: S.menuSession }, `${t('approvalSession')} · ${menu.sessionTitle}`),
+        reason !== '' ? h('div', { style: S.menuReason }, reason) : null,
+        detail.phase === 'loading'
+          ? h('div', { style: S.menuMuted }, t('approvalLoading'))
+          : detail.phase === 'none'
+            ? h('div', { style: S.menuMuted }, t('approvalNoArgs'))
+            : detail.phase === 'error'
+              ? h('div', { style: S.menuMuted }, `${t('approvalArgsError')} ${detail.error}`)
+              : h(React.Fragment, null,
+                described.summary !== '' ? h('div', { style: S.menuSummary }, described.summary) : null,
+                described.permission !== '' || described.capability !== '' || menuEscalation !== ''
+                  ? h('div', { style: S.menuPermission }, `${t('approvalFieldPermission')}${t('labelSeparator')}${menuEscalation !== '' ? `${t('permSandbox')} → ${escalationModeLabel(t, menuEscalation)}` : (described.capability !== '' ? described.capability : described.permission)}`)
+                  : null,
+                menuEscalationPath !== ''
+                  ? h('div', { style: S.menuMuted }, `${t('escalationTarget')}${t('labelSeparator')}${menuEscalationPath}`)
+                  : null,
+                menuEscalation !== ''
+                  ? h('div', { style: S.menuMuted }, t('escalationExplain'))
+                  : null,
+                described.resources.length > 0
+                  ? h('div', { style: S.menuFields }, described.resources.map((value, index) => h('div', {
+                    key: `resource:${index}`,
+                    style: S.menuField,
+                  },
+                  h('span', { style: S.menuFieldLabel }, t('approvalResourceLabel')),
+                  h('span', { style: { ...S.menuFieldValue, ...S.menuFieldMono } }, value),
+                  )))
+                  : null,
+                described.fields.length > 0
+                  ? h('div', { style: S.menuFields }, described.fields.map((field, index) => h('div', {
+                    key: `${index}:${field.label}`,
+                    style: S.menuField,
+                  },
+                  h('span', { style: S.menuFieldLabel }, field.label),
+                  h('span', { style: field.mono ? { ...S.menuFieldValue, ...S.menuFieldMono } : S.menuFieldValue }, field.value),
+                  )))
+                  : detail.phase === 'ready' && rawText !== ''
+                    ? h('pre', { style: S.menuArgs }, clipText(rawText, 600))
+                    : h('div', { style: S.menuMuted }, t('approvalNoArgs')),
+                detail.phase === 'ready' && rawText !== '' && showRaw === true
+                  ? h('pre', { style: S.menuArgs }, rawText)
+                  : null,
+                ),
+      ),
+      failure !== '' ? h('div', { style: S.menuFailure }, `${t('approvalFailed')} ${failure}`) : null,
+      h('div', { style: S.menuActions },
+        detail.phase === 'ready' && rawText !== ''
+          ? h('button', { style: S.subtleButton, disabled: busy, onClick: () => setShowRaw(value => !value) }, showRaw ? t('approvalRawHide') : t('approvalRawToggle'))
+          : null,
+        h('button', { style: S.subtleButton, disabled: busy, onClick: () => {
+          menuRef.current = null
+          setMenu(null)
+        } }, t('approvalLater')),
+        h('button', { style: S.subtleButton, disabled: busy, onClick: () => { void answer('rejected') } }, t('approvalReject')),
+        h('button', { style: S.buttonPrimary, disabled: busy, onClick: () => { void answer('allowed-once') } }, busy ? t('approvalBusy') : t('approvalAllow')),
+      ),
+      )
+    }
+
+    const pendingIn = rows => rows.filter(row => row.status !== undefined && pendingKind(row.status) !== undefined).length
+
+    function BoardPage(props) {
+      const { t, useSessions, useSessionStatus, openSession, sessionId } = props
+      if (typeof useSessions !== 'function' || typeof useSessionStatus !== 'function') {
+        return h('div', { style: S.page }, h('div', { style: S.empty }, t('unsupported')))
+      }
+      const sessions = useSessions(state => state)
+      const statuses = useSessionStatus(state => state)
+      // The left Sidebar already lists every Session, so this board is the work
+      // queue instead: Sessions that are running, queued, waiting for the user,
+      // or finished and unchecked. The Session whose right Sidebar hosts the
+      // tab stays in the queue too, marked as the current one.
+      const live = useMemo(
+        () => buildRows(sessions, statuses, { byId: {} })
+          .filter(row => row.blank !== true && row.priority < 5),
+        [sessions, statuses],
+      )
+      // Only background work needs a summary, so the host reads just these logs.
+      const seed = useMemo(() => ({
+        phase: sessions !== undefined ? sessions.phase : undefined,
+        ids: live.map(row => row.id),
+      }), [sessions, live])
+      const persisted = usePersisted(seed, live.some(row => row.running === true))
+      const [query, setQuery] = useState('')
+      const [expanded, setExpanded] = useState({})
+      // Locally remembered "finished, not opened yet" markers. completionUnread
+      // covers background Sessions; this also keeps a Session that finishes in
+      // the main view (or whose unread flag never flips) until it is opened.
+      const finishedRef = useRef(loadFinished())
+      const [finished, setFinished] = useState(finishedRef.current)
+      const runningRef = useRef(new Map())
+      const unreadRef = useRef(new Map())
+      useEffect(() => {
+        if (sessions === undefined || sessions.phase !== 'ready') return
+        const next = { ...finishedRef.current }
+        let changed = false
+        const running = new Map()
+        const unread = new Map()
+        for (const id of sessions.ids) {
+          const status = statuses !== undefined && typeof statuses.get === 'function' ? statuses.get(id) : undefined
+          const isRunning = status !== undefined && status.running === true
+          const isUnread = status !== undefined && status.completionUnread === true
+          const wasRunning = runningRef.current.get(id) === true
+          const wasUnread = unreadRef.current.get(id) === true
+          running.set(id, isRunning)
+          unread.set(id, isUnread)
+          if (isRunning) {
+            if (next[id] !== undefined) { delete next[id]; changed = true }
+          } else if (wasUnread && !isUnread) {
+            // The unread flag was just cleared by viewing it elsewhere.
+            if (next[id] !== undefined) { delete next[id]; changed = true }
+          } else if (wasRunning && next[id] === undefined) {
+            next[id] = Date.now()
+            changed = true
+          }
+        }
+        for (const id of Object.keys(next)) {
+          if (sessions.ids.indexOf(id) !== -1) continue
+          delete next[id]
+          changed = true
+        }
+        runningRef.current = running
+        unreadRef.current = unread
+        if (!changed) return
+        finishedRef.current = next
+        setFinished(next)
+        storeFinished(next)
+      }, [sessions, statuses])
+
+      const rows = useMemo(
+        () => buildRows(sessions, statuses, persisted)
+          .map(row => {
+            if (finished[row.id] === undefined) return row
+            // A finished but unopened row sorts like an unread one.
+            return { ...row, finished: true, priority: Math.min(row.priority, 3) }
+          })
+          .filter(row => row.blank !== true && row.priority < 5),
+        [sessions, statuses, persisted, finished],
+      )
+      const visibleRows = disambiguateTitles(rows)
+      const sched = useSched(rows)
+      const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
+      const matching = useMemo(() => ordered.filter(row => matches(row, query)), [ordered, query])
+
+      const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
+
+      const openRow = id => {
+        if (finishedRef.current[id] !== undefined) {
+          const next = { ...finishedRef.current }
+          delete next[id]
+          finishedRef.current = next
+          setFinished(next)
+          storeFinished(next)
+          runningRef.current.delete(id)
+          unreadRef.current.delete(id)
+        }
+        openSession(id)
+      }
+
+      const [zoom, setZoom] = useState(loadZoom)
+      const [kanban, setKanban] = useState(loadKanban)
+      const [collapsedMap, setCollapsedMap] = useState(loadCollapsed)
+      const [dropTarget, setDropTarget] = useState(null)
+      const dragRef = useRef(null)
+      const lastDropRef = useRef(0)
+      const [narrow, setNarrow] = useState(false)
+      const scrollRef = useRef(null)
+      useEffect(() => {
+        const el = scrollRef.current
+        if (el === null || el === undefined) return
+        let frame = 0
+        const apply = () => {
+          frame = 0
+          const width = el.clientWidth
+          if (width <= 0) return
+          // Wide hysteresis: a narrow panel must grow past 440px again before
+          // the compact layout is dropped, so a reflow that changes the width
+          // by a few pixels cannot flip the layout back and forth.
+          setNarrow(previous => (previous ? width > 440 : width < 360))
+        }
+        const schedule = () => {
+          if (frame !== 0) return
+          if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(apply)
+          else apply()
+        }
+        apply()
+        if (typeof ResizeObserver === 'function') {
+          const observer = new ResizeObserver(schedule)
+          observer.observe(el)
+          return () => {
+            if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
+            observer.disconnect()
+          }
+        }
+        window.addEventListener('resize', schedule)
+        return () => window.removeEventListener('resize', schedule)
+      }, [])
+      const applyZoom = next => {
+        const clamped = clampZoom(next)
+        setZoom(clamped)
+        saveZoom(clamped)
+      }
+
+      const header = h('div', { style: S.head },
+        h('h2', { style: S.title }, t('title')),
+        h('span', { style: S.spacer }),
+        h('button', {
+          style: S.viewButton,
+          title: t('kanbanReset'),
+          onClick: () => {
+            setKanban({})
+            saveKanban({})
+            setCollapsedMap({})
+            saveCollapsed({})
+          },
+        }, '↺'),
+        h('div', { style: S.zoomGroup },
+          h('button', {
+            style: S.zoomButton,
+            title: t('zoomOut'),
+            onClick: () => applyZoom(zoom - ZOOM_STEP),
+          }, '−'),
+          h('button', {
+            style: { ...S.zoomButton, width: 'auto', minWidth: '38px', padding: '0 4px' },
+            title: t('zoomReset'),
+            onClick: () => applyZoom(1),
+          }, `${Math.round(zoom * 100)}%`),
+          h('button', {
+            style: S.zoomButton,
+            title: t('zoomIn'),
+            onClick: () => applyZoom(zoom + ZOOM_STEP),
+          }, '+'),
+        ),
+        h('input', {
+          style: S.input,
+          value: query,
+          placeholder: t('searchPlaceholder'),
+          onChange: event => setQuery(event.target.value),
+        }),
+      )
+
+      // One fused board: the CFS-scheduled queue is grouped into the kanban
+      // columns (todo / doing / needs-you / done). A session's group defaults
+      // to its real state; dragging writes a local override that wins until
+      // the columns are reset. Rows stay fully functional (priority picker,
+      // open, summary, inline approvals).
+      const manualColumn = row => {
+        const entry = kanban[row.id]
+        if (entry === undefined) return undefined
+        if (Date.now() - entry.at > KANBAN_OVERRIDE_TTL_MS) return undefined
+        return entry.column
+      }
+      const columnOf = row => {
+        const manual = manualColumn(row)
+        if (manual !== undefined) return manual
+        if (finished[row.id] !== undefined) return 'done'
+        if (row.status !== undefined && pendingKind(row.status) !== undefined) return 'review'
+        if (row.running === true) return 'doing'
+        return undefined
+      }
+      const startDrag = (event, id) => {
+        dragRef.current = id
+        try {
+          event.dataTransfer.setData('text/plain', id)
+          event.dataTransfer.effectAllowed = 'move'
+        } catch {}
+      }
+      const moveTo = (id, columnId) => {
+        setKanban(previous => {
+          const next = { ...previous, [id]: { column: columnId, at: Date.now() } }
+          saveKanban(next)
+          return next
+        })
+      }
+      const dropOn = (event, columnId) => {
+        event.preventDefault()
+        let id = dragRef.current
+        if (id === null || id === undefined) {
+          try { id = event.dataTransfer.getData('text/plain') } catch { id = null }
+        }
+        dragRef.current = null
+        setDropTarget(current => (current === columnId ? null : current))
+        if (id === null || id === undefined || id === '') return
+        lastDropRef.current = Date.now()
+        moveTo(id, columnId)
+      }
+      const toggleCollapse = columnId => setCollapsedMap(previous => {
+        const next = { ...previous, [columnId]: previous[columnId] !== true }
+        saveCollapsed(next)
+        return next
+      })
+      const rankById = new Map(matching.map((row, index) => [row.id, index + 1]))
+      const groups = KANBAN_COLUMNS.map(column => ({
+        column,
+        items: matching.filter(row => columnOf(row) === column.id),
+      }))
+      const shown = groups.reduce((sum, group) => sum + group.items.length, 0)
+      const listSection = shown === 0
+        ? h('div', { style: S.empty }, sessions !== undefined && sessions.phase === 'ready' ? t('queueEmpty') : t('loading'))
+        : h('div', { style: S.groups },
+          groups.map(({ column, items }) => h('section', {
+            key: column.id,
+            style: { ...S.group, ...(dropTarget === column.id ? S.groupOver : null) },
+            onDragOver: event => {
+              event.preventDefault()
+              setDropTarget(current => (current === column.id ? current : column.id))
+            },
+            onDragLeave: () => setDropTarget(current => (current === column.id ? null : current)),
+            onDrop: event => dropOn(event, column.id),
+          },
+            h('div', {
+              style: S.groupHead,
+              onClick: () => toggleCollapse(column.id),
+              title: t('groupToggleHint'),
+            },
+              h('span', { style: S.groupChevron }, collapsedMap[column.id] === true ? '▸' : '▾'),
+              h('span', { style: S.groupTitle }, t(column.labelKey)),
+              h('span', { style: S.count }, String(items.length)),
+              collapsedMap[column.id] === true && pendingIn(items) > 0
+                ? h('span', { style: S.groupAlert, title: t('statusQuestionTitle') }, `⚠ ${pendingIn(items)}`)
+                : null,
+            ),
+            collapsedMap[column.id] === true ? null : h('div', { style: S.groupBody },
+              items.length === 0 ? h('div', { style: S.groupEmpty }, t('columnEmpty')) : null,
+              items.map(row => {
+                const pending = row.status !== undefined ? row.status.pendingInteraction : undefined
+                const entry = pending !== undefined && pendingKind(row.status) === 'approval'
+                  ? h(ApprovalEntry, { key: `${row.id}:approval`, row, approval: pending, t })
+                  : null
+                const hint = pending !== undefined && pendingKind(row.status) !== 'approval'
+                  ? h('button', {
+                    key: `${row.id}:hint`,
+                    style: S.pendingHint,
+                    onClick: () => openRow(row.id),
+                  }, t('openToHandle'))
+                  : null
+                return h(React.Fragment, { key: row.id },
+                  h(SessionRow, {
+                    row,
+                    rank: rankById.get(row.id) || 0,
+                    current: row.id === sessionId,
+                    sched,
+                    t,
+                    query,
+                    expanded: expanded[row.id] === true,
+                    onToggle: toggle,
+                    onOpen: openRow,
+                    narrow,
+                    draggable: true,
+                    onDragStart: startDrag,
+                    manual: manualColumn(row),
+                    column: column.id,
+                    onMove: moveTo,
+                  }),
+                  hint,
+                  entry,
+                )
+              }),
+            ),
+          )),
+        )
+
+      const footer = h('div', { style: S.footer },
+        h('div', { style: S.schedHint }, t('schedHint')),
+        persisted.phase === 'unavailable'
+          ? h('div', { style: S.error }, t('routeUnavailable'))
+          : persisted.phase === 'error'
+            ? h('div', { style: S.error }, `${t('routeError')}: ${persisted.error || ''}`)
+            : null,
+      )
+
+      return h('div', {
+        style: S.page,
+      }, header, h('div', { style: S.scroll, ref: scrollRef },
+        h('div', { style: zoom === 1 ? null : { zoom } }, listSection)), footer)
+    }
+
+    function BoardIcon(props) {
+      const size = typeof props.size === 'number' ? props.size : 18
+      const active = props.active === true
+      return h('svg', {
+        viewBox: '0 0 20 20',
+        width: size,
+        height: size,
+        'aria-hidden': true,
+        style: { display: 'block' },
+      },
+      h('rect', { x: 3, y: 3, width: 14, height: 3, rx: 1.2, fill: 'currentColor', opacity: active ? 1 : 0.85 }),
+      h('rect', { x: 3, y: 8.5, width: 14, height: 3, rx: 1.2, fill: 'currentColor', opacity: 0.7 }),
+      h('rect', { x: 3, y: 14, width: 8, height: 3, rx: 1.2, fill: 'currentColor', opacity: 0.5 }),
+      )
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Approval alert (sound only)                                         */
+    /* ------------------------------------------------------------------ */
+
+    let audioContext
+    function ensureAudio() {
+      if (audioContext !== undefined) return audioContext
+      const Ctor = typeof window !== 'undefined'
+        ? (window.AudioContext || window.webkitAudioContext)
+        : undefined
+      if (Ctor === undefined) return undefined
+      try {
+        audioContext = new Ctor()
+      } catch {
+        audioContext = undefined
+      }
+      return audioContext
+    }
+
+    /** A short two-tone chime when a new approval request arrives. */
+    function playApprovalChime() {
+      const ctx = ensureAudio()
+      if (ctx === undefined) return
+      const ring = () => {
+        try {
+          const now = ctx.currentTime + 0.02
+          const master = ctx.createGain()
+          master.gain.setValueAtTime(0.0001, now)
+          master.gain.exponentialRampToValueAtTime(0.16, now + 0.02)
+          master.gain.exponentialRampToValueAtTime(0.0001, now + 0.55)
+          master.connect(ctx.destination)
+          const tone = (freq, start) => {
+            const osc = ctx.createOscillator()
+            osc.type = 'sine'
+            osc.frequency.setValueAtTime(freq, start)
+            const gain = ctx.createGain()
+            gain.gain.setValueAtTime(0.0001, start)
+            gain.gain.exponentialRampToValueAtTime(1, start + 0.012)
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.26)
+            osc.connect(gain)
+            gain.connect(master)
+            osc.start(start)
+            osc.stop(start + 0.3)
+          }
+          tone(880, now)
+          tone(1318.5, now + 0.16)
+        } catch {
+          /* audio devices may be missing; never break the board */
+        }
+      }
+      if (ctx.state === 'running') {
+        ring()
+        return
+      }
+      try {
+        const resumed = ctx.resume()
+        if (resumed !== undefined && typeof resumed.then === 'function') resumed.then(ring).catch(() => {})
+      } catch {
+        /* ignore */
+      }
+    }
+
+    /** Completion notice: a softer falling pair, so it is not mistaken for an approval. */
+    function playCompletionChime() {
+      const ctx = ensureAudio()
+      if (ctx === undefined) return
+      const ring = () => {
+        try {
+          const now = ctx.currentTime + 0.02
+          const master = ctx.createGain()
+          master.gain.setValueAtTime(0.0001, now)
+          master.gain.exponentialRampToValueAtTime(0.09, now + 0.02)
+          master.gain.exponentialRampToValueAtTime(0.0001, now + 0.7)
+          master.connect(ctx.destination)
+          const tone = (freq, start) => {
+            const osc = ctx.createOscillator()
+            osc.type = 'triangle'
+            osc.frequency.setValueAtTime(freq, start)
+            const gain = ctx.createGain()
+            gain.gain.setValueAtTime(0.0001, start)
+            gain.gain.exponentialRampToValueAtTime(1, start + 0.015)
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34)
+            osc.connect(gain)
+            gain.connect(master)
+            osc.start(start)
+            osc.stop(start + 0.36)
+          }
+          tone(659.25, now)
+          tone(523.25, now + 0.2)
+        } catch {
+          /* audio devices may be missing; never break the board */
+        }
+      }
+      if (ctx.state === 'running') {
+        ring()
+        return
+      }
+      try {
+        const resumed = ctx.resume()
+        if (resumed !== undefined && typeof resumed.then === 'function') resumed.then(ring).catch(() => {})
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const DONE_NOTIFY_KEY = 'dsh-session-board:notify-done'
+    function doneNotifyEnabled() {
+      try {
+        return window.localStorage.getItem(DONE_NOTIFY_KEY) !== '0'
+      } catch {
+        return true
+      }
+    }
+
+    /**
+     * Watches approval requests and chimes for new ones. Renders nothing:
+     * the old floating "request waiting" cards are gone on purpose.
+     */
+    function ApprovalAlert(props) {
+      const { useSessionStatus } = props
+      const statuses = useSessionStatus(state => state)
+      const seen = useRef(new Set())
+      const primed = useRef(false)
+      const runningBySession = useRef(new Map())
+      const doneAnnounced = useRef(new Set())
+      useEffect(() => {
+        if (statuses === undefined || typeof statuses.forEach !== 'function') return
+        const current = new Set()
+        statuses.forEach((status, id) => {
+          if (status === undefined || status.pendingInteraction === undefined) return
+          if (pendingKind(status) !== 'approval') return
+          const key = status.pendingInteraction.key
+          current.add(key !== undefined ? key : `${id}:approval`)
+        })
+        if (!primed.current) {
+          primed.current = true
+          seen.current = current
+          return
+        }
+        for (const key of current) {
+          if (seen.current.has(key)) continue
+          playApprovalChime()
+          break
+        }
+        seen.current = current
+      }, [statuses])
+      // A session that just stopped running with unread completion gets one
+      // softer notice. The first pass only records the baseline.
+      useEffect(() => {
+        if (statuses === undefined || typeof statuses.forEach !== 'function') return
+        const previous = runningBySession.current
+        const next = new Map()
+        const finishedNow = []
+        statuses.forEach((status, id) => {
+          if (status === undefined) return
+          const running = status.running === true
+          next.set(id, running)
+          if (previous.has(id) && previous.get(id) === true && running !== true && status.completionUnread === true) {
+            finishedNow.push(id)
+          }
+        })
+        runningBySession.current = next
+        if (!doneNotifyEnabled() || finishedNow.length === 0) return
+        let chime = false
+        for (const id of finishedNow) {
+          if (doneAnnounced.current.has(id)) continue
+          doneAnnounced.current.add(id)
+          chime = true
+        }
+        if (chime) playCompletionChime()
+      }, [statuses])
+
+      // The AudioContext can start suspended until the first user gesture.
+      useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
+        const unlock = () => {
+          const ctx = ensureAudio()
+          if (ctx === undefined) return
+          try {
+            if (ctx.state === 'suspended') ctx.resume()
+          } catch {
+            /* ignore */
+          }
+        }
+        document.addEventListener('pointerdown', unlock, { passive: true })
+        document.addEventListener('keydown', unlock)
+        return () => {
+          document.removeEventListener('pointerdown', unlock)
+          document.removeEventListener('keydown', unlock)
+        }
+      }, [])
+      return null
+    }
+
+    function HeaderAction(props) {
+      const { t, useSessions, useSessionStatus, openSidebar } = props
+      if (typeof useSessions !== 'function' || typeof useSessionStatus !== 'function') return null
+      const sessions = useSessions(state => state)
+      const statuses = useSessionStatus(state => state)
+      const waiting = useMemo(
+        () => buildRows(sessions, statuses, { byId: {} }).filter(row => row.waiting).length,
+        [sessions, statuses],
+      )
+      return h('button', {
+        style: S.headerChip,
+        title: `${t('navLabel')} · ${waiting}`,
+        onClick: () => openSidebar(),
+      },
+      h(BoardIcon, { size: 14 }),
+      waiting > 0 ? h('span', { style: S.headerBadge }, String(waiting)) : null,
+      )
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Plugin                                                           */
+    /* ---------------------------------------------------------------- */
+
+    return {
+      inject: ['slots', 'locale'],
+      apply(ctx) {
+        const locale = ctx.get('locale')
+        const bound = locale !== undefined && typeof locale.bind === 'function' ? locale.bind(NS) : key => key
+        if (locale !== undefined && typeof locale.register === 'function') {
+          ctx.effect(() => locale.register(NS, DICTS), 'session-board: dictionaries')
+        }
+
+        const openSession = sessionId => {
+          try {
+            const workspace = ctx.get('uiWorkspace')
+            if (workspace !== undefined && typeof workspace.openSession === 'function') {
+              workspace.openSession(sessionId)
+              return
+            }
+          } catch {
+            /* not mounted yet — fall through */
+          }
+          try {
+            const sessions = ctx.get('sessions')
+            if (sessions !== undefined && typeof sessions.open === 'function') {
+              sessions.open(sessionId)
+              return
+            }
+          } catch {
+            /* no client session face */
+          }
+          if (ctx.layout !== undefined && typeof ctx.layout.selectPanel === 'function') {
+            ctx.layout.selectPanel(null)
+          }
+        }
+
+        const openPage = () => {
+          try {
+            const layout = ctx.get('layout')
+            if (layout !== undefined && typeof layout.selectPanel === 'function') {
+              layout.selectPanel(PANEL_ID)
+              return true
+            }
+          } catch {
+            /* layout service not mounted yet */
+          }
+          try {
+            if (ctx.layout !== undefined && typeof ctx.layout.selectPanel === 'function') {
+              ctx.layout.selectPanel(PANEL_ID)
+              return true
+            }
+          } catch {
+            /* no layout face */
+          }
+          return false
+        }
+
+        const openSidebar = () => {
+          try {
+            const right = ctx.get('sidebarRight')
+            if (right !== undefined && typeof right.openTab === 'function') {
+              right.openTab(SIDEBAR_TAB_KIND)
+              return true
+            }
+          } catch {
+            /* sidebar-right bundle not loaded */
+          }
+          // Without a right Sidebar the same board is still reachable: fall back
+          // to the full page rather than doing nothing.
+          return openPage()
+        }
+
+        // The right Sidebar accepts one tab type per id/kind. Register lazily so a
+        // profile without the sidebar-right bundle simply gets no tab.
+        try {
+          ctx.inject(['sidebarRightTabs'], scope => {
+            const register = () => scope.sidebarRightTabs.register({
+              id: SIDEBAR_TAB_ID,
+              kind: SIDEBAR_TAB_KIND,
+              priority: 'extension',
+              title: () => bound('navLabel'),
+              guide: [{
+                id: 'session-board.guide',
+                order: 60,
+                title: () => bound('title'),
+                description: () => bound('guideHint'),
+                icon: BoardIcon,
+              }],
+            })
+            if (typeof scope.effect === 'function') scope.effect(register, 'session-board: sidebar tab type')
+            else register()
+          })
+        } catch {
+          /* runtime without ctx.inject */
+        }
+
+        // The board lives in the right Sidebar as a tab, opened from the
+        // Session header chip (or the Sidebar's guide page). Nothing floats and
+        // nothing occupies the left sidebar; `main` stays as the full page the
+        // chip falls back to when the right Sidebar is unavailable. A pending
+        // approval request rings instead of showing a floating card.
+        const mount = (slot, register) => {
+          try {
+            ctx.slots.inject(slot, register)
+          } catch (error) {
+            // A future DSH may rename slots; keep the rest of the plugin alive.
+            console.warn('[dsh-session-board] cannot mount into', slot, error)
+          }
+        }
+
+        mount('conversation.session.header.actions', () => ctx.slots.register({
+          name: 'conversation.session.header.actions',
+          id: 'session-board',
+          order: 90,
+          locale: NS,
+          inject: () => ({ openSidebar }),
+        }, HeaderAction))
+        mount('main', () => ctx.slots.register({
+          name: 'main',
+          key: PANEL_ID,
+          locale: NS,
+          inject: () => ({ openSession }),
+        }, BoardPage))
+        mount('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab',
+          key: SIDEBAR_TAB_ID,
+          locale: NS,
+          inject: () => ({ openSession }),
+        }, BoardPage))
+        mount('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'session-board-approval-menu',
+          order: 55,
+          locale: NS,
+        }, ApprovalMenuOverlay))
+        mount('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'session-board-approval-alert',
+          order: 80,
+          locale: NS,
+        }, ApprovalAlert))
+      },
+    }
+  },
+})

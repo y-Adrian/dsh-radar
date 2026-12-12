@@ -1,0 +1,265 @@
+    /* ---------------------------------------------------------------- */
+    /* Helpers                                                          */
+    /* ---------------------------------------------------------------- */
+
+    function shortPath(cwd) {
+      if (typeof cwd !== 'string' || cwd === '') return ''
+      const parts = cwd.split('/').filter(Boolean)
+      return parts.length === 0 ? '' : parts[parts.length - 1]
+    }
+
+    function formatRunTime(ms) {
+      const total = Math.max(0, Math.round((ms || 0) / 1000))
+      const hours = Math.floor(total / 3600)
+      const minutes = Math.floor((total % 3600) / 60)
+      const seconds = total % 60
+      if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`
+      if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`
+      return `${seconds}s`
+    }
+
+    function compactAge(ms) {
+      if (typeof ms !== 'number' || ms <= 0) return ''
+      const delta = Date.now() - ms
+      if (delta < 60_000) return 'now'
+      const minutes = Math.floor(delta / 60_000)
+      if (minutes < 60) return `${minutes}m`
+      const hours = Math.floor(minutes / 60)
+      if (hours < 24) return `${hours}h`
+      const days = Math.floor(hours / 24)
+      return `${days}d`
+    }
+
+    function pendingKind(status) {
+      if (status === undefined || status.pendingInteraction === undefined) return undefined
+      const kind = status.pendingInteraction.kind
+      if (typeof kind !== 'string' || kind === '') return 'question'
+      return kind
+    }
+
+    function priorityOf(status) {
+      const kind = pendingKind(status)
+      if (kind === 'approval') return 0
+      if (kind === 'plan' || kind === 'plan-review') return 1
+      if (kind !== undefined) return 2
+      if (status !== undefined && status.completionUnread === true) return 3
+      if (status !== undefined && status.running === true) return 4
+      return 5
+    }
+
+    function statusLabel(t, status, finished) {
+      const kind = pendingKind(status)
+      if (kind === 'approval') return { text: t('statusApproval'), tone: 'danger', title: t('statusApprovalTitle') }
+      if (kind === 'plan' || kind === 'plan-review') return { text: t('statusPlan'), tone: 'plan', title: t('statusPlanTitle') }
+      if (kind !== undefined) return { text: t('statusQuestion'), tone: 'warn', title: t('statusQuestionTitle') }
+      if (status !== undefined && status.running === true) {
+        return { text: t('statusRunning'), tone: 'info', title: t('statusRunningTitle') }
+      }
+      if ((status !== undefined && status.completionUnread === true) || finished === true) {
+        return { text: t('statusUnread'), tone: 'ok', title: t('statusUnreadTitle') }
+      }
+      return { text: t('statusIdle'), tone: 'muted', title: t('statusIdleTitle') }
+    }
+
+    const TONE = {
+      danger: 'var(--dsw-alias-state-error-primary)',
+      warn: 'var(--dsw-alias-state-warning-primary)',
+      plan: 'var(--dsw-alias-state-warning-primary)',
+      info: 'var(--dsw-alias-state-business-primary)',
+      ok: 'var(--dsw-alias-state-success-primary)',
+      muted: 'var(--dsw-alias-label-tertiary)',
+    }
+
+    // One colour per task state. Distinct hues so a column of states reads
+    // at a glance: running green, waiting-for-approval red, waiting-for-answer
+    // orange, waiting-for-plan amber, finished blue, idle grey.
+    const STATUS_STYLE = {
+      danger: { background: '#FDECEC', color: '#B73535', borderColor: '#F1B7B4' },
+      plan: { background: '#FBF6E3', color: '#8A6A00', borderColor: '#E7D190' },
+      warn: { background: '#FDF0E6', color: '#A9540E', borderColor: '#F2C79B' },
+      info: { background: '#EAEDFB', color: '#4150B8', borderColor: '#C6CCF1' },
+      ok: { background: '#E7F6EC', color: '#1D7A3C', borderColor: '#A9D9BB' },
+      muted: { background: '#F0F1F4', color: '#6B6E7A', borderColor: '#DADDDF' },
+    }
+
+
+    const FINISHED_KEY = 'dsh-session-board:finished'
+    const FINISHED_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+    /**
+     * Sessions that finished while the board was watching them. A finished row
+     * stays in the queue (as 已完成) until the user opens that session, views it
+     * in the workspace, or it starts running again.
+     */
+    function loadFinished() {
+      try {
+        const raw = window.localStorage.getItem(FINISHED_KEY)
+        if (typeof raw !== 'string' || raw === '') return {}
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return {}
+        const fresh = {}
+        const now = Date.now()
+        for (const key of Object.keys(parsed)) {
+          if (typeof parsed[key] === 'number' && now - parsed[key] < FINISHED_TTL_MS) fresh[key] = parsed[key]
+        }
+        return fresh
+      } catch {
+        return {}
+      }
+    }
+
+    function storeFinished(next) {
+      try {
+        window.localStorage.setItem(FINISHED_KEY, JSON.stringify(next))
+      } catch {
+        /* storage can be unavailable; markers then only last for this mount */
+      }
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Persisted summaries                                              */
+    /* ---------------------------------------------------------------- */
+
+    function usePersisted(sessions, running) {
+      const idsKey = sessions !== undefined && sessions.phase === 'ready'
+        ? (sessions.ids || []).join('|')
+        : ''
+      const [state, setState] = useState({ phase: 'idle', byId: {}, error: undefined })
+      const knownRef = useRef({})
+      const runningRef = useRef(running === true)
+      runningRef.current = running === true
+
+      useEffect(() => {
+        if (idsKey === '') {
+          setState({ phase: 'ready', byId: {}, error: undefined })
+          return undefined
+        }
+        let cancelled = false
+        let timer
+        // Remember the last known updatedAt per session so the host can skip
+        // re-folding logs whose mtime did not move (the common steady state).
+        const known = knownRef.current
+        const load = async () => {
+          try {
+            const response = await fetch(ROUTE, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ ids: idsKey.split('|'), known }),
+            })
+            if (!response.ok) {
+              if (!cancelled) {
+                setState(previous => ({
+                  ...previous,
+                  phase: previous.phase === 'ready' ? 'ready' : 'error',
+                  error: `HTTP ${response.status}`,
+                }))
+              }
+            } else {
+              const data = await response.json()
+              const byId = {}
+              const list = data !== null && Array.isArray(data.sessions) ? data.sessions : []
+              for (const entry of list) {
+                if (entry === null || typeof entry !== 'object' || typeof entry.id !== 'string') continue
+                byId[entry.id] = entry
+                if (typeof entry.updatedAt === 'number') known[entry.id] = entry.updatedAt
+              }
+              if (!cancelled) {
+                setState({
+                  phase: data !== null && data.unavailable === 'sessionQuery' ? 'unavailable' : 'ready',
+                  byId,
+                  error: undefined,
+                })
+              }
+            }
+          } catch (error) {
+            if (!cancelled) {
+              setState(previous => ({
+                ...previous,
+                phase: previous.phase === 'ready' ? 'ready' : 'error',
+                error: error instanceof Error ? error.message : String(error),
+              }))
+            }
+          } finally {
+            if (!cancelled) timer = setTimeout(load, runningRef.current ? POLL_ACTIVE_MS : POLL_IDLE_MS)
+          }
+        }
+        load()
+        return () => {
+          cancelled = true
+          if (timer !== undefined) clearTimeout(timer)
+        }
+      }, [idsKey])
+
+      return state
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Rows                                                             */
+    /* ---------------------------------------------------------------- */
+
+    function shortSessionId(id) {
+      if (typeof id !== 'string') return ''
+      const trimmed = id.startsWith('session-') ? id.slice(8) : id
+      return trimmed.slice(0, 6)
+    }
+
+    /** Append a short id when two visible rows share a title, so they never look identical. */
+    function disambiguateTitles(rows) {
+      const counts = new Map()
+      for (const row of rows) counts.set(row.title, (counts.get(row.title) || 0) + 1)
+      return rows.map(row => {
+        if ((counts.get(row.title) || 0) < 2) return row
+        return { ...row, title: `${row.title} · ${shortSessionId(row.id)}` }
+      })
+    }
+
+    function buildRows(sessions, statuses, persisted) {
+      if (sessions === undefined || sessions.phase !== 'ready') return []
+      const rows = []
+      // The Host list can repeat an id (live + retained views); the sidebar dedupes
+      // defensively, so the board does the same: first occurrence wins.
+      const accounted = new Set()
+      for (const id of sessions.ids || []) {
+        if (accounted.has(id)) continue
+        accounted.add(id)
+        const summary = sessions.byId[id] || {}
+        const status = statuses !== undefined && typeof statuses.get === 'function'
+          ? statuses.get(id)
+          : undefined
+        const extras = persisted.byId[id]
+        rows.push({
+          id,
+          title: summary.displayTitle || summary.title || id,
+          cwd: summary.cwd,
+          updatedAt: typeof summary.updatedAt === 'number' ? summary.updatedAt : undefined,
+          blank: summary.blank === true,
+          origin: summary.origin,
+          retained: summary.retainedBy !== undefined && summary.retainedBy.mainView > 0,
+          status,
+          priority: priorityOf(status),
+          running: status !== undefined ? status.running === true : false,
+          waiting: status !== undefined && status.pendingInteraction !== undefined,
+          unread: status !== undefined && status.completionUnread === true,
+          extras: extras !== undefined && extras !== null && extras.error === undefined ? extras : undefined,
+          extrasError: extras !== undefined && extras !== null && extras.error !== undefined ? extras.error : undefined,
+        })
+      }
+      return rows
+    }
+
+    function matches(row, query) {
+      if (query === '') return true
+      const needle = query.toLowerCase()
+      const extras = row.extras
+      const haystack = [
+        row.title,
+        row.id,
+        row.cwd || '',
+        extras !== undefined && extras.summary ? extras.summary : '',
+        extras !== undefined && Array.isArray(extras.outline)
+          ? extras.outline.map(entry => `${entry.prompt} ${entry.response || ''}`).join(' ')
+          : '',
+      ].join('\n').toLowerCase()
+      return haystack.includes(needle)
+    }
