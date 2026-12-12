@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- **英文界面**：确认 UI 全部走字典（`DICTS.en`），新增 `test/en-locale-test.mjs` 校验英文渲染不混入中文、且中英字典键完全一致；界面语言跟随 DSH 的全局语言设置，设为 English 时看板、菜单、提示全部为英文。
+- 插件市场的 `locale/en.json` 与 `docs/plugin-details.md` 已是英文；`docs/market-entry.yml` 提供 en/zh 两段描述。
+
 ## 0.5.0
 
 - **批量选择**：头部「选择」进入批量模式，卡片前出现勾选框，可一次「批量暂缓」或把优先级改成高/中/低。
