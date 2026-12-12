@@ -104,11 +104,27 @@
     }
 
     const DONE_NOTIFY_KEY = 'dsh-radar:notify-done'
+    const APPROVAL_NOTIFY_KEY = 'dsh-radar:notify-approval'
+    function approvalNotifyEnabled() {
+      try {
+        return window.localStorage.getItem(APPROVAL_NOTIFY_KEY) !== '0'
+      } catch {
+        return true
+      }
+    }
     function doneNotifyEnabled() {
       try {
         return window.localStorage.getItem(DONE_NOTIFY_KEY) !== '0'
       } catch {
         return true
+      }
+    }
+
+    function storeNotifyFlag(key, on) {
+      try {
+        window.localStorage.setItem(key, on ? '1' : '0')
+      } catch {
+        /* ignore */
       }
     }
 
@@ -139,7 +155,7 @@
         }
         for (const key of current) {
           if (seen.current.has(key)) continue
-          playApprovalChime()
+          if (approvalNotifyEnabled()) playApprovalChime()
           break
         }
         seen.current = current

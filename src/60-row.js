@@ -102,7 +102,7 @@
         void load()
         return () => { cancelled = true }
       }, [expanded, outline])
-      const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > STALL_MS
+      const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > stallMs()
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const sendReply = async () => {
         const text = replyText.trim()

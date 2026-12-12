@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.7
+
+- **提醒设置菜单**：标题栏新增「🔔」菜单，可分别开关「完成时提示音」和「批准/提问到达时提示音」，并选择卡住判定时长（10/15/30 分钟）；设置写入 `dsh-radar:notify-done` / `dsh-radar:notify-approval` / `dsh-radar:stall-minutes`。
+- 卡住判定不再写死 15 分钟，`stallMs()` 读取本地设置。
+- 新增 `test/alerts-test.mjs`：覆盖菜单渲染、开关持久化、卡住阈值生效与批准提示音的静音/恢复。
+
 ## 0.4.6 — 2026-12-12
 
 - 卡片显示 token 用量（汇总 `assistant/message.usage`，标题给出 input/output/total 明细）。

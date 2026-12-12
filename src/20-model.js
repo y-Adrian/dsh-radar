@@ -37,7 +37,21 @@ function formatRunTime(ms) {
       return `${days}d`
     }
 
-    const STALL_MS = 15 * 60_000
+    const STALL_KEY = 'dsh-radar:stall-minutes'
+    const STALL_CHOICES = [10, 15, 30]
+    function stallMinutes() {
+      try {
+        const value = Number(window.localStorage.getItem(STALL_KEY))
+        if (STALL_CHOICES.includes(value)) return value
+      } catch { /* storage may be unavailable */ }
+      return 15
+    }
+    function stallMs() { return stallMinutes() * 60_000 }
+    function storeStallMinutes(value) {
+      try {
+        window.localStorage.setItem(STALL_KEY, String(value))
+      } catch { /* storage may be unavailable */ }
+    }
 
     function pendingKind(status) {
       if (status === undefined || status.pendingInteraction === undefined) return undefined

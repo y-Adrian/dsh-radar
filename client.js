@@ -58,6 +58,12 @@ window.__ModuleLoader__.load({
         zoomOut: '缩小',
         zoomIn: '放大',
         zoomReset: '重置缩放',
+        alerts: '提醒',
+        alertsTitle: '提醒设置',
+        alertsDone: '完成时播放提示音',
+        alertsApproval: '批准/提问到达时播放提示音',
+        alertsStall: '超过该时长无输出视为卡住',
+        alertsMinutes: ' 分钟',
         noSessions: '还没有会话',
         loading: '读取会话…',
         routeUnavailable: '界面已就绪，但 Host 读取端点未挂载（sessionQuery 不可用）。',
@@ -227,6 +233,12 @@ window.__ModuleLoader__.load({
         zoomOut: 'Zoom out',
         zoomIn: 'Zoom in',
         zoomReset: 'Reset zoom',
+        alerts: 'Alerts',
+        alertsTitle: 'Alert settings',
+        alertsDone: 'Chime when a task finishes',
+        alertsApproval: 'Chime when an approval or question arrives',
+        alertsStall: 'Treat as stalled after',
+        alertsMinutes: ' min',
         noSessions: 'No sessions yet',
         loading: 'Reading sessions…',
         routeUnavailable: 'The UI is ready, but the Host read route is not mounted (sessionQuery unavailable).',
@@ -427,7 +439,21 @@ function formatRunTime(ms) {
       return `${days}d`
     }
 
-    const STALL_MS = 15 * 60_000
+    const STALL_KEY = 'dsh-radar:stall-minutes'
+    const STALL_CHOICES = [10, 15, 30]
+    function stallMinutes() {
+      try {
+        const value = Number(window.localStorage.getItem(STALL_KEY))
+        if (STALL_CHOICES.includes(value)) return value
+      } catch { /* storage may be unavailable */ }
+      return 15
+    }
+    function stallMs() { return stallMinutes() * 60_000 }
+    function storeStallMinutes(value) {
+      try {
+        window.localStorage.setItem(STALL_KEY, String(value))
+      } catch { /* storage may be unavailable */ }
+    }
 
     function pendingKind(status) {
       if (status === undefined || status.pendingInteraction === undefined) return undefined
@@ -1377,6 +1403,58 @@ function formatRunTime(ms) {
         cursor: 'pointer',
         lineHeight: 1.4,
       },
+      alertsWrap: { position: 'relative', flex: '0 0 auto' },
+      alertsMenu: {
+        position: 'absolute',
+        right: 0,
+        top: '26px',
+        zIndex: 60,
+        minWidth: '200px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '2px',
+        padding: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: '10px',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        boxShadow: '0 8px 24px rgba(0,0,0,.14)',
+      },
+      alertsTitle: { fontSize: '11px', fontWeight: 600, color: 'var(--dsw-alias-label-tertiary)', padding: '0 4px 4px' },
+      alertsRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '4px',
+        border: 'none',
+        borderRadius: '6px',
+        background: 'transparent',
+        fontFamily: 'inherit',
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-primary)',
+        textAlign: 'left',
+        cursor: 'pointer',
+      },
+      alertsRowOff: { color: 'var(--dsw-alias-label-tertiary)' },
+      alertsMark: { width: '14px', textAlign: 'center', color: '#1D7A3C', fontWeight: 700 },
+      alertsDivider: { height: '1px', background: 'var(--dsw-alias-border-l1)', margin: '4px 2px' },
+      alertsChoices: { display: 'flex', gap: '4px', padding: '0 4px 2px' },
+      alertsChoice: {
+        flex: 1,
+        padding: '3px 0',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: '6px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        fontFamily: 'inherit',
+        fontSize: '11.5px',
+        color: 'var(--dsw-alias-label-secondary)',
+        cursor: 'pointer',
+      },
+      alertsChoiceOn: {
+        borderColor: '#4150B8',
+        color: '#4150B8',
+        fontWeight: 600,
+        background: '#EAEDFB',
+      },
       groups: {
         display: 'flex',
         flexDirection: 'column',
@@ -1946,7 +2024,7 @@ function formatRunTime(ms) {
         void load()
         return () => { cancelled = true }
       }, [expanded, outline])
-      const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > STALL_MS
+      const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > stallMs()
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const sendReply = async () => {
         const text = replyText.trim()
@@ -3049,6 +3127,21 @@ function formatRunTime(ms) {
       }
 
       const [zoom, setZoom] = useState(loadZoom)
+      const [alertsOpen, setAlertsOpen] = useState(false)
+      const [doneSound, setDoneSound] = useState(doneNotifyEnabled)
+      const [approvalSound, setApprovalSound] = useState(approvalNotifyEnabled)
+      const [stallMin, setStallMin] = useState(stallMinutes)
+      const alertsRef = useRef(null)
+      useEffect(() => {
+        if (alertsOpen !== true || typeof document === 'undefined') return undefined
+        const close = event => {
+          const node = alertsRef.current
+          if (node !== null && node !== undefined && typeof node.contains === 'function' && node.contains(event.target)) return
+          setAlertsOpen(false)
+        }
+        document.addEventListener('mousedown', close)
+        return () => document.removeEventListener('mousedown', close)
+      }, [alertsOpen])
       const [kanban, setKanban] = useState(loadKanban)
       const [collapsedMap, setCollapsedMap] = useState(loadCollapsed)
       const [dropTarget, setDropTarget] = useState(null)
@@ -3096,6 +3189,52 @@ function formatRunTime(ms) {
       const header = h('div', { style: S.head },
         h('h2', { style: S.title }, t('title')),
         h('span', { style: S.spacer }),
+        h('div', { style: S.alertsWrap, ref: alertsRef },
+          h('button', {
+            style: { ...S.viewButton, ...(alertsOpen === true ? { borderColor: '#4150B8', color: '#4150B8' } : null) },
+            title: t('alerts'),
+            'aria-label': t('alerts'),
+            'aria-expanded': alertsOpen === true ? 'true' : 'false',
+            onClick: () => setAlertsOpen(open => open !== true),
+          }, '🔔'),
+          alertsOpen === true ? h('div', { style: S.alertsMenu },
+          h('div', { style: S.alertsTitle }, t('alertsTitle')),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => {
+              const next = doneSound !== true
+              setDoneSound(next)
+              storeNotifyFlag(DONE_NOTIFY_KEY, next)
+            },
+          },
+            h('span', { style: S.alertsMark }, doneSound === true ? '✓' : '—'),
+            h('span', { style: doneSound === true ? null : S.alertsRowOff }, t('alertsDone')),
+          ),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => {
+              const next = approvalSound !== true
+              setApprovalSound(next)
+              storeNotifyFlag(APPROVAL_NOTIFY_KEY, next)
+            },
+          },
+            h('span', { style: S.alertsMark }, approvalSound === true ? '✓' : '—'),
+            h('span', { style: approvalSound === true ? null : S.alertsRowOff }, t('alertsApproval')),
+          ),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsStall')),
+          h('div', { style: S.alertsChoices },
+            STALL_CHOICES.map(minutes => h('button', {
+              key: `stall:${minutes}`,
+              style: { ...S.alertsChoice, ...(stallMin === minutes ? S.alertsChoiceOn : null) },
+              onClick: () => {
+                setStallMin(minutes)
+                storeStallMinutes(minutes)
+              },
+            }, `${minutes}${t('alertsMinutes')}`)),
+          ),
+        ) : null,
+        ),
         h('button', {
           style: S.viewButton,
           title: t('kanbanReset'),
@@ -3544,11 +3683,27 @@ function formatRunTime(ms) {
     }
 
     const DONE_NOTIFY_KEY = 'dsh-radar:notify-done'
+    const APPROVAL_NOTIFY_KEY = 'dsh-radar:notify-approval'
+    function approvalNotifyEnabled() {
+      try {
+        return window.localStorage.getItem(APPROVAL_NOTIFY_KEY) !== '0'
+      } catch {
+        return true
+      }
+    }
     function doneNotifyEnabled() {
       try {
         return window.localStorage.getItem(DONE_NOTIFY_KEY) !== '0'
       } catch {
         return true
+      }
+    }
+
+    function storeNotifyFlag(key, on) {
+      try {
+        window.localStorage.setItem(key, on ? '1' : '0')
+      } catch {
+        /* ignore */
       }
     }
 
@@ -3579,7 +3734,7 @@ function formatRunTime(ms) {
         }
         for (const key of current) {
           if (seen.current.has(key)) continue
-          playApprovalChime()
+          if (approvalNotifyEnabled()) playApprovalChime()
           break
         }
         seen.current = current

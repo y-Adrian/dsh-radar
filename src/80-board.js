@@ -154,6 +154,21 @@
       }
 
       const [zoom, setZoom] = useState(loadZoom)
+      const [alertsOpen, setAlertsOpen] = useState(false)
+      const [doneSound, setDoneSound] = useState(doneNotifyEnabled)
+      const [approvalSound, setApprovalSound] = useState(approvalNotifyEnabled)
+      const [stallMin, setStallMin] = useState(stallMinutes)
+      const alertsRef = useRef(null)
+      useEffect(() => {
+        if (alertsOpen !== true || typeof document === 'undefined') return undefined
+        const close = event => {
+          const node = alertsRef.current
+          if (node !== null && node !== undefined && typeof node.contains === 'function' && node.contains(event.target)) return
+          setAlertsOpen(false)
+        }
+        document.addEventListener('mousedown', close)
+        return () => document.removeEventListener('mousedown', close)
+      }, [alertsOpen])
       const [kanban, setKanban] = useState(loadKanban)
       const [collapsedMap, setCollapsedMap] = useState(loadCollapsed)
       const [dropTarget, setDropTarget] = useState(null)
@@ -201,6 +216,52 @@
       const header = h('div', { style: S.head },
         h('h2', { style: S.title }, t('title')),
         h('span', { style: S.spacer }),
+        h('div', { style: S.alertsWrap, ref: alertsRef },
+          h('button', {
+            style: { ...S.viewButton, ...(alertsOpen === true ? { borderColor: '#4150B8', color: '#4150B8' } : null) },
+            title: t('alerts'),
+            'aria-label': t('alerts'),
+            'aria-expanded': alertsOpen === true ? 'true' : 'false',
+            onClick: () => setAlertsOpen(open => open !== true),
+          }, '🔔'),
+          alertsOpen === true ? h('div', { style: S.alertsMenu },
+          h('div', { style: S.alertsTitle }, t('alertsTitle')),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => {
+              const next = doneSound !== true
+              setDoneSound(next)
+              storeNotifyFlag(DONE_NOTIFY_KEY, next)
+            },
+          },
+            h('span', { style: S.alertsMark }, doneSound === true ? '✓' : '—'),
+            h('span', { style: doneSound === true ? null : S.alertsRowOff }, t('alertsDone')),
+          ),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => {
+              const next = approvalSound !== true
+              setApprovalSound(next)
+              storeNotifyFlag(APPROVAL_NOTIFY_KEY, next)
+            },
+          },
+            h('span', { style: S.alertsMark }, approvalSound === true ? '✓' : '—'),
+            h('span', { style: approvalSound === true ? null : S.alertsRowOff }, t('alertsApproval')),
+          ),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsStall')),
+          h('div', { style: S.alertsChoices },
+            STALL_CHOICES.map(minutes => h('button', {
+              key: `stall:${minutes}`,
+              style: { ...S.alertsChoice, ...(stallMin === minutes ? S.alertsChoiceOn : null) },
+              onClick: () => {
+                setStallMin(minutes)
+                storeStallMinutes(minutes)
+              },
+            }, `${minutes}${t('alertsMinutes')}`)),
+          ),
+        ) : null,
+        ),
         h('button', {
           style: S.viewButton,
           title: t('kanbanReset'),
