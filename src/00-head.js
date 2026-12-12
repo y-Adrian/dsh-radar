@@ -26,9 +26,17 @@ window.__ModuleLoader__.load({
 
     const SIDEBAR_TAB_ID = 'session-board'
     const SIDEBAR_TAB_KIND = 'sessionBoard'
-    /** Poll cadence: quick while anything runs, lazy when the queue is idle. */
-    const POLL_ACTIVE_MS = 5_000
-    const POLL_IDLE_MS = 20_000
+    /**
+     * The board refreshes from pushes, not from a timer: session activity
+     * arrives through the client session list (updatedAt/running), and one
+     * coalesced fetch lands shortly after the burst. The safety poll only
+     * covers missed pushes (reconnects, dropped events).
+     */
+    const ACTIVITY_DEBOUNCE_MS = 700
+    const ACTIVITY_PENDING_RETRY_MS = 300
+    const SAFETY_POLL_MS = 60_000
+    /** Same safety net while anything runs: a dropped push must not stall the board. */
+    const SAFETY_POLL_ACTIVE_MS = 30_000
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-session-board/toolcall'
     /** Board -> root overlay: show this pending approval menu. */

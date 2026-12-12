@@ -26,9 +26,17 @@ window.__ModuleLoader__.load({
 
     const SIDEBAR_TAB_ID = 'session-board'
     const SIDEBAR_TAB_KIND = 'sessionBoard'
-    /** Poll cadence: quick while anything runs, lazy when the queue is idle. */
-    const POLL_ACTIVE_MS = 5_000
-    const POLL_IDLE_MS = 20_000
+    /**
+     * The board refreshes from pushes, not from a timer: session activity
+     * arrives through the client session list (updatedAt/running), and one
+     * coalesced fetch lands shortly after the burst. The safety poll only
+     * covers missed pushes (reconnects, dropped events).
+     */
+    const ACTIVITY_DEBOUNCE_MS = 700
+    const ACTIVITY_PENDING_RETRY_MS = 300
+    const SAFETY_POLL_MS = 60_000
+    /** Same safety net while anything runs: a dropped push must not stall the board. */
+    const SAFETY_POLL_ACTIVE_MS = 30_000
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-session-board/toolcall'
     /** Board -> root overlay: show this pending approval menu. */
@@ -445,10 +453,23 @@ window.__ModuleLoader__.load({
       const idsKey = sessions !== undefined && sessions.phase === 'ready'
         ? (sessions.ids || []).join('|')
         : ''
+      // Push signal, not a clock: durable activity bumps updatedAt and a run
+      // transition flips running, so this digest moves exactly when a summary
+      // may have changed. The board refetches once after such a burst.
+      const listStamp = sessions !== undefined && sessions.phase === 'ready'
+        ? (sessions.ids || []).map(id => {
+            const row = sessions.byId !== undefined ? sessions.byId[id] : undefined
+            const updatedAt = row !== undefined && typeof row.updatedAt === 'number' ? row.updatedAt : 0
+            return id + ':' + updatedAt + ':' + (row !== undefined && row.running === true ? 1 : 0)
+          }).join('|')
+        : ''
       const [state, setState] = useState({ phase: 'idle', byId: {}, error: undefined })
       const knownRef = useRef({})
       const runningRef = useRef(running === true)
       runningRef.current = running === true
+      const initializedRef = useRef(false)
+      const inflightRef = useRef(false)
+      const pendingRef = useRef(false)
 
       useEffect(() => {
         if (idsKey === '') {
@@ -460,7 +481,25 @@ window.__ModuleLoader__.load({
         // Remember the last known updatedAt per session so the host can skip
         // re-folding logs whose mtime did not move (the common steady state).
         const known = knownRef.current
+        const later = delay => {
+          if (timer !== undefined) clearTimeout(timer)
+          timer = setTimeout(() => {
+            timer = undefined
+            void load()
+          }, delay)
+        }
         const load = async () => {
+          if (inflightRef.current) {
+            // A burst arrived mid-flight: fetch once more when it settles.
+            pendingRef.current = true
+            return
+          }
+          if (typeof document !== 'undefined' && document.hidden === true) {
+            // Hidden tab: skip the network; visibilitychange catches up.
+            pendingRef.current = true
+            return
+          }
+          inflightRef.current = true
           try {
             const response = await fetch(ROUTE, {
               method: 'POST',
@@ -502,15 +541,36 @@ window.__ModuleLoader__.load({
               }))
             }
           } finally {
-            if (!cancelled) timer = setTimeout(load, runningRef.current ? POLL_ACTIVE_MS : POLL_IDLE_MS)
+            inflightRef.current = false
+            if (!cancelled) {
+              if (pendingRef.current) {
+                pendingRef.current = false
+                later(ACTIVITY_PENDING_RETRY_MS)
+              } else {
+                later(runningRef.current ? SAFETY_POLL_ACTIVE_MS : SAFETY_POLL_MS)
+              }
+            }
           }
         }
-        load()
+        if (!initializedRef.current) {
+          initializedRef.current = true
+          void load()
+        } else {
+          // Every activity burst re-runs this effect; the trailing timer is
+          // reset each time, so a busy session produces about one fetch per
+          // quiet window instead of one per poll tick.
+          later(ACTIVITY_DEBOUNCE_MS)
+        }
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.hidden !== true) void load()
+        }
+        document.addEventListener('visibilitychange', onVisible)
         return () => {
           cancelled = true
           if (timer !== undefined) clearTimeout(timer)
+          document.removeEventListener('visibilitychange', onVisible)
         }
-      }, [idsKey])
+      }, [idsKey, listStamp])
 
       return state
     }
