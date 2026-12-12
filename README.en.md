@@ -1,0 +1,42 @@
+# dsh-radar
+
+A cross-session dispatch board for DeepSeek Harness: one sidebar panel that treats every session as a work queue.
+
+![Dispatch board demo](docs/demo.gif)
+
+*Demo: running / waiting-approval / finished states, the two-step confirmation for a read-only approval, and the card moving to "Finished" after approval.*
+
+- **Queue sections** — Doing / Waiting for you / Finished. Cards sort by CFS virtual runtime and priority, with five priority levels, a live run clock, and finished cards that stay until you look at them.
+- **Approve in place** — sessions waiting for approval, answers or plan review show up as cards; approve or reject from the panel. New requests ring a chime and raise a toast, and are handled in arrival order.
+- **Understand before approving** — approval cards and the detail menu translate tool names, commands, paths and diffs into a readable summary, tinting risky fields (delete / overwrite / write).
+- **Manual columns** — drag a card into another column to override its state for 30 minutes; the card is tagged "manual".
+- **Collapsed groups keep alerts** — a collapsed group still shows a ⚠ count when it holds waiting sessions; question / plan-review cards get an "open to handle" hint.
+- **In-card actions** — answer questions and plan reviews directly in the card; running sessions expand to a ↩ reply box so you never leave the panel.
+- **Usage and timeline** — the token count sits on each card; expanding shows the last 12 messages as one-line summaries with relative timestamps.
+- **Desktop notifications** — while the tab is hidden, new waiting requests and finished runs raise a system notification (after permission); clicking it jumps back to the session.
+- **Stalled detection** — a running session with no new events for 15 minutes gets a "stalled?" tag; the threshold is configurable (10/15/30 min) from the 🔔 menu.
+- **Keyboard** — `/` focuses search, `j`/`k` (or arrows) move the selection, `Enter` opens the session, `Alt+←/→` switches columns; the approval menu traps Tab and closes on Esc.
+- **Workspace filter** — header chips group sessions by working-directory basename; clicking one narrows the queue and the choice is remembered locally.
+- **Snooze** — ⏸ hides a card for 30 minutes; "restore snoozed" brings them all back. Hidden cards don't consume quota and return on their own.
+- **Batch approve** — read-only tools (read / glob / grep / list / search) waiting for approval surface a "approve read-only (n)" chip: the first click arms, the second confirms. Writes, commands and network requests are never batch-approved.
+- **Batch operations** — "Select" puts checkboxes on cards; snooze or reprioritize the whole selection at once.
+- **Finished archive** — toggle finished cards on/off (persisted) or clear every marker.
+- **Queue export** — copy the filtered queue as a Markdown checklist.
+- **Search syntax** — `@workspace`, `status:running|approval|question|plan|done|stalled`, `p:1-5`, combined with free text.
+- **Completion chime** — a softer tone plays when a run finishes unread; the 🔔 menu can mute it.
+- **Privacy** — the list only shows the first prompt, last answer, turn count and token usage of each session. Timelines are fetched on demand (last 12 summaries) and folded locally by `sessionQuery`.
+
+## Install
+
+```bash
+dsh plugin add dsh-radar-board
+```
+
+## Docs
+
+- [Market entry](docs/market-entry.yml), [plugin details](docs/plugin-details.en.md)
+- [Publish flow](docs/publish.md)
+
+## License
+
+MIT

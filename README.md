@@ -1,5 +1,7 @@
 # dsh-radar
 
+[English](README.en.md)
+
 跨会话调度台：DSH 右侧边栏的一个面板，把所有会话当成一条工作队列来管理。
 
 ![调度台演示](docs/demo.gif)
