@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-board",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
   "exports": {

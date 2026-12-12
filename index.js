@@ -197,6 +197,31 @@ function clip(text, limit) {
 }
 
 /**
+ * Read one session as a plain { session, events } view.
+ *
+ * `observeSession` returns the same cut through the point observation cache:
+ * live sessions never clone their in-memory events, and a cold session is read
+ * once per persistence revision instead of once per request. `readSession`
+ * additionally re-lists the persistence corpus for every id, so the board
+ * prefers the observation API and falls back when the Harness lacks it.
+ */
+async function readView(query, sessionId) {
+  if (typeof query.observeSession === 'function') {
+    const observation = await query.observeSession(sessionId)
+    try {
+      return { session: observation.header, events: observation.events ?? [] }
+    } finally {
+      try {
+        observation[Symbol.dispose]?.()
+      } catch {
+        /* a failed release must not mask the read result */
+      }
+    }
+  }
+  return query.readSession(sessionId)
+}
+
+/**
  * Fold one persisted log into the board's view: first request, latest answer,
  * turn count and a user-message outline. `ignorable` events (framework
  * reminders, transcript noise) never become prompts.
@@ -253,7 +278,7 @@ function foldSession(snapshot) {
  * `tool/call` event (name + arguments) from the same persisted log.
  */
 async function findToolCall(query, sessionId, callId) {
-  const snapshot = await query.readSession(sessionId)
+  const snapshot = await readView(query, sessionId)
   const events = Array.isArray(snapshot?.events) ? snapshot.events : []
   for (const event of events) {
     if (event === null || typeof event !== 'object') continue
@@ -281,7 +306,10 @@ async function findToolCall(query, sessionId, callId) {
 function providerOf(ctx) {
   try {
     const service = ctx.get('sessionQuery')
-    return service !== undefined && typeof service.readSession === 'function' ? service : undefined
+    return service !== undefined
+      && (typeof service.observeSession === 'function' || typeof service.readSession === 'function')
+      ? service
+      : undefined
   } catch {
     return undefined
   }
@@ -314,7 +342,7 @@ export function apply(ctx) {
     const cached = cache.get(id)
     if (cached !== undefined && Date.now() - cached.at < CACHE_TTL_MS) return cached.value
     try {
-      const snapshot = await query.readSession(id)
+      const snapshot = await readView(query, id)
       const value = { id, ...foldSession(snapshot) }
       cache.set(id, { at: Date.now(), value })
       return value
