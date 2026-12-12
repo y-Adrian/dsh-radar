@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9
+
+- **搜索语法**：`@工作区`、`status:running|approval|question|plan|done|stalled`、`p:1-5`，过滤条件与自由词可组合。
+- **导出队列**：头部新增导出按钮，把当前筛选结果复制为 Markdown 清单。
+- 新增 `test/search-export-test.mjs`（搜索语法 + 导出入口）。
+
 ## 0.4.8
 
 - **浏览器冒烟测试**：新增 `e2e/`（Playwright + 单份 React 副本的免网络 harness），真实加载 `client.js`，验证模块 id 与包名一致、五个 slot 注册、侧边栏 tab 标题、标题栏徽标、批准按钮回传与 `j`/`Enter` 键盘打开会话；CI 中安装 Chromium 后执行 `node e2e/run.mjs`。

@@ -155,6 +155,8 @@
 
       const [zoom, setZoom] = useState(loadZoom)
       const [alertsOpen, setAlertsOpen] = useState(false)
+      const [copied, setCopied] = useState(false)
+      const copiedTimer = useRef(0)
       const [doneSound, setDoneSound] = useState(doneNotifyEnabled)
       const [approvalSound, setApprovalSound] = useState(approvalNotifyEnabled)
       const [stallMin, setStallMin] = useState(stallMinutes)
@@ -411,6 +413,33 @@
         }
         setArmed(false)
       }
+      const copyQueue = () => {
+        const lines = [`# ${t('exportTitle')} (${matching.length})`, '']
+        const prioKeys = ['prioHighest', 'prioHigh', 'prioMid', 'prioLow', 'prioLowest']
+        for (const row of matching) {
+          const priority = Math.min(5, Math.max(1, row.priority))
+          const status = statusLabel(t, row.status, row.finished).text
+          const summary = row.extras !== undefined && typeof row.extras.summary === 'string' ? row.extras.summary : ''
+          lines.push(`- ${status} · ${row.title} · ${shortPath(row.cwd) || ''} · ${t(prioKeys[priority - 1])} · ${compactAge(row.updatedAt)}`)
+          if (summary !== '') lines.push(`  ${summary}`)
+        }
+        const text = lines.join('\n')
+        const done = () => {
+          setCopied(true)
+          if (copiedTimer.current !== 0) clearTimeout(copiedTimer.current)
+          copiedTimer.current = setTimeout(() => { setCopied(false); copiedTimer.current = 0 }, 1500)
+        }
+        const fallback = () => {
+          try { window.prompt(t('exportTitle'), text) } catch { /* no prompt */ }
+        }
+        try {
+          if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(done).catch(fallback)
+            return
+          }
+        } catch { /* clipboard unavailable */ }
+        fallback()
+      }
       const bar = h('div', { style: S.bar },
         h('button', {
           style: { ...S.chip, ...(workspace === '' ? S.chipActive : null) },
@@ -429,6 +458,11 @@
             onClick: clearSnooze,
           }, `⏸ ${t('snoozeRestore')} (${snoozedCount})`)
           : null,
+        h('button', {
+          style: { ...S.chip, ...(copied ? { borderColor: '#1D7A3C', color: '#1D7A3C' } : null) },
+          title: t('exportQueue'),
+          onClick: copyQueue,
+        }, copied ? `✓ ${t('exportCopied')}` : `⤓ ${t('exportQueue')}`),
         approveTargets.length > 0
           ? h('button', {
             style: {

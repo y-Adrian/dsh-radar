@@ -377,9 +377,47 @@ function formatRunTime(ms) {
       return rows
     }
 
+    /**
+     * Parses the search box into free text plus filters:
+     *   @name          workspace (cwd basename) contains name
+     *   status:<kind>  running | approval | question | plan | done | stalled | waiting
+     *   p:<1-5>        exact priority
+     */
+    function parseQuery(query) {
+      const parsed = { terms: [], cwd: '', status: '', priority: 0 }
+      const words = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
+      for (const word of words) {
+        if (word.startsWith('@') && word.length > 1) parsed.cwd = word.slice(1)
+        else if (word.startsWith('status:') && word.length > 7) parsed.status = word.slice(7)
+        else if (word.startsWith('p:') && word.length > 2) {
+          const priority = Number(word.slice(2))
+          if (priority >= 1 && priority <= 5) parsed.priority = priority
+        } else parsed.terms.push(word)
+      }
+      return parsed
+    }
+
+    function statusMatches(row, wanted) {
+      const kind = pendingKind(row.status)
+      switch (wanted) {
+        case 'waiting': return kind !== undefined
+        case 'running': return row.running === true
+        case 'approval': return kind === 'approval'
+        case 'question': return kind === 'question'
+        case 'plan': return kind === 'plan-review'
+        case 'done': return row.finished === true
+        case 'stalled': return stallMs() > 0 && row.running === true && typeof row.updatedAt === 'number' && Date.now() - row.updatedAt > stallMs()
+        default: return true
+      }
+    }
+
     function matches(row, query) {
-      if (query === '') return true
-      const needle = query.toLowerCase()
+      if (typeof query !== 'string' || query.trim() === '') return true
+      const parsed = parseQuery(query)
+      if (parsed.cwd !== '' && shortPath(row.cwd).toLowerCase().indexOf(parsed.cwd) === -1) return false
+      if (parsed.priority !== 0 && row.priority !== parsed.priority) return false
+      if (parsed.status !== '' && !statusMatches(row, parsed.status)) return false
+      if (parsed.terms.length === 0) return true
       const extras = row.extras
       const haystack = [
         row.title,
@@ -392,5 +430,5 @@ function formatRunTime(ms) {
           ? extras.outline.map(entry => `${entry.prompt} ${entry.response || ''}`).join(' ')
           : '',
       ].join('\n').toLowerCase()
-      return haystack.includes(needle)
+      return parsed.terms.every(term => haystack.includes(term))
     }
