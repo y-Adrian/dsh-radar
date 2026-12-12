@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.8
+
+- **浏览器冒烟测试**：新增 `e2e/`（Playwright + 单份 React 副本的免网络 harness），真实加载 `client.js`，验证模块 id 与包名一致、五个 slot 注册、侧边栏 tab 标题、标题栏徽标、批准按钮回传与 `j`/`Enter` 键盘打开会话；CI 中安装 Chromium 后执行 `node e2e/run.mjs`。
+- devDependencies 增加 `playwright` 与 `react-dom`（仅测试用）。
+
 ## 0.4.7
 
 - **提醒设置菜单**：标题栏新增「🔔」菜单，可分别开关「完成时提示音」和「批准/提问到达时提示音」，并选择卡住判定时长（10/15/30 分钟）；设置写入 `dsh-radar:notify-done` / `dsh-radar:notify-approval` / `dsh-radar:stall-minutes`。

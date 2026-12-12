@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>dsh-radar e2e harness</title>
+<style>
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #chip { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; }
+  #pane { width: 420px; height: 720px; border-right: 1px solid #e5e7eb; }
+</style>
+</head>
+<body>
+<div id="chip"></div>
+<div id="pane"></div>
+<script src="vendor/bundle.js"></script>
+<script>
+  window.__errors = []
+  window.addEventListener('error', event => {
+    const err = event.error
+    window.__errors.push(err && err.stack ? String(err.stack) : String(event.message))
+  })
+  window.addEventListener('unhandledrejection', event => {
+    const reason = event.reason
+    window.__errors.push(reason && reason.stack ? String(reason.stack) : String(reason))
+  })
+  window.__ModuleLoader__ = { load (mod) { window.__radarModule = mod } }
+</script>
+<script src="../client.js"></script>
+<script>
+(async () => {
+  const ready = callback => {
+    if (document.readyState === 'complete') callback()
+    else window.addEventListener('load', callback, { once: true })
+  }
+  await new Promise(resolve => ready(resolve))
+  try {
+    const React = window.React
+    const { createRoot } = window.ReactDOM
+    const mod = window.__radarModule
+    if (!mod) throw new Error('client module did not register')
+    const instance = mod.factory(name => {
+      if (name === 'react') return React
+      if (name === 'react/jsx-runtime') return { jsx: React.createElement, jsxs: React.createElement, Fragment: React.Fragment }
+      throw new Error('unexpected require: ' + name)
+    })
+    const result = { moduleId: mod.id, registrations: [], tabType: null }
+    let zh = {}
+    const locale = {
+      register (ns, dicts) { zh = dicts.zh || {} ; },
+      bind () { return key => (key in zh ? zh[key] : key) },
+    }
+    const registered = []
+    const ctx = {
+      get (name) { return name === 'locale' ? locale : undefined },
+      effect (fn) { return fn() },
+      inject (names, callback) {
+        if (Array.isArray(names) && names.indexOf('sidebarRightTabs') !== -1) {
+          callback({
+            sidebarRightTabs: { register (def) { result.tabType = def; return () => {} } },
+            effect (fn) { return fn() },
+          })
+        }
+      },
+      slots: {
+        inject (name, fn) { fn() },
+        register (def, component) { registered.push({ ...def, component }) },
+      },
+    }
+    instance.apply(ctx)
+    result.registrations = registered.map(entry => entry.name)
+    const slot = name => registered.find(entry => entry.name === name)
+    const header = slot('conversation.session.header.actions')
+    if (!header) throw new Error('header action was not registered')
+
+    const statuses = new Map([['A', {
+      running: true,
+      pendingInteraction: {
+        key: 'ap:1', kind: 'approval', toolName: 'Bash', callId: 'c1', reason: 'run git push origin main',
+        answer: value => { window.__approved = value },
+      },
+    }]])
+    const sessions = { phase: 'ready', ids: ['A'], byId: { A: { displayTitle: 'alpha', cwd: '/w/radar', updatedAt: Date.now(), blank: false } } }
+    const t = locale.bind()
+    const useSessions = selector => selector(sessions)
+    const useSessionStatus = selector => selector(statuses)
+
+    let openedSidebar = false
+    const headerProps = { t, useSessions, useSessionStatus, openSidebar: () => { openedSidebar = true; renderBoard() } }
+    createRoot(document.getElementById('chip')).render(React.createElement(header.component, headerProps))
+
+    window.fetch = async () => ({
+      ok: true, status: 200,
+      json: async () => ({ sessions: [{ id: 'A', summary: 'e2e summary', firstPrompt: 'do the thing', outline: [{ turn: 1, prompt: 'do', response: 'done' }], messageCount: 4, turnCount: 4, updatedAt: 1 }] }),
+    })
+
+    const root = createRoot(document.getElementById('pane'))
+    let boardMounted = false
+    function renderBoard () {
+      if (boardMounted) return
+      boardMounted = true
+      const page = slot('sidebar.right.pane.tab') || slot('main')
+      window.__openedSession = ''
+      root.render(React.createElement(page.component, { t, useSessions, useSessionStatus, openSession: id => { window.__openedSession = id }, sessionId: 'A' }))
+    }
+    window.__renderBoard = renderBoard
+    window.__e2e = {
+      clickHeaderChip () { document.querySelector('#chip button').click() },
+      clickApprove () {
+        const buttons = [...document.querySelectorAll('#pane button')]
+        const hit = buttons.find(button => button.textContent.indexOf('批准一次') !== -1 || button.textContent.indexOf('Approve once') !== -1)
+        if (!hit) throw new Error('approve button not found: ' + buttons.map(b => b.textContent).join('|'))
+        hit.click()
+      },
+      press (key) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      },
+      result,
+    }
+    // Wait for the board's first render so the panel is ready for the test.
+    await new Promise(resolve => setTimeout(resolve, 400))
+    window.__e2eReady = true
+  } catch (error) {
+    window.__errors.push(String(error && error.stack || error))
+    window.__e2eReady = true
+  }
+})()
+</script>
+</body>
+</html>
