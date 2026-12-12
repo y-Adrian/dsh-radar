@@ -42,7 +42,7 @@
 
 1. GitHub 仓库 → **Settings → Pages** → Source 选 **Deploy from a branch**，分支 `main`、目录 `/docs`；
 2. 几分钟后主页地址为 `https://<用户名>.github.io/dsh-radar/`；
-3. 发布 npm 后，把 `package.json` 的 `homepage` 指向主页、`repository` 指向仓库，
+3. 发布 npm 后，把 `package.json` 的 `homepage` 指向主页、`repository` 指向仓库；发布流程见 [`docs/publish.md`](docs/publish.md)，
    dsh-market 详情页和 npm 页面都会显示这个入口。
 
 本地预览：`open docs/index.html`（页面里的 GitHub/npm 按钮在本地会自动隐藏或按包名拼出链接）。
