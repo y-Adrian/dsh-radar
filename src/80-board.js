@@ -130,6 +130,7 @@
       const [collapsedMap, setCollapsedMap] = useState(loadCollapsed)
       const [dropTarget, setDropTarget] = useState(null)
       const dragRef = useRef(null)
+      const [dragActive, setDragActive] = useState(false)
       const lastDropRef = useRef(0)
       const [narrow, setNarrow] = useState(false)
       const scrollRef = useRef(null)
@@ -228,6 +229,7 @@
       }
       const startDrag = (event, id) => {
         dragRef.current = id
+        setDragActive(true)
         try {
           event.dataTransfer.setData('text/plain', id)
           event.dataTransfer.effectAllowed = 'move'
@@ -247,10 +249,16 @@
           try { id = event.dataTransfer.getData('text/plain') } catch { id = null }
         }
         dragRef.current = null
+        setDragActive(false)
         setDropTarget(current => (current === columnId ? null : current))
         if (id === null || id === undefined || id === '') return
         lastDropRef.current = Date.now()
         moveTo(id, columnId)
+      }
+      const endDrag = () => {
+        dragRef.current = null
+        setDragActive(false)
+        setDropTarget(null)
       }
       const toggleCollapse = columnId => setCollapsedMap(previous => {
         const next = { ...previous, [columnId]: previous[columnId] !== true }
@@ -356,7 +364,7 @@
         : h('div', { style: S.groups },
           groups.map(({ column, items }) => h('section', {
             key: column.id,
-            style: { ...S.group, ...(dropTarget === column.id ? S.groupOver : null) },
+            style: { ...S.group, ...(dragActive === true ? S.groupReveal : null), ...(dragActive === true && dropTarget === column.id ? S.groupOver : null) },
             onDragOver: event => {
               event.preventDefault()
               setDropTarget(current => (current === column.id ? current : column.id))
@@ -405,6 +413,7 @@
                     narrow,
                     draggable: true,
                     onDragStart: startDrag,
+                    onDragEnd: endDrag,
                     manual: manualColumn(row),
                     column: column.id,
                     onMove: moveTo,

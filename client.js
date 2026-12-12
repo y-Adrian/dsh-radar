@@ -1279,8 +1279,14 @@ window.__ModuleLoader__.load({
         border: '1px solid transparent',
         transition: 'border-color 120ms ease',
       },
+      groupReveal: {
+        borderStyle: 'dashed',
+        borderColor: 'var(--dsw-alias-border-l2, #D8DBE6)',
+        background: 'var(--dsw-alias-bg-layer-1, #F7F8FA)',
+      },
       groupOver: {
         borderColor: 'var(--dsw-alias-brand-primary, #4150B8)',
+        borderStyle: 'solid',
         background: 'var(--dsw-alias-bg-layer-1)',
       },
       groupHead: {
@@ -1680,7 +1686,7 @@ window.__ModuleLoader__.load({
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, manual, column, onMove } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const moveByKey = event => {
@@ -1747,6 +1753,7 @@ window.__ModuleLoader__.load({
         'aria-label': `${label.text} · ${row.title}`,
         draggable: draggable === true,
         onDragStart: draggable === true ? event => onDragStart(event, row.id) : undefined,
+        onDragEnd: draggable === true ? event => onDragEnd(event, row.id) : undefined,
         cursor: draggable === true ? 'grab' : undefined,
         outline: focused ? '2px solid var(--dsw-alias-border-accent, #4150B8)' : 'none',
         outlineOffset: focused ? '2px' : undefined,
@@ -2621,6 +2628,7 @@ window.__ModuleLoader__.load({
       const [collapsedMap, setCollapsedMap] = useState(loadCollapsed)
       const [dropTarget, setDropTarget] = useState(null)
       const dragRef = useRef(null)
+      const [dragActive, setDragActive] = useState(false)
       const lastDropRef = useRef(0)
       const [narrow, setNarrow] = useState(false)
       const scrollRef = useRef(null)
@@ -2719,6 +2727,7 @@ window.__ModuleLoader__.load({
       }
       const startDrag = (event, id) => {
         dragRef.current = id
+        setDragActive(true)
         try {
           event.dataTransfer.setData('text/plain', id)
           event.dataTransfer.effectAllowed = 'move'
@@ -2738,10 +2747,16 @@ window.__ModuleLoader__.load({
           try { id = event.dataTransfer.getData('text/plain') } catch { id = null }
         }
         dragRef.current = null
+        setDragActive(false)
         setDropTarget(current => (current === columnId ? null : current))
         if (id === null || id === undefined || id === '') return
         lastDropRef.current = Date.now()
         moveTo(id, columnId)
+      }
+      const endDrag = () => {
+        dragRef.current = null
+        setDragActive(false)
+        setDropTarget(null)
       }
       const toggleCollapse = columnId => setCollapsedMap(previous => {
         const next = { ...previous, [columnId]: previous[columnId] !== true }
@@ -2847,7 +2862,7 @@ window.__ModuleLoader__.load({
         : h('div', { style: S.groups },
           groups.map(({ column, items }) => h('section', {
             key: column.id,
-            style: { ...S.group, ...(dropTarget === column.id ? S.groupOver : null) },
+            style: { ...S.group, ...(dragActive === true ? S.groupReveal : null), ...(dragActive === true && dropTarget === column.id ? S.groupOver : null) },
             onDragOver: event => {
               event.preventDefault()
               setDropTarget(current => (current === column.id ? current : column.id))
@@ -2896,6 +2911,7 @@ window.__ModuleLoader__.load({
                     narrow,
                     draggable: true,
                     onDragStart: startDrag,
+                    onDragEnd: endDrag,
                     manual: manualColumn(row),
                     column: column.id,
                     onMove: moveTo,

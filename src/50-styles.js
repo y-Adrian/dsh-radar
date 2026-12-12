@@ -245,8 +245,14 @@
         border: '1px solid transparent',
         transition: 'border-color 120ms ease',
       },
+      groupReveal: {
+        borderStyle: 'dashed',
+        borderColor: 'var(--dsw-alias-border-l2, #D8DBE6)',
+        background: 'var(--dsw-alias-bg-layer-1, #F7F8FA)',
+      },
       groupOver: {
         borderColor: 'var(--dsw-alias-brand-primary, #4150B8)',
+        borderStyle: 'solid',
         background: 'var(--dsw-alias-bg-layer-1)',
       },
       groupHead: {
