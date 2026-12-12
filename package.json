@@ -1,6 +1,6 @@
 {
   "name": "dsh-radar-board",
-  "version": "0.4.8",
+  "version": "0.5.0",
   "type": "module",
   "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
   "exports": {
@@ -53,7 +53,8 @@
     "approval"
   ],
   "engines": {
-    "node": ">=22.15"
+    "node": ">=22.15",
+    "dsh": ">=0.2.2-rc.5"
   },
   "license": "MIT",
   "devDependencies": {
