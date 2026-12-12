@@ -43,11 +43,13 @@
     "demo:gif": "node scripts/demo-gif.mjs"
   },
   "keywords": [
+    "dsh",
     "dsh-plugin",
+    "session",
+    "scheduler",
     "dispatch",
-    "radar",
-    "queue",
-    "kanban"
+    "sidebar",
+    "approval"
   ],
   "engines": {
     "node": ">=22.15"
@@ -63,5 +65,11 @@
   "homepage": "https://y-adrian.github.io/dsh-radar/",
   "bugs": {
     "url": "https://github.com/y-Adrian/dsh-radar/issues"
+  },
+  "author": {
+    "name": "adrian-tobar"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
