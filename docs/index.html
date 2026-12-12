@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Radar 调度台 · dsh-radar</title>
+<meta name="description" content="dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、优先级、摘要提纲、就地批准与完成提示。" />
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2430; --muted: #6b7280; --line: #e6e8ee;
+    --accent: #3360c6; --accent-soft: #edf2fd; --ok: #1d7a3c; --ok-soft: #e7f6ec;
+    --card: #fbfcfe;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161c; --fg: #e8eaf0; --muted: #9aa1ad; --line: #2a2e38;
+      --accent: #8fb0ff; --accent-soft: #1d2433; --ok: #7fd6a2; --ok-soft: #16281d;
+      --card: #191c24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 48px 22px 72px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  header img { width: 34px; height: 34px; border-radius: 9px; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0; letter-spacing: -0.02em; }
+  .tag { color: var(--muted); font-size: 15px; margin: 6px 0 26px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 34px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px;
+    border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600;
+    background: var(--card);
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #10131a; } }
+  .code {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-x: auto; white-space: pre; margin: 0;
+  }
+  .shot { margin: 28px 0; }
+  .shot img { width: 100%; border-radius: 14px; border: 1px solid var(--line); display: block; }
+  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center; }
+  h2 { font-size: 19px; margin: 40px 0 14px; letter-spacing: -0.01em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .item {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+    padding: 14px 16px;
+  }
+  .item b { display: block; font-size: 14.5px; margin-bottom: 4px; }
+  .item span { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px;
+    background: var(--ok-soft); color: var(--ok); margin-left: 6px; vertical-align: 2px; }
+  footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="./preview.svg" alt="Radar 调度台图标" />
+    <h1>Radar 调度台<span class="pill">dsh-radar</span></h1>
+  </header>
+  <p class="tag">DeepSeek Harness 右侧栏的跨会话调度台：把所有会话当成一条工作队列，谁在跑、谁在等你、谁刚跑完，一眼看到，就地处理。</p>
+
+  <div class="cta">
+    <a class="btn primary" id="gh" href="#install">GitHub 仓库</a>
+    <a class="btn" id="npm" href="#install">npm 包</a>
+    <a class="btn" href="#install">安装方式</a>
+  </div>
+
+  <figure class="shot">
+    <img src="./demo.gif" alt="调度台演示：进行中、等待批准、已完成三种状态，批准只读请求的二次确认" />
+    <figcaption>运行中 / 待批准 / 已完成三种状态，只读请求的二次确认，批准后卡片移入「已完成」。</figcaption>
+  </figure>
+
+  <h2 id="install">安装</h2>
+  <pre class="code">dsh plugin --profile desktop add /path/to/dsh-radar
+
+# 发布到 npm 之后也可以直接装包名
+dsh plugin --profile desktop add dsh-radar</pre>
+  <p class="tag">装好后重启 DSH、刷新 Web 界面：从会话头部的「Radar 调度台」按钮或右侧边栏标签页打开。</p>
+
+  <h2>一眼看懂每条会话</h2>
+  <div class="grid">
+    <div class="item"><b>就绪队列 + 优先级</b><span>分「进行中 / 待你处理 / 已完成」三组，按 CFS 虚拟运行时间排序；五档优先级色标，大小小屏自适应。</span></div>
+    <div class="item"><b>摘要与提纲</b><span>每条会话显示首条提问、最近回答、轮次数，以及用户消息提纲索引，点开即看，不用逐个切换。</span></div>
+    <div class="item"><b>就地批准</b><span>等待批准、等待回答、计划待审直接显示成卡片，在面板里批准/拒绝；新的审批请求播放提示音。</span></div>
+    <div class="item"><b>看得懂再批准</b><span>工具名、命令、路径、修改内容翻译成中文摘要，危险字段标色（删除/覆盖/写操作）。</span></div>
+    <div class="item"><b>完成保留</b><span>会话跑完以「已完成」保留在队列里，直到你查看它；未读时播放较柔和的提示音。</span></div>
+    <div class="item"><b>手动归类</b><span>卡片可拖到另一列覆盖真实状态，30 分钟后自动回归；键盘可用，<code>Alt+←/→</code> 直接换列。</span></div>
+    <div class="item"><b>工作区过滤</b><span>头部按项目分组 chips，点一下只看某个工作目录的队列，选择记在本机。</span></div>
+    <div class="item"><b>批量批准（只读）</b><span>read/glob/grep/list/search 这类只读请求可一次批准，两次点击确认；写文件、执行命令永远不批量。</span></div>
+    <div class="item"><b>隐私</b><span>只展示首条提问、最后一条回答与轮数，不把消息正文搬进面板。</span></div>
+  </div>
+
+  <div class="cta" style="margin-top:34px">
+    <a class="btn primary" id="detail" href="./plugin-details.zh.md">查看完整说明</a>
+  </div>
+
+  <footer>
+    <span>MIT License</span>
+    <a id="repo-link" href="./demo.gif">源码仓库</a>
+    <a href="./plugin-details.md">English</a>
+  </footer>
+</div>
+<script>
+  // Fill these in after the repo/npm name is final; GitHub Pages derives the repo automatically.
+  var REPO_URL = ''
+  var NPM_NAME = 'dsh-radar'
+  ;(function () {
+    var host = location.hostname, path = location.pathname.split('/').filter(Boolean)
+    if (/(^|\.)github\.io$/.test(host) && path.length) {
+      REPO_URL = 'https://github.com/' + host.split('.')[0] + '/' + path[0]
+      if (/^dsh-/.test(path[0])) NPM_NAME = path[0]
+    }
+    var gh = document.getElementById('gh')
+    if (gh) {
+      if (REPO_URL) gh.href = REPO_URL
+      else gh.style.display = 'none'
+    }
+    var rl = document.getElementById('repo-link')
+    if (rl) { if (REPO_URL) rl.href = REPO_URL; else rl.style.display = 'none' }
+    var npm = document.getElementById('npm')
+    if (npm) npm.href = 'https://www.npmjs.com/package/' + NPM_NAME
+  })()
+</script>
+</body>
+</html>

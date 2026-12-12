@@ -27,6 +27,17 @@
 - **隐私**：面板只展示每条会话的首条提问、最后一条回答与轮数，不把消息正文搬进面板；
   这些摘要在本机由 `sessionQuery` 折叠产生。
 
+## 在线主页
+
+仓库 `docs/` 目录就是一个可直接发布的静态主页（`docs/index.html` + 演示 GIF），不需要构建：
+
+1. GitHub 仓库 → **Settings → Pages** → Source 选 **Deploy from a branch**，分支 `main`、目录 `/docs`；
+2. 几分钟后主页地址为 `https://<用户名>.github.io/dsh-radar/`；
+3. 发布 npm 后，把 `package.json` 的 `homepage` 指向主页、`repository` 指向仓库，
+   dsh-market 详情页和 npm 页面都会显示这个入口。
+
+本地预览：`open docs/index.html`（页面里的 GitHub/npm 按钮在本地会自动隐藏或按包名拼出链接）。
+
 ## 安装
 
 ```sh
