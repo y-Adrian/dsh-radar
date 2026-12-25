@@ -4,6 +4,8 @@ A cross-session dispatch board for DeepSeek Harness: one sidebar panel that trea
 
 ![Dispatch board demo](docs/demo.gif)
 
+Storefront screenshots are declared in `screenshots.json` at the repo root (`assets/screenshot-1.png` to `screenshot-3.png`, 1120×1600), generated together with the demo GIF by `npm run demo:gif`.
+
 *Demo: running / waiting-approval / finished states, the two-step confirmation for a read-only approval, and the card moving to "Finished" after approval.*
 
 - **Queue sections** — Doing / Waiting for you / Finished. Cards sort by CFS virtual runtime and priority, with five priority levels, a live run clock, and finished cards that stay until you look at them.
@@ -24,7 +26,7 @@ A cross-session dispatch board for DeepSeek Harness: one sidebar panel that trea
 - **Queue export** — copy the filtered queue as a Markdown checklist.
 - **Search syntax** — `@workspace`, `status:running|approval|question|plan|done|stalled`, `p:1-5`, combined with free text.
 - **Completion chime** — a softer tone plays when a run finishes unread; the 🔔 menu can mute it.
-- **Privacy** — the list only shows the first prompt, last answer, turn count and token usage of each session. Timelines are fetched on demand (last 12 summaries) and folded locally by `sessionQuery`.
+- **Privacy** — the list only shows the first prompt, last answer, turn count and token usage of each session. Timelines are fetched on demand (last 12 summaries) and folded locally by `sessionQuery`. The plugin only requests same-origin routes on the local DSH host (relative `/plugins/dsh-radar/...` paths) and connects to no third-party service — that is the Network capability the market's static scan reports.
 
 ## Install
 

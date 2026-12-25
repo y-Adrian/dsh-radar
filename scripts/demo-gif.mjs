@@ -171,6 +171,14 @@ try {
   const filter = 'scale=560:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer'
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', concatPath, '-filter_complex', filter, '-loop', '0', 'docs/demo.gif'], { stdio: 'pipe', cwd: new URL('../', import.meta.url).pathname })
   console.log(`demo gif written: docs/demo.gif (${fs.statSync(new URL('../docs/demo.gif', import.meta.url)).size} bytes)`)
+  // High-resolution stills declared to storefronts via screenshots.json.
+  const assetDir = new URL('../assets/', import.meta.url).pathname
+  fs.mkdirSync(assetDir, { recursive: true })
+  pngs.forEach((png, index) => fs.copyFileSync(png, path.join(assetDir, `screenshot-${index + 1}.png`)))
+  fs.writeFileSync(new URL('../screenshots.json', import.meta.url), JSON.stringify(
+    ['assets/screenshot-1.png', 'assets/screenshot-2.png', 'assets/screenshot-3.png'], null, 2,
+  ) + '\n')
+  console.log('storefront screenshots written: assets/screenshot-{1,2,3}.png')
 } catch (error) {
   console.error('demo gif skipped:', error instanceof Error ? error.message.split('\n')[0] : error)
   console.error('install rsvg-convert and ffmpeg to regenerate docs/demo.gif')
