@@ -30,8 +30,12 @@ Storefront screenshots are declared in `screenshots.json` at the repo root (`ass
 
 ## Install
 
+Requires DSH ≥ 0.2.2-rc.5 and Node ≥ 22.15; unit tests and the Playwright e2e have been verified on DSH 0.2.2-rc.5 and 0.4.0-rc.1.
+
 ```bash
 dsh plugin add dsh-radar-board
+# or from source
+dsh plugin --profile desktop add github:y-Adrian/dsh-radar
 ```
 
 ## Docs

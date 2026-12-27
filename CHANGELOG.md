@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- **DSH 0.4 兼容性验证**：在 DSH 0.4.0-rc.1 下运行 30 个单测文件与 Playwright e2e 全部通过；静态确认所用的客户端/宿主 API（`PendingApproval`、`sessionQuery.readSession`、`createUserMessage`、`agent.steer`、`sidebarRightTabs` 等）在 0.4.0 的包中仍然存在。兼容范围：DSH ≥ 0.2.2-rc.5（0.2.2-rc.5 与 0.4.0-rc.1 实测）、Node ≥ 22.15。
+- 安装文档更新：移除过期的 0.4.2 tarball 与版本提示，改为 npm / GitHub 源码 / 本地目录三种方式并写明兼容要求。
+
 ## 0.5.1
 
 - **英文界面**：确认 UI 全部走字典（`DICTS.en`），新增 `test/en-locale-test.mjs` 校验英文渲染不混入中文、且中英字典键完全一致；界面语言跟随 DSH 的全局语言设置，设为 English 时看板、菜单、提示全部为英文。

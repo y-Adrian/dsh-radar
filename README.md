@@ -55,21 +55,22 @@
 
 ## 安装
 
-> 已发布 npm：`dsh-radar-board@0.4.2`。新版本发布后 24 小时内，`dsh plugin add` 需要显式写版本（如 `dsh-radar-board@0.4.2`），满 24 小时后可省略版本号。
+要求：DSH ≥ 0.2.2-rc.5、Node ≥ 22.15；已在 DSH 0.2.2-rc.5 与 0.4.0-rc.1 上跑通单元测试与 Playwright e2e。
 
 ```sh
-# 1) npm 渠道（发布 npm 之后）
+# 1) npm（推荐）
+dsh plugin add dsh-radar-board
+# 指定 profile
 dsh plugin --profile desktop add dsh-radar-board
 
-# 2) 不用 npm：直接安装 GitHub Release 里的 tarball
-dsh plugin --profile desktop add https://github.com/y-Adrian/dsh-radar/releases/download/v0.4.2/dsh-radar-board-0.4.2.tgz
-
-# 3) 或从源码仓库安装（client.js 已预编译提交，无需构建）
+# 2) 从源码仓库安装（client.js 已预编译提交，无需构建）
 dsh plugin --profile desktop add github:y-Adrian/dsh-radar
 
 # 本地目录
 dsh plugin --profile desktop add /path/to/dsh-radar
 ```
+
+> npm 新版本发布后 24 小时内，`dsh plugin add` 需要显式写版本（如 `dsh-radar-board@0.5.2`），满 24 小时后可省略版本号。
 
 刷新 Web 界面后，从顶部会话头部的「调度台」按钮或右侧边栏标签页打开。
 
