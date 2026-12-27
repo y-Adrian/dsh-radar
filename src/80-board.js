@@ -30,6 +30,16 @@
       const [armed, setArmed] = useState(false)
       const [selectedId, setSelectedId] = useState('')
       const [alertPrefs, setAlertPrefs] = useState(readAlertPrefs)
+      const [queue, setQueue] = useState(readQueue)
+      const [queueActive, setQueueActive] = useState(loadQueueActive)
+      const [queueOpen, setQueueOpen] = useState(() => readQueue().length > 0)
+      const [queueText, setQueueText] = useState('')
+      const [queueTarget, setQueueTarget] = useState('')
+      const [queueCwd, setQueueCwd] = useState('')
+      const [queueTick, setQueueTick] = useState(0)
+      const queueRef = useRef(queue)
+      queueRef.current = queue
+      const queueBusyRef = useRef(false)
       const searchRef = useRef(null)
       const selectedRef = useRef('')
       const visibleRef = useRef([])
@@ -711,6 +721,98 @@
         window.addEventListener('keydown', handler)
         return () => window.removeEventListener('keydown', handler)
       }, [])
+      const patchQueue = next => {
+        queueRef.current = next
+        setQueue(next)
+        writeQueue(next)
+      }
+      const patchQueueItem = (id, changes) => patchQueue(queueRef.current.map(item => (item.id === id ? { ...item, ...changes } : item)))
+      const queueAdd = () => {
+        const prompt = queueText.trim()
+        if (prompt === '') return
+        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim())].slice(0, MAX_QUEUE_ITEMS))
+        setQueueText('')
+      }
+      const queueToggleActive = () => {
+        const next = queueActive !== true
+        setQueueActive(next)
+        storeQueueActive(next)
+        if (next === true) setQueueTick(n => n + 1)
+      }
+      const queueRemoveItem = id => patchQueue(queueRef.current.filter(item => item.id !== id))
+      const queueClearFinished = () => patchQueue(queueRef.current.filter(item => item.status !== 'done'))
+
+      // Tick once a second only while the queue is running, so the driver can
+      // notice a prompt that finished or a session that started waiting.
+      useEffect(() => {
+        if (queueActive !== true) return undefined
+        const timer = setInterval(() => setQueueTick(n => n + 1), 1000)
+        return () => clearInterval(timer)
+      }, [queueActive])
+
+      useEffect(() => {
+        if (queueActive !== true) return undefined
+        const items = queueRef.current
+        const activeItem = items.find(item => item.status === 'running' || item.status === 'waiting')
+        if (activeItem === undefined) {
+          if (queueBusyRef.current === true) return undefined
+          const nextItem = nextQueueItem(items)
+          if (nextItem === undefined) return undefined
+          queueBusyRef.current = true
+          const payload = nextItem.sessionId !== ''
+            ? { prompt: nextItem.prompt, sessionId: nextItem.sessionId }
+            : { prompt: nextItem.prompt, cwd: nextItem.cwd }
+          ;(async () => {
+            try {
+              const response = await fetch(QUEUE_ROUTE, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(payload),
+              })
+              const data = await response.json().catch(() => ({}))
+              if (response.ok !== true || typeof data.sessionId !== 'string' || data.sessionId === '') {
+                throw new Error(typeof data.error === 'string' && data.error !== '' ? data.error : `HTTP ${response.status}`)
+              }
+              patchQueueItem(nextItem.id, { status: 'running', sessionId: data.sessionId, startedAt: Date.now(), seenRunning: false, error: '' })
+            } catch (error) {
+              patchQueueItem(nextItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+            } finally {
+              queueBusyRef.current = false
+              setQueueTick(n => n + 1)
+            }
+          })()
+          return undefined
+        }
+        const sid = activeItem.sessionId
+        const st = sid !== '' && statuses !== undefined && typeof statuses.get === 'function' ? statuses.get(sid) : undefined
+        const pending = st !== undefined && st.pendingInteraction !== undefined
+        if (activeItem.status === 'running') {
+          if (st === undefined) {
+            if (Date.now() - (activeItem.startedAt || 0) > 45000) patchQueueItem(activeItem.id, { status: 'failed', error: t('queueFailed'), endedAt: Date.now() })
+            return undefined
+          }
+          if (pending === true) {
+            patchQueueItem(activeItem.id, { status: 'waiting' })
+            return undefined
+          }
+          if (st.running === true) {
+            if (activeItem.seenRunning !== true) patchQueueItem(activeItem.id, { seenRunning: true })
+            return undefined
+          }
+          if (activeItem.seenRunning === true || Date.now() - (activeItem.startedAt || 0) > 6000) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          return undefined
+        }
+        if (activeItem.status === 'waiting') {
+          if (pending === true) return undefined
+          if (st !== undefined && st.running === true) {
+            patchQueueItem(activeItem.id, { status: 'running', seenRunning: true })
+            return undefined
+          }
+          if (st !== undefined) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+        }
+        return undefined
+      }, [queue, queueActive, statuses, sessions, queueTick])
+
       const contentTerms = searchText !== '' ? parseQuery(searchText).terms : []
       const hitRowById = new Map(baseRows.map(row => [row.id, row]))
       const contentBlock = searchText.length >= 2
@@ -833,8 +935,29 @@
             : null,
       )
 
+      const queueSection = h(QueuePanel, {
+        t,
+        queue,
+        active: queueActive,
+        open: queueOpen,
+        setOpen: setQueueOpen,
+        text: queueText,
+        setText: setQueueText,
+        target: queueTarget,
+        setTarget: setQueueTarget,
+        cwd: queueCwd,
+        setCwd: setQueueCwd,
+        onAdd: queueAdd,
+        onToggleActive: queueToggleActive,
+        onPatch: patchQueueItem,
+        onRemove: queueRemoveItem,
+        onClear: queueClearFinished,
+        sessions,
+        openRow,
+      })
+
       return h('div', {
         style: S.page,
       }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
-        h('div', { style: zoom === 1 ? null : { zoom } }, contentBlock, listSection)), footer)
+        h('div', { style: zoom === 1 ? null : { zoom } }, queueSection, contentBlock, listSection)), footer)
     }

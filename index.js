@@ -14,7 +14,7 @@
  * Session, so browsing a cold conversation costs no Agent.
  */
 
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 export const name = 'radar'
 
@@ -30,6 +30,8 @@ const OUTLINE_PATH = '/plugins/dsh-radar/outline'
 const REPLY_PATH = '/plugins/dsh-radar/reply'
 /** Cross-session content search (prompts + answers in full text). */
 const SEARCH_PATH = '/plugins/dsh-radar/search'
+const QUEUE_PATH = '/plugins/dsh-radar/queue'
+const MAX_QUEUE_PROMPT_CHARS = 8000
 /** Longest free-text query the search route accepts. */
 const MAX_SEARCH_QUERY_CHARS = 400
 /** Longest single message text kept in the per-session search corpus. */
@@ -434,6 +436,74 @@ function providerOf(ctx) {
   }
 }
 
+/** Error with an HTTP status, thrown by {@link enqueueRun}. */
+class QueueRunError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
+/**
+ * Start one queued prompt: reuse the target Session (or create a new one when
+ * `sessionId` is empty) and submit the prompt through the public Session
+ * controller. Exported so tests can drive it with a fake controller.
+ */
+export async function enqueueRun(ctx, body) {
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : ''
+  if (prompt === '') throw new QueueRunError(400, 'prompt is required')
+  if (prompt.length > MAX_QUEUE_PROMPT_CHARS) throw new QueueRunError(413, 'prompt is too long')
+  let controller
+  try {
+    controller = ctx.get('sessionController')
+  } catch {
+    controller = undefined
+  }
+  if (controller === undefined || typeof controller.create !== 'function' || typeof controller.prompt !== 'function') {
+    throw new QueueRunError(503, 'session controller unavailable')
+  }
+  let sessionId = typeof body.sessionId === 'string' ? body.sessionId : ''
+  if (sessionId === '') {
+    const cwd = typeof body.cwd === 'string' ? body.cwd.trim() : ''
+    let workspaceId
+    if (cwd !== '') {
+      let registry
+      try {
+        registry = ctx.get('workspaceRegistry')
+      } catch {
+        registry = undefined
+      }
+      if (registry !== undefined && typeof registry.list === 'function') {
+        try {
+          const list = registry.list()
+          const envs = registry.environments
+          for (const ws of Array.isArray(list) ? list : []) {
+            if (envs !== undefined && typeof envs.mainDirectory === 'function' && envs.mainDirectory(ws.defaultEnvironmentId) === cwd) {
+              workspaceId = ws.id
+              break
+            }
+          }
+        } catch {
+          workspaceId = undefined
+        }
+      }
+    }
+    const request = {}
+    if (workspaceId !== undefined) request.workspaceId = workspaceId
+    else if (cwd !== '') request.cwd = cwd
+    const created = await controller.create(request)
+    sessionId = created !== null && typeof created === 'object' && typeof created.sessionId === 'string' ? created.sessionId : ''
+    if (sessionId === '') throw new QueueRunError(500, 'session was not created')
+  }
+  await controller.prompt({
+    requestId: randomUUID(),
+    sessionId,
+    mode: 'queue',
+    content: [{ type: 'text', text: prompt }],
+  }, new AbortController().signal)
+  return { ok: true, sessionId }
+}
+
 export function apply(ctx) {
   const raw = ctx.get('webServer') ?? (() => {
     try {
@@ -777,8 +847,41 @@ export function apply(ctx) {
     },
   }
 
+
+  const queueRoute = {
+    kind: 'exact',
+    path: QUEUE_PATH,
+    async handler(req, res) {
+      const respond = (status, payload) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify(payload))
+      }
+      if (req.method !== 'POST') {
+        respond(405, { error: 'method not allowed' })
+        return
+      }
+      let body
+      try {
+        body = await readJsonRequest(req)
+      } catch (error) {
+        respond(error instanceof RequestBodyError ? error.status : 400, { error: 'invalid request body' })
+        return
+      }
+      try {
+        respond(200, await enqueueRun(ctx, body))
+      } catch (error) {
+        if (error instanceof QueueRunError) {
+          respond(error.status, { error: error.message })
+          return
+        }
+        ctx.logger?.warn?.(`radar: queue run failed: ${error instanceof Error ? error.message : String(error)}`)
+        respond(500, { error: 'queue run failed' })
+      }
+    },
+  }
+
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute), routes.register(searchRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(queueRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

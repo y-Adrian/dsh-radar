@@ -96,6 +96,27 @@ window.__ModuleLoader__.load({
         notifyQuestion: '等待回答',
         notifyPlan: '等待确认计划',
         notifyDone: '任务已完成',
+        queueTitle: '任务队列',
+        queueHint: '按优先级 P1→P5 依次自动执行（同级按加入顺序）；选定目标会话则向它发送消息，留空则新建会话。执行期间请保持调度台页面打开。',
+        queuePlaceholder: '输入要执行的提示词…',
+        queueTarget: '目标会话',
+        queueNewSession: '新建会话…',
+        queueCwd: '工作区路径（新建会话时可选）',
+        queueAdd: '加入队列',
+        queueStart: '▶ 开始',
+        queuePause: '⏸ 暂停',
+        queueClear: '清除已结束',
+        queueEmpty: '队列为空',
+        queueQueued: '等待',
+        queueRunning: '执行中',
+        queueWaiting: '等待你处理',
+        queueDone: '已完成',
+        queueFailed: '失败',
+        queueRetry: '重试',
+        queueRemove: '移除',
+        queueOpen: '打开',
+        queuePriority: '优先级',
+        queueWaitingHint: '该会话正在等待你处理，队列已暂停推进；处理完会自动继续。',
         notifyMergedTitle: '{n} 项待你处理 · 调度台',
         alertsQuiet: '勿扰与静音',
         alertsDnd: '勿扰模式（暂不弹系统通知与提示音）',
@@ -298,6 +319,27 @@ window.__ModuleLoader__.load({
         notifyQuestion: 'Waiting for your answer',
         notifyPlan: 'Plan needs review',
         notifyDone: 'Task finished',
+        queueTitle: 'Task queue',
+        queueHint: 'Runs prompts one by one from P1 to P5 (FIFO within a level): a chosen target session receives the message, an empty target creates a new session. Keep the board page open while the queue runs.',
+        queuePlaceholder: 'Type a prompt to run…',
+        queueTarget: 'Target session',
+        queueNewSession: 'New session…',
+        queueCwd: 'Workspace path (optional for a new session)',
+        queueAdd: 'Add to queue',
+        queueStart: '▶ Start',
+        queuePause: '⏸ Pause',
+        queueClear: 'Clear finished',
+        queueEmpty: 'The queue is empty',
+        queueQueued: 'Queued',
+        queueRunning: 'Running',
+        queueWaiting: 'Needs you',
+        queueDone: 'Done',
+        queueFailed: 'Failed',
+        queueRetry: 'Retry',
+        queueRemove: 'Remove',
+        queueOpen: 'Open',
+        queuePriority: 'Priority',
+        queueWaitingHint: 'This session needs you; the queue is paused and will resume once you respond.',
         notifyMergedTitle: '{n} items need you · Board',
         alertsQuiet: 'Quiet mode',
         alertsDnd: 'Do not disturb (no desktop alerts or sounds)',
@@ -1229,6 +1271,90 @@ function formatRunTime(ms) {
       return rows.slice().sort((left, right) => compareSched(left, right, byId))
     }
 
+    // ---- Task queue: prompts auto-run one after another by priority ----
+    const QUEUE_ROUTE = '/plugins/dsh-radar/queue'
+    const QUEUE_KEY = 'dsh-radar:queue'
+    const QUEUE_ACTIVE_KEY = 'dsh-radar:queue-active'
+    const MAX_QUEUE_ITEMS = 40
+    const QUEUE_STATUSES = ['queued', 'running', 'waiting', 'done', 'failed']
+    function readQueue() {
+      try {
+        const raw = window.localStorage.getItem(QUEUE_KEY)
+        if (typeof raw !== 'string') return []
+        const parsed = JSON.parse(raw)
+        if (!Array.isArray(parsed)) return []
+        const items = []
+        for (const item of parsed) {
+          if (item === null || typeof item !== 'object') continue
+          if (typeof item.id !== 'string' || typeof item.prompt !== 'string') continue
+          if (QUEUE_STATUSES.indexOf(item.status) < 0) continue
+          items.push({
+            id: item.id,
+            prompt: item.prompt,
+            sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
+            cwd: typeof item.cwd === 'string' ? item.cwd : '',
+            priority: typeof item.priority === 'number' && item.priority >= 1 && item.priority <= 5 ? item.priority : 3,
+            status: item.status,
+            createdAt: typeof item.createdAt === 'number' ? item.createdAt : 0,
+            startedAt: typeof item.startedAt === 'number' ? item.startedAt : 0,
+            endedAt: typeof item.endedAt === 'number' ? item.endedAt : 0,
+            seenRunning: item.seenRunning === true,
+            error: typeof item.error === 'string' ? item.error : '',
+          })
+        }
+        return items.slice(0, MAX_QUEUE_ITEMS)
+      } catch {
+        return []
+      }
+    }
+    function writeQueue(items) {
+      try {
+        window.localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(0, MAX_QUEUE_ITEMS)))
+      } catch {
+        /* ignore */
+      }
+    }
+    function loadQueueActive() {
+      try {
+        return window.localStorage.getItem(QUEUE_ACTIVE_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+    function storeQueueActive(on) {
+      try {
+        window.localStorage.setItem(QUEUE_ACTIVE_KEY, on ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+    }
+    function sortQueueItems(items) {
+      return items.slice().sort((a, b) => (a.priority - b.priority) || (a.createdAt - b.createdAt))
+    }
+    function nextQueueItem(items) {
+      let best
+      for (const item of items) {
+        if (item.status !== 'queued') continue
+        if (best === undefined || item.priority < best.priority || (item.priority === best.priority && item.createdAt < best.createdAt)) best = item
+      }
+      return best
+    }
+    function makeQueueItem(prompt, sessionId, cwd) {
+      return {
+        id: `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        prompt,
+        sessionId: typeof sessionId === 'string' ? sessionId : '',
+        cwd: typeof cwd === 'string' ? cwd : '',
+        priority: 3,
+        status: 'queued',
+        createdAt: Date.now(),
+        startedAt: 0,
+        endedAt: 0,
+        seenRunning: false,
+        error: '',
+      }
+    }
+
     /* ---------------------------------------------------------------- */
     /* Styles                                                           */
     /* ---------------------------------------------------------------- */
@@ -2114,6 +2240,98 @@ function formatRunTime(ms) {
       },
       menuFailure: { fontSize: '11.5px', color: 'var(--dsw-alias-state-error-primary)' },
       menuActions: { display: 'flex', gap: '6px', justifyContent: 'flex-end' },
+      queueSection: {
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '10px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        padding: '6px 10px',
+        marginBottom: '8px',
+      },
+      queueHead: { display: 'flex', alignItems: 'center', gap: '6px' },
+      queueToggle: {
+        border: 'none',
+        background: 'transparent',
+        padding: '2px 0',
+        fontSize: '12.5px',
+        fontWeight: 600,
+        color: 'var(--dsw-alias-label-primary)',
+        cursor: 'pointer',
+      },
+      queueButton: {
+        padding: '3px 8px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: '11.5px',
+        cursor: 'pointer',
+        flex: '0 0 auto',
+      },
+      queueButtonPrimary: { borderColor: '#4150B8', color: '#4150B8', fontWeight: 600 },
+      queueHintText: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', lineHeight: 1.5, margin: '3px 0' },
+      queueText: {
+        width: '100%',
+        boxSizing: 'border-box',
+        resize: 'vertical',
+        fontFamily: 'inherit',
+        fontSize: '12px',
+        lineHeight: 1.5,
+        padding: '5px 8px',
+        margin: '4px 0',
+        color: 'var(--dsw-alias-label-primary)',
+        background: 'var(--dsw-alias-bg-base)',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '6px',
+      },
+      queueFormRow: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' },
+      queueSelect: {
+        flex: '0 1 150px',
+        minWidth: 0,
+        fontSize: '11.5px',
+        padding: '3px 4px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-primary)',
+      },
+      queueInput: {
+        flex: '1 1 120px',
+        minWidth: 0,
+        fontSize: '11.5px',
+        padding: '3px 6px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-primary)',
+      },
+      queueRow: { display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 0', borderTop: '1px solid var(--dsw-alias-border-secondary)' },
+      queueStatusChip: {
+        flex: '0 0 auto',
+        fontSize: '11px',
+        fontWeight: 600,
+        padding: '1px 6px',
+        borderRadius: '999px',
+        whiteSpace: 'nowrap',
+      },
+      queuePrompt: {
+        flex: 1,
+        minWidth: 0,
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-primary)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      queueError: { flex: '0 1 auto', fontSize: '11px', color: 'var(--dsw-alias-state-error-primary)', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      queuePrioritySelect: {
+        flex: '0 0 auto',
+        fontSize: '11px',
+        padding: '2px 2px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-primary)',
+      },
     }
 
     /* ---------------------------------------------------------------- */
@@ -3206,6 +3424,16 @@ function formatRunTime(ms) {
       const [armed, setArmed] = useState(false)
       const [selectedId, setSelectedId] = useState('')
       const [alertPrefs, setAlertPrefs] = useState(readAlertPrefs)
+      const [queue, setQueue] = useState(readQueue)
+      const [queueActive, setQueueActive] = useState(loadQueueActive)
+      const [queueOpen, setQueueOpen] = useState(() => readQueue().length > 0)
+      const [queueText, setQueueText] = useState('')
+      const [queueTarget, setQueueTarget] = useState('')
+      const [queueCwd, setQueueCwd] = useState('')
+      const [queueTick, setQueueTick] = useState(0)
+      const queueRef = useRef(queue)
+      queueRef.current = queue
+      const queueBusyRef = useRef(false)
       const searchRef = useRef(null)
       const selectedRef = useRef('')
       const visibleRef = useRef([])
@@ -3887,6 +4115,98 @@ function formatRunTime(ms) {
         window.addEventListener('keydown', handler)
         return () => window.removeEventListener('keydown', handler)
       }, [])
+      const patchQueue = next => {
+        queueRef.current = next
+        setQueue(next)
+        writeQueue(next)
+      }
+      const patchQueueItem = (id, changes) => patchQueue(queueRef.current.map(item => (item.id === id ? { ...item, ...changes } : item)))
+      const queueAdd = () => {
+        const prompt = queueText.trim()
+        if (prompt === '') return
+        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim())].slice(0, MAX_QUEUE_ITEMS))
+        setQueueText('')
+      }
+      const queueToggleActive = () => {
+        const next = queueActive !== true
+        setQueueActive(next)
+        storeQueueActive(next)
+        if (next === true) setQueueTick(n => n + 1)
+      }
+      const queueRemoveItem = id => patchQueue(queueRef.current.filter(item => item.id !== id))
+      const queueClearFinished = () => patchQueue(queueRef.current.filter(item => item.status !== 'done'))
+
+      // Tick once a second only while the queue is running, so the driver can
+      // notice a prompt that finished or a session that started waiting.
+      useEffect(() => {
+        if (queueActive !== true) return undefined
+        const timer = setInterval(() => setQueueTick(n => n + 1), 1000)
+        return () => clearInterval(timer)
+      }, [queueActive])
+
+      useEffect(() => {
+        if (queueActive !== true) return undefined
+        const items = queueRef.current
+        const activeItem = items.find(item => item.status === 'running' || item.status === 'waiting')
+        if (activeItem === undefined) {
+          if (queueBusyRef.current === true) return undefined
+          const nextItem = nextQueueItem(items)
+          if (nextItem === undefined) return undefined
+          queueBusyRef.current = true
+          const payload = nextItem.sessionId !== ''
+            ? { prompt: nextItem.prompt, sessionId: nextItem.sessionId }
+            : { prompt: nextItem.prompt, cwd: nextItem.cwd }
+          ;(async () => {
+            try {
+              const response = await fetch(QUEUE_ROUTE, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(payload),
+              })
+              const data = await response.json().catch(() => ({}))
+              if (response.ok !== true || typeof data.sessionId !== 'string' || data.sessionId === '') {
+                throw new Error(typeof data.error === 'string' && data.error !== '' ? data.error : `HTTP ${response.status}`)
+              }
+              patchQueueItem(nextItem.id, { status: 'running', sessionId: data.sessionId, startedAt: Date.now(), seenRunning: false, error: '' })
+            } catch (error) {
+              patchQueueItem(nextItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+            } finally {
+              queueBusyRef.current = false
+              setQueueTick(n => n + 1)
+            }
+          })()
+          return undefined
+        }
+        const sid = activeItem.sessionId
+        const st = sid !== '' && statuses !== undefined && typeof statuses.get === 'function' ? statuses.get(sid) : undefined
+        const pending = st !== undefined && st.pendingInteraction !== undefined
+        if (activeItem.status === 'running') {
+          if (st === undefined) {
+            if (Date.now() - (activeItem.startedAt || 0) > 45000) patchQueueItem(activeItem.id, { status: 'failed', error: t('queueFailed'), endedAt: Date.now() })
+            return undefined
+          }
+          if (pending === true) {
+            patchQueueItem(activeItem.id, { status: 'waiting' })
+            return undefined
+          }
+          if (st.running === true) {
+            if (activeItem.seenRunning !== true) patchQueueItem(activeItem.id, { seenRunning: true })
+            return undefined
+          }
+          if (activeItem.seenRunning === true || Date.now() - (activeItem.startedAt || 0) > 6000) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          return undefined
+        }
+        if (activeItem.status === 'waiting') {
+          if (pending === true) return undefined
+          if (st !== undefined && st.running === true) {
+            patchQueueItem(activeItem.id, { status: 'running', seenRunning: true })
+            return undefined
+          }
+          if (st !== undefined) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+        }
+        return undefined
+      }, [queue, queueActive, statuses, sessions, queueTick])
+
       const contentTerms = searchText !== '' ? parseQuery(searchText).terms : []
       const hitRowById = new Map(baseRows.map(row => [row.id, row]))
       const contentBlock = searchText.length >= 2
@@ -4009,10 +4329,132 @@ function formatRunTime(ms) {
             : null,
       )
 
+      const queueSection = h(QueuePanel, {
+        t,
+        queue,
+        active: queueActive,
+        open: queueOpen,
+        setOpen: setQueueOpen,
+        text: queueText,
+        setText: setQueueText,
+        target: queueTarget,
+        setTarget: setQueueTarget,
+        cwd: queueCwd,
+        setCwd: setQueueCwd,
+        onAdd: queueAdd,
+        onToggleActive: queueToggleActive,
+        onPatch: patchQueueItem,
+        onRemove: queueRemoveItem,
+        onClear: queueClearFinished,
+        sessions,
+        openRow,
+      })
+
       return h('div', {
         style: S.page,
       }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
-        h('div', { style: zoom === 1 ? null : { zoom } }, contentBlock, listSection)), footer)
+        h('div', { style: zoom === 1 ? null : { zoom } }, queueSection, contentBlock, listSection)), footer)
+    }
+
+    const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }
+
+    function QueuePanel(props) {
+      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
+      const sorted = sortQueueItems(queue)
+      const finishedCount = sorted.filter(item => item.status === 'done').length
+      const activeItem = sorted.find(item => item.status === 'running' || item.status === 'waiting')
+      const queuedCount = sorted.filter(item => item.status === 'queued').length
+      const badge = activeItem !== undefined
+        ? `${t('queueRunning')}${queuedCount > 0 ? ` +${queuedCount}` : ''}`
+        : queuedCount > 0 ? `${t('queueQueued')} ${queuedCount}` : ''
+      const ids = sessions !== undefined && Array.isArray(sessions.ids) ? sessions.ids : []
+      const statusLabelOf = status => (status === 'queued' ? t('queueQueued')
+        : status === 'running' ? t('queueRunning')
+          : status === 'waiting' ? t('queueWaiting')
+            : status === 'done' ? t('queueDone') : t('queueFailed'))
+      return h('div', { style: S.queueSection, 'data-queue': '1' },
+        h('div', { style: S.queueHead },
+          h('button', {
+            style: S.queueToggle,
+            'aria-expanded': open === true,
+            onClick: () => setOpen(!open),
+          }, `${open === true ? '▾' : '▸'} ⚡ ${t('queueTitle')}${queue.length > 0 ? ` · ${queue.length}` : ''}${badge !== '' ? ` · ${badge}` : ''}`),
+          h('span', { style: { flex: 1 } }),
+          active === true
+            ? h('button', { style: S.queueButton, onClick: onToggleActive }, t('queuePause'))
+            : h('button', { style: { ...S.queueButton, ...S.queueButtonPrimary }, onClick: onToggleActive }, t('queueStart')),
+        ),
+        open === true
+          ? h('div', null,
+            h('div', { style: S.queueHintText }, t('queueHint')),
+            h('div', { style: S.queueFormRow },
+              h('select', {
+                style: S.queueSelect,
+                value: target,
+                title: t('queueTarget'),
+                onChange: event => setTarget(event.target.value),
+              },
+                h('option', { value: '' }, t('queueNewSession')),
+                ids.map(id => {
+                  const row = sessions.byId !== undefined ? sessions.byId[id] : undefined
+                  const label = row !== undefined && typeof row.displayTitle === 'string' && row.displayTitle !== '' ? row.displayTitle : id.replace(/^session-/, '').slice(0, 8)
+                  return h('option', { key: id, value: id }, label)
+                }),
+              ),
+              target === ''
+                ? h('input', {
+                  style: S.queueInput,
+                  value: cwd,
+                  placeholder: t('queueCwd'),
+                  onChange: event => setCwd(event.target.value),
+                })
+                : null,
+            ),
+            h('textarea', {
+              style: S.queueText,
+              value: text,
+              rows: 2,
+              placeholder: t('queuePlaceholder'),
+              onChange: event => setText(event.target.value),
+            }),
+            h('div', { style: S.queueFormRow },
+              h('button', {
+                style: { ...S.queueButton, ...S.queueButtonPrimary, opacity: text.trim() === '' ? 0.5 : 1 },
+                disabled: text.trim() === '',
+                onClick: onAdd,
+              }, t('queueAdd')),
+              finishedCount > 0 ? h('button', { style: S.queueButton, onClick: onClear }, t('queueClear')) : null,
+            ),
+            sorted.length === 0 ? h('div', { style: S.queueHintText }, t('queueEmpty')) : null,
+            sorted.map(item => h('div', { key: item.id, style: S.queueRow, 'data-queue-item': item.status },
+              h('select', {
+                style: S.queuePrioritySelect,
+                value: String(item.priority),
+                title: t('queuePriority'),
+                onChange: event => onPatch(item.id, { priority: Number(event.target.value) }),
+              }, [1, 2, 3, 4, 5].map(p => h('option', { key: p, value: String(p) }, `P${p}`))),
+              h('span', { style: { ...S.queueStatusChip, color: QUEUE_STATUS_COLOR[item.status] || 'var(--dsw-alias-label-secondary)' } }, statusLabelOf(item.status)),
+              h('span', { style: S.queuePrompt, title: item.prompt }, item.prompt),
+              item.status === 'failed' && item.error !== '' ? h('span', { style: S.queueError, title: item.error }, item.error) : null,
+              item.sessionId !== '' && item.status !== 'queued' && item.status !== 'failed'
+                ? h('button', { style: S.queueButton, onClick: () => openRow(item.sessionId) }, t('queueOpen'))
+                : null,
+              item.status === 'failed' || item.status === 'done'
+                ? h('button', {
+                  style: S.queueButton,
+                  onClick: () => onPatch(item.id, { status: 'queued', error: '', seenRunning: false, startedAt: 0, endedAt: 0 }),
+                }, t('queueRetry'))
+                : null,
+              item.status !== 'running' && item.status !== 'waiting'
+                ? h('button', { style: S.queueButton, onClick: () => onRemove(item.id) }, t('queueRemove'))
+                : null,
+            )),
+            active === true && sorted.some(item => item.status === 'waiting')
+              ? h('div', { style: S.queueHintText }, t('queueWaitingHint'))
+              : null,
+          )
+          : null,
+      )
     }
 
     function BoardIcon(props) {

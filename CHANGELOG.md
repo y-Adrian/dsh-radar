@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.5
+
+- **任务队列**：面板新增可折叠的「⚡ 任务队列」区——输入一段提示词加入队列，点「开始」后按 P1→P5 优先级（同优先级按加入时间）依次自动执行；每个条目可调优先级、重试、移除、打开对应会话，等待你处理（批准/回答/计划确认）时自动停在该条并提示。
+- **Host 入队接口**：新增 `POST /plugins/dsh-radar/queue`（`{prompt, sessionId?|cwd?}`）——给定 `sessionId` 时用 `sessionController.prompt(..., mode:'queue')` 续跑该会话；留空时按 `cwd` 匹配工作区（否则按 `cwd` 新建）并新建会话执行。队列存于 `localStorage['dsh-radar:queue']`，开关存 `dsh-radar:queue-active`。
+- 测试：新增 `test/queue-test.mjs`（排序、持久化、`enqueueRun` 契约、面板渲染），共 34 个测试文件全部通过，e2e 通过。
+- 文档：README / README.en 补充任务队列说明。
+
 ## 0.5.4
 
 - **提醒增强**：标题栏 🔔 菜单新增「勿扰与静音」区——勿扰模式（暂停系统通知与提示音，仍保留标题角标）、静音工作区（按 `cwdGroup` 静音桌面通知）、只提醒高优先级（全部 / P1–2 / 仅 P1，按卡片优先级筛选，已完成事件记 P3）。偏好存于 `localStorage['dsh-radar:alert-prefs']`。

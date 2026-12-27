@@ -18,6 +18,7 @@ Storefront screenshots are declared in `screenshots.json` at the repo root (`ass
 - **Desktop notifications** — while the tab is hidden, new waiting requests and finished runs raise a system notification (after permission); clicking it jumps back to the session.
 - **Alert settings** — the 🔔 menu holds chime toggles, the stall threshold, and a quiet section: Do not disturb (mutes desktop alerts and sounds), muted workspaces, and a priority threshold (All / P1–2 / P1 only). Multiple events in one pass merge into one system notification; the tab title shows the pending count (`⚠N`).
 - **Stalled detection** — a running session with no new events for 15 minutes gets a "stalled?" tag; the threshold is configurable (10/15/30 min) from the 🔔 menu.
+- **Task queue** — the collapsible "⚡ Task queue" section takes prompts; Start runs them one by one in priority order (P1 first, then FIFO), either in a new session or in the chosen one. Each row can change priority, retry or remove; a run that needs approval or an answer waits as "Waiting for you" until you handle it.
 - **Keyboard** — `/` focuses search, `j`/`k` (or arrows) move the selection, `Enter` opens the session, `Alt+←/→` switches columns; the approval menu traps Tab and closes on Esc.
 - **Workspace filter** — header chips group sessions by working-directory basename; clicking one narrows the queue and the choice is remembered locally.
 - **Snooze** — ⏸ hides a card for 30 minutes; "restore snoozed" brings them all back. Hidden cards don't consume quota and return on their own.
