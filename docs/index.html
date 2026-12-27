@@ -154,7 +154,7 @@
       <h1>dsh-radar，<br />看住所有会话</h1>
       <p class="lead">同时开着好几个会话，dsh-radar 把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
       <div class="badges">
-        <span class="badge">v0.5.10</span>
+        <span class="badge">v0.5.11</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
@@ -176,7 +176,7 @@
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="dsh-radar 总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
-      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.10）。</figcaption>
+      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.11）。</figcaption>
     </figure>
   </section>
 
@@ -249,6 +249,11 @@
         <h3>本地运行，隐私优先</h3>
         <p>所有数据都来自本机 DSH 的会话接口与会话文件，经 DSH 自带的本地通道传输；没有第三方请求，不需要 API key。本页不加载外部字体或统计脚本，唯一的外部请求是向 npm 官方接口读取上方的公开下载量。</p>
       </div>
+      <div class="feature new">
+        <div class="ic">🧭</div>
+        <h3>跨会话记住开关<span class="new-pill">v0.5.11</span></h3>
+        <p>在任一会话打开 dsh-radar，切到别的会话右侧栏也会自动出现；在任一会话把它关掉，之后的新会话就不再自动打开，直到你再次点会话头部的按钮或从右侧栏引导页打开。</p>
+      </div>
     </div>
   </section>
 
@@ -297,10 +302,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
+      <li><span class="ver">0.5.11</span><span class="txt"><strong>跨会话统一开关</strong>：在任一会话打开 dsh-radar 后，切到别的会话右侧栏也会自动出现；在某个会话把它关掉，新的会话就不会再自动打开，直到再次点会话头部的 dsh-radar 按钮或从右侧栏引导页打开。界面名称统一为 dsh-radar。</span></li>
       <li><span class="ver">0.5.10</span><span class="txt"><strong>滚动流畅度优化</strong>：区块吸附改为带缓入缓出的 rAF 滑动、滚轮/触摸一碰即停不抢滚动；去掉合成层负担（<code>will-change</code>、大图的滚动联动缩放、吸顶栏毛玻璃），进场动画更轻更柔和。</span></li>
       <li><span class="ver">0.5.9</span><span class="txt"><strong>官网动效</strong>：滚动时新板块的顶部自动滑到吸顶栏正下方（苹果官网式的区块吸附）；卡片、列表与 FAQ 进入视口时依次浮现，顶部新增阅读进度条；支持 <code>prefers-reduced-motion</code> 关闭动画。</span></li>
       <li><span class="ver">0.5.8</span><span class="txt"><strong>反馈渠道</strong>：新增中英双语 Bug / 功能建议 Issue 表单（含版本与环境必填项）；dsh-radar 面板底部新增「报告 Bug · 功能建议」链接并自动预填当前插件版本；官网新增反馈入口。</span></li>
-      <li><span class="ver">0.5.7</span><span class="txt"><strong>官网展示下载量</strong>：首屏徽标实时读取 npm 官方接口，显示本月与累计下载次数（点击直达 npm）。</span></li>
     </ul>
   </section>
 
@@ -325,6 +330,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <details>
       <summary>为什么状态徽标宽度是固定的？</summary>
       <p>六种状态的文字长短不同（运行中 / 等待批准 / 已完成…）。徽标统一宽度后，后面的排名、标题、耗时、优先级就能一列列对齐，扫视更快。</p>
+    </details>
+    <details>
+      <summary>切到别的会话后调度台会跟着过去吗？</summary>
+      <p>会。在任一会话打开 dsh-radar 后，插件会记住这个「开」的选择：切到其他会话时若那里还没有它，会自动在右侧栏打开。在某个会话把它关掉（或点侧栏标签上的 ×），之后的新会话就不会再自动打开，直到你再次点会话头部的 dsh-radar 按钮，或从右侧栏引导页打开。</p>
     </details>
   </section>
 
@@ -359,7 +368,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <h1>dsh-radar<br />Every session, one board</h1>
       <p class="lead">Running several sessions at once? dsh-radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
       <div class="badges">
-        <span class="badge">v0.5.10</span>
+        <span class="badge">v0.5.11</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
@@ -381,7 +390,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="dsh-radar overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
-      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.10).</figcaption>
+      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.11).</figcaption>
     </figure>
   </section>
 
@@ -454,6 +463,11 @@ dsh plugin remove dsh-radar-board</code></pre>
         <h3>Local-only and private</h3>
         <p>Everything comes from DSH's local session interfaces and session files, over DSH's own local transport. No third-party requests, no API keys, no external fonts or analytics on this page; the single external request on this page is the public npm download count above.</p>
       </div>
+      <div class="feature new">
+        <div class="ic">🧭</div>
+        <h3>One switch across sessions<span class="new-pill">v0.5.11</span></h3>
+        <p>Open dsh-radar in any session and it shows up in other sessions' right sidebar too; close it once and new sessions stay clean until you open it again from the header button or the Sidebar guide page.</p>
+      </div>
     </div>
   </section>
 
@@ -502,10 +516,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
+      <li><span class="ver">0.5.11</span><span class="txt"><strong>One on/off memory across sessions</strong>: turn the board on in any session and it appears in other sessions' right sidebar too; close it once and new sessions stay clean until you open it again from the header button or the Sidebar guide page. UI labels now consistently read dsh-radar.</span></li>
       <li><span class="ver">0.5.10</span><span class="txt"><strong>Smoother scrolling</strong>: section settle is now an eased rAF glide that yields the moment you touch the wheel or screen; lighter motion with no <code>will-change</code> layers, no scroll-linked scaling of large screenshots and no blurred sticky bar.</span></li>
       <li><span class="ver">0.5.9</span><span class="txt"><strong>Website motion</strong>: a new section glides so its top sits right under the sticky bar (Apple-style section settle); cards, list rows and FAQs reveal in sequence as they enter the viewport, with a reading-progress line at the top; honours <code>prefers-reduced-motion</code>.</span></li>
       <li><span class="ver">0.5.8</span><span class="txt"><strong>Feedback channels</strong>: bilingual Bug and Feature request issue forms (version and environment required); the board footer links to both and prefills the current plugin version; a feedback section on this site.</span></li>
-      <li><span class="ver">0.5.7</span><span class="txt"><strong>Download counts on the site</strong>: the hero badge reads npm's official API for this month and all-time downloads (click through to npm).</span></li>
     </ul>
   </section>
 
@@ -530,6 +544,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <details>
       <summary>Why are the status pills a fixed width?</summary>
       <p>The six labels have very different lengths (Running / Waiting for approval / Done…). Giving each pill the same width lets the rank, title, elapsed time and priority line up in columns, which makes the list much faster to scan.</p>
+    </details>
+    <details>
+      <summary>Does the board follow me to other sessions?</summary>
+      <p>Yes. Once you open dsh-radar in any session, the plugin remembers that choice and, when you switch to a session that does not have it yet, opens it in that session's right sidebar. Closing it in any session (or clicking the tab's ×) turns the choice off so new sessions stay clean, until you open it again from the session-header button or the Sidebar guide page.</p>
     </details>
   </section>
 

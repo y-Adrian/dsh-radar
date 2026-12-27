@@ -31,10 +31,10 @@ try {
     const type = window.__e2e.result.tabType
     return type && typeof type.title === 'function' ? type.title() : null
   })
-  assert.equal(tabTitle, '调度台', 'sidebar tab type title should be localized')
+  assert.equal(tabTitle, 'dsh-radar', 'sidebar tab type title should be localized')
 
   const chipTitle = await page.evaluate(() => document.querySelector('#chip button').title)
-  assert.ok(chipTitle.includes('调度台'), 'header chip title: ' + chipTitle)
+  assert.ok(chipTitle.includes('dsh-radar'), 'header chip title: ' + chipTitle)
   const chipBadge = await page.evaluate(() => document.querySelector('#chip').textContent)
   assert.ok(chipBadge.includes('1'), 'header chip should show the waiting count: ' + chipBadge)
 

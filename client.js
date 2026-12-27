@@ -25,11 +25,13 @@ window.__ModuleLoader__.load({
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.10'
+    const RADAR_VERSION = '0.5.11'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
 
     const SIDEBAR_TAB_ID = 'radar'
     const SIDEBAR_TAB_KIND = 'radar'
+    /** Global (cross-session) switch: should the board be in every session's right Sidebar? */
+    const BOARD_ON_KEY = 'dsh-radar:board-on'
     /**
      * The board refreshes from pushes, not from a timer: session activity
      * arrives through the client session list (updatedAt/running), and one
@@ -4824,7 +4826,26 @@ function formatRunTime(ms) {
           return false
         }
 
+        const readBoardOn = () => {
+          try {
+            if (typeof window === 'undefined' || window.localStorage === undefined) return null
+            const raw = window.localStorage.getItem(BOARD_ON_KEY)
+            return raw === '1' ? true : raw === '0' ? false : null
+          } catch {
+            return null
+          }
+        }
+        const writeBoardOn = on => {
+          try {
+            if (typeof window === 'undefined' || window.localStorage === undefined) return
+            window.localStorage.setItem(BOARD_ON_KEY, on ? '1' : '0')
+          } catch {
+            /* storage may be unavailable */
+          }
+        }
+
         const openSidebar = () => {
+          writeBoardOn(true)
           try {
             const right = ctx.get('sidebarRight')
             if (right !== undefined && typeof right.openTab === 'function') {
@@ -4861,6 +4882,94 @@ function formatRunTime(ms) {
           })
         } catch {
           /* runtime without ctx.inject */
+        }
+
+        // DSH keeps each session's right-Sidebar layout separately, so a tab
+        // opened in one session would be missing after switching sessions.
+        // One global preference (`dsh-radar:board-on`) plus the sidebar's
+        // `mounted` / `openTabs` observables keep the board in every session
+        // once the user turned it on, and leave it off after they close it.
+        try {
+          ctx.inject(['sidebarRight'], scope => {
+            const right = scope.sidebarRight !== undefined ? scope.sidebarRight : ctx.get('sidebarRight')
+            if (right === undefined || right === null || right.mounted === undefined || typeof right.openTab !== 'function') return
+            let knownSession
+            let knownHad = false
+            let ensureTimer = 0
+            let attempts = 0
+
+            const hasBoard = sessionId => {
+              if (sessionId === undefined || sessionId === null) return false
+              try {
+                const list = right.openTabs !== undefined && typeof right.openTabs.getSnapshot === 'function'
+                  ? right.openTabs.getSnapshot()
+                  : []
+                return (list || []).some(tab => tab.sessionId === sessionId && tab.kind === SIDEBAR_TAB_KIND)
+              } catch {
+                return false
+              }
+            }
+
+            const stopEnsure = () => {
+              if (ensureTimer) {
+                try { window.clearTimeout(ensureTimer) } catch { /* no timers */ }
+                ensureTimer = 0
+              }
+            }
+
+            const ensure = () => {
+              ensureTimer = 0
+              const sessionId = right.mounted.getSnapshot()
+              if (sessionId === undefined || sessionId === null) return
+              if (readBoardOn() !== true || hasBoard(sessionId)) return
+              attempts += 1
+              try {
+                right.openTab(SIDEBAR_TAB_KIND)
+              } catch {
+                // A freshly switched-to session's Seat may not have adopted its
+                // store yet; retry briefly until it does (or the session changes).
+                if (attempts < 40) {
+                  try { ensureTimer = window.setTimeout(ensure, 60) } catch { /* no timers */ }
+                }
+              }
+            }
+
+            const sync = () => {
+              const sessionId = right.mounted.getSnapshot()
+              const had = hasBoard(sessionId)
+              if (sessionId !== knownSession) {
+                knownSession = sessionId
+                knownHad = had
+                attempts = 0
+                stopEnsure()
+                if (sessionId !== undefined && sessionId !== null) {
+                  if (readBoardOn() === null && had) writeBoardOn(true)
+                  if (readBoardOn() === true) ensure()
+                }
+                return
+              }
+              if (knownHad && !had) writeBoardOn(false)               // user closed the board
+              else if (!knownHad && had) writeBoardOn(true)          // opened from the Sidebar guide page
+              knownHad = had
+            }
+
+            if (typeof scope.effect === 'function') {
+              scope.effect(() => {
+                const offMounted = typeof right.mounted.subscribe === 'function' ? right.mounted.subscribe(sync) : null
+                const offTabs = right.openTabs !== undefined && typeof right.openTabs.subscribe === 'function' ? right.openTabs.subscribe(sync) : null
+                sync()
+                return () => {
+                  stopEnsure()
+                  if (typeof offMounted === 'function') offMounted()
+                  if (typeof offTabs === 'function') offTabs()
+                }
+              }, 'radar: sidebar session sync')
+            } else {
+              sync()
+            }
+          })
+        } catch {
+          /* runtime without sidebarRight or ctx.inject */
         }
 
         // The board lives in the right Sidebar as a tab, opened from the

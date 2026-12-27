@@ -28,6 +28,7 @@ Storefront screenshots are declared in `screenshots.json` at the repo root (`ass
 - **Queue export** — copy the filtered queue as a Markdown checklist.
 - **Search syntax** — `@workspace`, `status:running|approval|question|plan|done|stalled`, `p:1-5`, combined with free text.
 - **Cross-session content search** — free words are also matched against every session's prompts and answers (host-cached corpus, up to 80 sessions, 3 snippet hits per session) with highlighted snippets that jump to the session; `@workspace` / `status:` / `p:` filters stay out of the content query.
+- **Cross-session memory** — once you open dsh-radar in any session, switching to a session without it opens it in that session's right sidebar too; closing it turns the choice off so new sessions stay clean, until you open it again from the `dsh-radar` header button or the Sidebar guide page (stored in `localStorage['dsh-radar:board-on']`).
 - **Completion chime** — a softer tone plays when a run finishes unread; the 🔔 menu can mute it.
 - **Privacy** — the list only shows the first prompt, last answer, turn count and token usage of each session. Timelines are fetched on demand (last 12 summaries) and folded locally by `sessionQuery`. The plugin only requests same-origin routes on the local DSH host (relative `/plugins/dsh-radar/...` paths) and connects to no third-party service — that is the Network capability the market's static scan reports.
 

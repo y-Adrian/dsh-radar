@@ -30,6 +30,8 @@ window.__ModuleLoader__.load({
 
     const SIDEBAR_TAB_ID = 'radar'
     const SIDEBAR_TAB_KIND = 'radar'
+    /** Global (cross-session) switch: should the board be in every session's right Sidebar? */
+    const BOARD_ON_KEY = 'dsh-radar:board-on'
     /**
      * The board refreshes from pushes, not from a timer: session activity
      * arrives through the client session list (updatedAt/running), and one
