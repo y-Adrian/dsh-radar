@@ -143,7 +143,7 @@
       <h1>一张调度台，<br />看住所有会话</h1>
       <p class="lead">同时开着好几个会话，雷达把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
       <div class="badges">
-        <span class="badge">v0.5.7</span>
+        <span class="badge">v0.5.8</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
@@ -160,11 +160,12 @@
         <a href="#install-zh">安装</a>
         <a href="#updates-zh">最近更新</a>
         <a href="#faq-zh">常见问题</a>
+        <a href="#feedback-zh">反馈</a>
       </nav>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="调度台总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
-      <figcaption>调度台总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.7）。</figcaption>
+      <figcaption>调度台总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.8）。</figcaption>
     </figure>
   </section>
 
@@ -267,7 +268,7 @@ dsh plugin update dsh-radar-board
 
 # 卸载
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.7</code> 锁定版本。</p>
+        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.8</code> 锁定版本。</p>
       </div>
       <div>
         <ol class="steps">
@@ -285,10 +286,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
+      <li><span class="ver">0.5.8</span><span class="txt"><strong>反馈渠道</strong>：新增中英双语 Bug / 功能建议 Issue 表单（含版本与环境必填项）；调度台底部新增「报告 Bug · 功能建议」链接并自动预填当前插件版本；官网新增反馈入口。</span></li>
       <li><span class="ver">0.5.7</span><span class="txt"><strong>官网展示下载量</strong>：首屏徽标实时读取 npm 官方接口，显示本月与累计下载次数（点击直达 npm）。</span></li>
       <li><span class="ver">0.5.6</span><span class="txt"><strong>官网双语化</strong>：中文 / English 一键切换，两套介绍与两套界面截图；<code>site:check</code> 随 CI 校验，新版本必须同步更新本页。</span></li>
       <li><span class="ver">0.5.5</span><span class="txt"><strong>任务队列</strong>：排队提示词，按 P1→P5 自动执行；指定已有会话或新建会话；遇审批自动暂停。</span></li>
-      <li><span class="ver">0.5.4</span><span class="txt"><strong>提醒设置</strong>：勿扰模式、静音工作区、仅高优先级提醒、合并通知、标签页 <code>⚠N</code> 角标。</span></li>
     </ul>
   </section>
 
@@ -316,6 +317,17 @@ dsh plugin remove dsh-radar-board</code></pre>
     </details>
   </section>
 
+  <section class="block" id="feedback-zh">
+    <h2>反馈与贡献</h2>
+    <p class="sub">遇到 bug、界面不好用，或者想要新功能——直接开一个 issue，中英文都欢迎。带上截图和版本号（面板左下角）能让我们更快定位。</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 报告 Bug</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 功能建议</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues" target="_blank" rel="noopener">查看所有 Issue</a>
+    </div>
+    <p class="note">Issue 表单会自动要求填写插件版本、DSH 版本与系统环境，并预留截图/日志栏；调度台面板底部也有「报告 Bug · 功能建议」链接，点开会自动带上当前插件版本。</p>
+  </section>
+
   <div class="lang-foot">
     <a href="https://github.com/y-Adrian/dsh-radar">GitHub 仓库</a>
     <a href="https://www.npmjs.com/package/dsh-radar-board">npm</a>
@@ -336,7 +348,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <h1>Every session,<br />one dispatch board</h1>
       <p class="lead">Running several sessions at once? Radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
       <div class="badges">
-        <span class="badge">v0.5.7</span>
+        <span class="badge">v0.5.8</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
@@ -353,11 +365,12 @@ dsh plugin remove dsh-radar-board</code></pre>
         <a href="#install-en">Install</a>
         <a href="#updates-en">What's new</a>
         <a href="#faq-en">FAQ</a>
+        <a href="#feedback-en">Feedback</a>
       </nav>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="Session board overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
-      <figcaption>The board at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.7).</figcaption>
+      <figcaption>The board at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.8).</figcaption>
     </figure>
   </section>
 
@@ -460,7 +473,7 @@ dsh plugin update dsh-radar-board
 
 # uninstall
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The package is <code>dsh-radar-board</code>; pin a version with <code>dsh-radar-board@0.5.7</code> if you like.</p>
+        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The package is <code>dsh-radar-board</code>; pin a version with <code>dsh-radar-board@0.5.8</code> if you like.</p>
       </div>
       <div>
         <ol class="steps">
@@ -478,10 +491,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
+      <li><span class="ver">0.5.8</span><span class="txt"><strong>Feedback channels</strong>: bilingual Bug and Feature request issue forms (version and environment required); the board footer links to both and prefills the current plugin version; a feedback section on this site.</span></li>
       <li><span class="ver">0.5.7</span><span class="txt"><strong>Download counts on the site</strong>: the hero badge reads npm's official API for this month and all-time downloads (click through to npm).</span></li>
       <li><span class="ver">0.5.6</span><span class="txt"><strong>Bilingual website</strong>: one-click 中文 / English switch with two introductions and two screenshot sets; a <code>site:check</code> in CI keeps this page in step with every release.</span></li>
       <li><span class="ver">0.5.5</span><span class="txt"><strong>Task queue</strong>: line up prompts and run them automatically P1→P5, against an existing session or a new one; pauses on approvals.</span></li>
-      <li><span class="ver">0.5.4</span><span class="txt"><strong>Alert preferences</strong>: Do Not Disturb, mute a workspace, priority-only alerts, merged notifications, the <code>⚠N</code> tab badge.</span></li>
     </ul>
   </section>
 
@@ -507,6 +520,17 @@ dsh plugin remove dsh-radar-board</code></pre>
       <summary>Why are the status pills a fixed width?</summary>
       <p>The six labels have very different lengths (Running / Waiting for approval / Done…). Giving each pill the same width lets the rank, title, elapsed time and priority line up in columns, which makes the list much faster to scan.</p>
     </details>
+  </section>
+
+  <section class="block" id="feedback-en">
+    <h2>Feedback &amp; contributing</h2>
+    <p class="sub">Found a bug, found something awkward, or want a new feature? Open an issue — English and Chinese are both welcome. A screenshot and the version number (bottom-left of the panel) help us track it down faster.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 Report a bug</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 Suggest a feature</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues" target="_blank" rel="noopener">Browse all issues</a>
+    </div>
+    <p class="note">The issue forms ask for your plugin version, DSH version and environment, and leave room for screenshots and logs. The board footer also has "Report a bug · Suggest a feature" links that prefill the current plugin version.</p>
   </section>
 
   <div class="lang-foot">

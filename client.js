@@ -24,6 +24,10 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'radar'
     const ROUTE = '/plugins/dsh-radar/sessions'
 
+    // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
+    const RADAR_VERSION = '0.5.8'
+    const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
+
     const SIDEBAR_TAB_ID = 'radar'
     const SIDEBAR_TAB_KIND = 'radar'
     /**
@@ -260,6 +264,8 @@ window.__ModuleLoader__.load({
         prioHint: '从左到右：最高 → 最低；点击色点设置优先级，越高 CFS 虚拟运行时间增长越慢、排得越靠前',
         prioOrder: '色点顺序：左 = 最高，右 = 最低（红 → 橙 → 黄 → 蓝 → 灰）',
         keysHint: '快捷键：j/k 选择，Enter 打开，/ 搜索，Esc 取消',
+        feedbackBug: '报告 Bug',
+        feedbackIdea: '功能建议',
         schedHint: '顺序按 CFS 虚拟运行时间：跑得越久越靠后，高优先级增长更慢，新建会话从最小 vruntime 起步；等待中的会话不累积虚拟时间。优先级色点左起最高、右至最低。',
         kanbanDoing: '进行中',
         kanbanReview: '待你处理',
@@ -483,6 +489,8 @@ window.__ModuleLoader__.load({
         prioHint: 'Left to right: highest -> lowest; click a dot to set the priority. Higher burns CFS virtual run time slower, so it sorts earlier',
         prioOrder: 'Dot order: left = highest, right = lowest (red -> orange -> yellow -> blue -> grey)',
         keysHint: 'Keys: j/k select, Enter open, / search, Esc clear',
+        feedbackBug: 'Report a bug',
+        feedbackIdea: 'Suggest a feature',
         schedHint: 'Ordered by CFS virtual run time: the longer it ran the later it sorts, higher priority accrues slower, and a new session starts at the smallest vruntime; waiting sessions accrue nothing. Priority dots read highest (left) to lowest (right).',
         kanbanDoing: 'Doing',
         kanbanReview: 'Needs you',
@@ -1518,6 +1526,19 @@ function formatRunTime(ms) {
         gap: '6px',
         paddingTop: '8px',
         borderTop: '1px solid var(--dsw-alias-border-l1)',
+      },
+      footerMeta: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '6px',
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      feedbackLink: {
+        color: 'var(--dsw-alias-label-secondary)',
+        textDecoration: 'underline',
+        cursor: 'pointer',
       },
       count: {
         fontSize: '11px',
@@ -4319,9 +4340,19 @@ function formatRunTime(ms) {
           )),
         )
 
+      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
         h('div', { style: S.schedHint }, t('keysHint')),
+        h('div', { style: S.footerMeta },
+          h('span', null, `v${RADAR_VERSION}`),
+          h('span', null, '·'),
+          h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackBug')),
+          h('span', null, '·'),
+          h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackIdea')),
+        ),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'

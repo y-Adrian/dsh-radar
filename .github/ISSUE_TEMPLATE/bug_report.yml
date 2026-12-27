@@ -1,0 +1,87 @@
+name: "🐞 Bug 报告 / Bug report"
+description: "界面异常、行为不符合预期、插件报错、卡顿等 / Crashes, wrong behavior, UI glitches or lag"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量填写可复现的信息。**英文或中文都可以**，截图最有帮助。
+        Thanks for taking the time to report a bug — English or Chinese is fine, and screenshots help a lot.
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 一句话说明问题，越具体越好 / A concise description of the bug.
+      placeholder: 例如：在 400px 宽的侧边栏里点击「批准一次」后卡片没有消失……
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 怎样一步步触发它 / How can we trigger it step by step?
+      placeholder: |
+        1. 打开一个正在运行的会话
+        2. 在调度台点击 …
+        3. 看到 …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望的结果 / What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么 / What happened instead
+      description: 报错文字可以直接粘在这里（浏览器控制台 / DevTools Console 的红字尤其有用）
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: dsh-radar-board 版本 / Plugin version
+      description: 调度台面板左下角显示 `vX.Y.Z`；也可以 `npm view dsh-radar-board version`
+      placeholder: "0.5.8"
+    validations:
+      required: true
+  - type: input
+    id: dsh
+    attributes:
+      label: DSH 版本与运行方式 / DSH version and mode
+      placeholder: "DSH 0.4.0-rc.1 · 桌面应用（或 Web）"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 系统 / 浏览器（可选）/ OS and browser (optional)
+      placeholder: "macOS 15 · Chrome 141（或 Electron 版本）"
+    validations:
+      required: false
+  - type: dropdown
+    id: lang
+    attributes:
+      label: 界面语言 / UI language
+      options:
+        - 中文
+        - English
+        - 其他 / Other
+  - type: textarea
+    id: extras
+    attributes:
+      label: 截图、日志或补充 / Screenshots, logs or extra context
+      description: 可以直接把截图拖进来 / Drag screenshots in here
+      render: markdown
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 检查项 / Checklist
+      options:
+        - label: 我搜索过已有 issue，没有找到重复 / I searched existing issues and found no duplicate
+          required: false

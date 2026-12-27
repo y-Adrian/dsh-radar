@@ -24,6 +24,10 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'radar'
     const ROUTE = '/plugins/dsh-radar/sessions'
 
+    // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
+    const RADAR_VERSION = '__RADAR_VERSION__'
+    const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
+
     const SIDEBAR_TAB_ID = 'radar'
     const SIDEBAR_TAB_KIND = 'radar'
     /**

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 使用文档、安装与 FAQ / Docs, install & FAQ
+    url: https://y-adrian.github.io/dsh-radar/
+    about: 中英文官网：功能说明、截图、安装步骤与常见问题
+  - name: 📦 npm 包页 / npm package
+    url: https://www.npmjs.com/package/dsh-radar-board
+    about: 版本记录、下载量与依赖信息 / versions, downloads and dependencies
+  - name: 📝 更新日志 / Changelog
+    url: https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md
+    about: 每个版本修了什么、加了什么 / What changed in each release

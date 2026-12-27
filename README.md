@@ -108,6 +108,15 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 | `dsh-radar:notify-done` | 设为 `0` 关闭完成提示音 |
 | `dsh-radar:alert-prefs` | 提醒偏好 JSON：`{dnd, muted:{工作区:true}, maxPriority}` |
 
+## 反馈与贡献
+
+遇到 Bug 或想提体验建议，直接开 Issue（中英文皆可）：
+
+- 🐞 [报告 Bug](https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml) — 表单会要求填插件版本、DSH 版本与运行方式、系统/浏览器，并留了截图与日志的位置；
+- 💡 [功能建议](https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml) — 说说痛点、期望方案与影响程度；
+- 调度台面板底部也有「报告 Bug · 功能建议」两个链接，点开会自动带上当前插件版本；官网 [反馈区](https://y-adrian.github.io/dsh-radar/#feedback-zh) 同样直达这两个表单。
+- 提交前请先搜一下已有 Issue，避免重复。
+
 ## 测试与发布自检
 
 ```sh

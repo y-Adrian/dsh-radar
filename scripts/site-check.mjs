@@ -31,7 +31,7 @@ const enHtml = enStart === -1 ? '' : html.slice(enStart)
 ok(/data-lang="en"[^>]*hidden/.test(html), 'en panel should start hidden (zh is the default)')
 ok(enHtml.includes('data-lang="en"'), 'en panel malformed')
 ok(html.includes('data-set-lang="zh"') && html.includes('data-set-lang="en"'), 'language toggle buttons missing')
-for (const id of ['features', 'shots', 'install', 'updates', 'faq']) {
+for (const id of ['features', 'shots', 'install', 'updates', 'faq', 'feedback']) {
   ok(zhHtml.includes(`id="${id}-zh"`), `zh panel is missing section #${id}-zh`)
   ok(enHtml.includes(`id="${id}-en"`), `en panel is missing section #${id}-en`)
 }
@@ -66,6 +66,18 @@ ok(html.includes('api.npmjs.org/downloads/point'), 'page does not call the npm d
 for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
   ok(part.includes('data-dl-month') && part.includes('data-dl-total'), `${name} panel lacks the npm download badge`)
 }
+
+// 4c. Feedback entry points: the website links to both issue forms and the board footer ships them.
+for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
+  ok(part.includes('issues/new?template=bug_report.yml'), `${name} panel does not link the bug report form`)
+  ok(part.includes('issues/new?template=feature_request.yml'), `${name} panel does not link the feature request form`)
+}
+for (const f of ['bug_report.yml', 'feature_request.yml', 'config.yml']) {
+  ok(fs.existsSync(path.join(root, '.github/ISSUE_TEMPLATE', f)), `.github/ISSUE_TEMPLATE/${f} is missing`)
+}
+const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
+ok(client.includes('issues/new') && client.includes('template=bug_report.yml') && client.includes('template=feature_request.yml'), 'client.js lacks the footer feedback links')
+ok(!client.includes('__RADAR_VERSION__'), 'client.js still contains the __RADAR_VERSION__ placeholder')
 
 // 5. Don't let stale npm names or local-machine paths creep into the public page.
 ok(!html.includes('/Users/'), 'docs/index.html contains a local absolute path')

@@ -52,7 +52,8 @@ for (const name of ORDER) {
   chunks.push(trimmed)
 }
 
-const output = `${chunks.join('\n\n')}\n`
+const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
+const output = `${chunks.join('\n\n')}\n`.replaceAll('__RADAR_VERSION__', pkg.version)
 const target = path.join(root, 'client.js')
 const previous = await readFile(target, 'utf8').catch(() => '')
 if (previous !== output) {

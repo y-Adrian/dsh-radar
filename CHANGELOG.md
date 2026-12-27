@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.8
+
+- **反馈渠道**：新增中英双语 GitHub Issue 表单——`.github/ISSUE_TEMPLATE/bug_report.yml`（发生了什么 / 复现步骤 / 期望 / 实际 / 插件版本 / DSH 版本与运行方式 / 系统浏览器 / 界面语言 / 截图日志 / 查重勾选）与 `feature_request.yml`（痛点 / 期望方案 / 替代方案 / 涉及区域 / 影响程度），`config.yml` 关闭空白 issue 并挂上官网、npm 与 CHANGELOG 链接（bug → `bug`，feature → `enhancement`）。
+- **调度台底部反馈入口**：页脚新增 `vX.Y.Z · 报告 Bug · 功能建议`（英文 `Report a bug` / `Suggest a feature`），链接打开对应 Issue 表单并预填当前插件版本；版本号在构建时由 `scripts/build.mjs` 从 `package.json` 注入（`__RADAR_VERSION__` 占位符）。
+- **官网反馈区**：中英面板各新增「反馈与贡献 / Feedback & contributing」区（报告 Bug、功能建议、查看全部 Issue）并加入页内导航；`scripts/site-check.mjs` 校验两个面板的反馈链接、三份模板文件存在以及 `client.js` 内含反馈链接且不再含版本占位符。
+- 新增 i18n 键 `feedbackBug` / `feedbackIdea`；测试全部通过。
+
 ## 0.5.7
 
 - **官网展示下载量**：首屏徽标新增 `⬇ 本月下载 … · 累计 …`（英文对应 `… downloads this month · … all time`），由页面脚本实时读取 npm 官方接口 `api.npmjs.org/downloads/point`（本月区间 + 自 2026-12-12 起的累计区间，CORS 公开接口，失败时保留 `—`），点击直达 npm 包页；隐私说明同步注明这是页面唯一的外部请求。

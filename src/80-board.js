@@ -925,9 +925,19 @@
           )),
         )
 
+      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
         h('div', { style: S.schedHint }, t('keysHint')),
+        h('div', { style: S.footerMeta },
+          h('span', null, `v${RADAR_VERSION}`),
+          h('span', null, '·'),
+          h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackBug')),
+          h('span', null, '·'),
+          h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackIdea')),
+        ),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'

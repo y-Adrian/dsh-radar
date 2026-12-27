@@ -162,6 +162,19 @@
         paddingTop: '8px',
         borderTop: '1px solid var(--dsw-alias-border-l1)',
       },
+      footerMeta: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '6px',
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      feedbackLink: {
+        color: 'var(--dsw-alias-label-secondary)',
+        textDecoration: 'underline',
+        cursor: 'pointer',
+      },
       count: {
         fontSize: '11px',
         fontWeight: 500,

@@ -41,6 +41,15 @@ dsh plugin add dsh-radar-board
 dsh plugin --profile desktop add github:y-Adrian/dsh-radar
 ```
 
+## Feedback
+
+Found a bug or have an idea? Open an issue — English or Chinese is fine:
+
+- 🐞 [Report a bug](https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml) — the form asks for plugin version, DSH version and mode, OS/browser, and leaves room for screenshots and logs;
+- 💡 [Feature request](https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml) — describe the pain point, your proposed solution and how much it matters;
+- the board footer has "Report a bug · Suggest a feature" links that prefill the current plugin version, and the [website feedback section](https://y-adrian.github.io/dsh-radar/#feedback-en) links to both forms.
+- Please search existing issues first.
+
 ## Website
 
 📄 <https://y-adrian.github.io/dsh-radar/> — bilingual (switch in the top bar, or `?lang=zh` / `?lang=en`), with a separate introduction and screenshot set in each language:
