@@ -1,6 +1,6 @@
 {
   "name": "dsh-radar-board",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "type": "module",
   "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
   "exports": {
@@ -43,7 +43,8 @@
     "demo:gif": "node scripts/demo-gif.mjs",
     "e2e": "node e2e/run.mjs",
     "shots": "node scripts/site-shots.mjs",
-    "site:check": "node scripts/site-check.mjs"
+    "site:check": "node scripts/site-check.mjs",
+    "site:motion": "node e2e/site-motion.mjs"
   },
   "keywords": [
     "dsh",

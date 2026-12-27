@@ -79,6 +79,13 @@ const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
 ok(client.includes('issues/new') && client.includes('template=bug_report.yml') && client.includes('template=feature_request.yml'), 'client.js lacks the footer feedback links')
 ok(!client.includes('__RADAR_VERSION__'), 'client.js still contains the __RADAR_VERSION__ placeholder')
 
+// 4d. Motion: progress bar, reveal observer, smooth section settle, reduced-motion fallback.
+ok(html.includes('class="progress"'), 'missing scroll progress bar')
+ok(html.includes('prefers-reduced-motion: reduce'), 'missing prefers-reduced-motion handling')
+ok(html.includes('IntersectionObserver'), 'missing reveal IntersectionObserver')
+ok(html.includes('function settle()') && html.includes("behavior: 'smooth'"), 'missing section settle scroll')
+ok((html.match(/scroll-shot/g) || []).length >= 2, 'missing scroll-linked shot figures')
+
 // 5. Don't let stale npm names or local-machine paths creep into the public page.
 ok(!html.includes('/Users/'), 'docs/index.html contains a local absolute path')
 ok(!/dsh plugin[^<\n]*add dsh-radar(?![-a-z])/.test(html), 'docs/index.html tells users to install the old package name "dsh-radar"')

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.9
+
+- **官网动效（苹果官网式区块吸附）**：`docs/index.html` 新增滚动脚本——当用户停下滚动且某个板块的顶部接近吸顶栏（`NEAR = 110px`）时，平滑滚动使该板块顶部刚好停在吸顶栏下方（`--topbar-h` 动态写入 `scroll-margin-top`，锚点跳转与吸附对齐）；中部阅读不会被打断，`prefers-reduced-motion` 下完全关闭。
+- **进场浮现**：`IntersectionObserver` 给首屏文案、功能卡、更新条目、FAQ、安装两栏、页脚等加 `.reveal` + 错峰延迟（0/70/140ms）；两张队列大图在支持的浏览器用 `animation-timeline: view()` 做滚动联动的淡入上浮（`.scroll-shot`）。
+- **阅读进度条**：页面顶部 2px 强调色进度条（`requestAnimationFrame` 节流）。
+- `scripts/site-check.mjs` 增加动效静态校验；Playwright 验证中英文吸附、锚点、进度条与 reduced-motion（全部通过）。
+
 ## 0.5.8
 
 - **反馈渠道**：新增中英双语 GitHub Issue 表单——`.github/ISSUE_TEMPLATE/bug_report.yml`（发生了什么 / 复现步骤 / 期望 / 实际 / 插件版本 / DSH 版本与运行方式 / 系统浏览器 / 界面语言 / 截图日志 / 查重勾选）与 `feature_request.yml`（痛点 / 期望方案 / 替代方案 / 涉及区域 / 影响程度），`config.yml` 关闭空白 issue 并挂上官网、npm 与 CHANGELOG 链接（bug → `bug`，feature → `enhancement`）。

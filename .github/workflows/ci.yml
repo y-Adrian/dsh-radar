@@ -21,3 +21,4 @@ jobs:
       - run: node scripts/site-check.mjs
       - run: npx playwright install --with-deps chromium
       - run: node e2e/run.mjs
+      - run: node e2e/site-motion.mjs
