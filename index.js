@@ -30,6 +30,8 @@ const OUTLINE_PATH = '/plugins/dsh-radar/outline'
 const REPLY_PATH = '/plugins/dsh-radar/reply'
 /** Cross-session content search (prompts + answers in full text). */
 const SEARCH_PATH = '/plugins/dsh-radar/search'
+/** Compact parent/child links for subagent session trees. */
+const LINEAGE_PATH = '/plugins/dsh-radar/lineage'
 const QUEUE_PATH = '/plugins/dsh-radar/queue'
 const WEBHOOK_PATH = '/plugins/dsh-radar/webhook'
 const MAX_WEBHOOK_TEXT_BYTES = 1800
@@ -425,6 +427,8 @@ export function foldSession(snapshot) {
     createdAt: typeof header.createdAt === 'number' ? header.createdAt : undefined,
     cwd: typeof header.cwd === 'string' ? header.cwd : undefined,
     origin: header.origin === 'subagent' ? 'subagent' : undefined,
+    parentSession: typeof header.parentSession === 'string' && header.parentSession !== '' ? header.parentSession : undefined,
+    delegationDepth: typeof header.delegationDepth === 'number' && Number.isFinite(header.delegationDepth) && header.delegationDepth > 0 ? header.delegationDepth : undefined,
     outline: turns.slice(-OUTLINE_TURNS),
     messages: messages.slice(-TIMELINE_MESSAGES),
     usage: usage.reported === 0 ? undefined : {
@@ -435,6 +439,49 @@ export function foldSession(snapshot) {
       total: usage.totalTokens,
     },
   }
+}
+
+/**
+ * Project the persisted session headers into the minimum needed to draw
+ * delegation trees. Only subagent-linked headers and their ancestors are
+ * returned: a profile full of ordinary sessions costs one tiny empty reply.
+ * No events, prompts or messages leave the host here.
+ */
+export function collectLineage(records) {
+  const headers = new Map()
+  for (const record of Array.isArray(records) ? records : []) {
+    const header = record?.header
+    if (header === null || typeof header !== 'object') continue
+    if (typeof header.id !== 'string' || header.id === '') continue
+    if (!headers.has(header.id)) headers.set(header.id, header)
+  }
+  const relevant = new Set()
+  for (const header of headers.values()) {
+    const parent = typeof header.parentSession === 'string' && header.parentSession !== '' ? header.parentSession : ''
+    if (header.origin !== 'subagent' && parent === '') continue
+    let current = header
+    for (let guard = 0; current !== undefined && guard < 64; guard += 1) {
+      if (relevant.has(current.id)) break
+      relevant.add(current.id)
+      const next = typeof current.parentSession === 'string' && current.parentSession !== '' ? headers.get(current.parentSession) : undefined
+      current = next
+    }
+  }
+  const lineage = []
+  for (const header of headers.values()) {
+    if (!relevant.has(header.id)) continue
+    const parent = typeof header.parentSession === 'string' && header.parentSession !== '' ? header.parentSession : undefined
+    const depth = typeof header.delegationDepth === 'number' && Number.isFinite(header.delegationDepth) && header.delegationDepth > 0 ? header.delegationDepth : undefined
+    lineage.push({
+      id: header.id,
+      parentSession: parent,
+      delegationDepth: depth,
+      origin: header.origin === 'subagent' ? 'subagent' : undefined,
+      createdAt: typeof header.createdAt === 'number' ? header.createdAt : undefined,
+      cwd: typeof header.cwd === 'string' ? header.cwd : undefined,
+    })
+  }
+  return lineage
 }
 
 /**
@@ -954,6 +1001,31 @@ export function apply(ctx) {
     },
   }
 
+  const lineageRoute = {
+    kind: 'exact',
+    path: LINEAGE_PATH,
+    async handler(req, res) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'method not allowed' }))
+        return
+      }
+      try {
+        const query = providerOf(ctx)
+        if (query === undefined) {
+          writeJsonWithEtag(req, res, JSON.stringify({ sessions: [] }))
+          return
+        }
+        const records = await query.listSessions()
+        writeJsonWithEtag(req, res, JSON.stringify({ sessions: collectLineage(records) }))
+      } catch (error) {
+        ctx.logger?.warn?.(`radar: lineage route failed: ${error instanceof Error ? error.message : String(error)}`)
+        res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'internal' }))
+      }
+    },
+  }
+
 
   const queueRoute = {
     kind: 'exact',
@@ -1027,7 +1099,7 @@ export function apply(ctx) {
   }
 
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(queueRoute), routes.register(webhookRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(lineageRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(queueRoute), routes.register(webhookRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

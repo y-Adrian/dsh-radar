@@ -372,6 +372,8 @@ function formatRunTime(ms) {
           updatedAt: typeof summary.updatedAt === 'number' ? summary.updatedAt : undefined,
           blank: summary.blank === true,
           origin: summary.origin,
+          parentSession: typeof summary.parentSession === 'string' && summary.parentSession !== '' ? summary.parentSession : undefined,
+          delegationDepth: typeof summary.delegationDepth === 'number' && Number.isFinite(summary.delegationDepth) && summary.delegationDepth > 0 ? summary.delegationDepth : undefined,
           retained: summary.retainedBy !== undefined && summary.retainedBy.mainView > 0,
           status,
           priority: priorityOf(status),

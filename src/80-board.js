@@ -43,6 +43,8 @@
       const [queueThenText, setQueueThenText] = useState('')
       const [queueThenOpen, setQueueThenOpen] = useState(false)
       const [queueTick, setQueueTick] = useState(0)
+      const command = useCommandData()
+      const [commandOpen, setCommandOpen] = useState(loadCommandOpen)
       const queueRef = useRef(queue)
       queueRef.current = queue
       const queueBusyRef = useRef(false)
@@ -1243,9 +1245,27 @@
         sessions,
         openRow,
       })
+      const commandSection = h(CommandPanel, {
+        t,
+        teams: command.teams,
+        lineage: command.lineage,
+        sessions,
+        statuses,
+        open: commandOpen,
+        setOpen: (value) => {
+          const next = typeof value === 'function' ? value(commandOpen) : value
+          setCommandOpen(next)
+          storeCommandOpen(next)
+        },
+        reload: command.reload,
+        teamsError: command.teamsError,
+        lineageError: command.lineageError,
+        updatedAt: command.updatedAt,
+        openRow,
+      })
 
       return h('div', {
         style: S.page,
       }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
-        h('div', { style: zoom === 1 ? null : { zoom } }, queueSection, contentBlock, listSection)), footer)
+        h('div', { style: zoom === 1 ? null : { zoom } }, commandSection, queueSection, contentBlock, listSection)), footer)
     }

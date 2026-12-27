@@ -1,6 +1,7 @@
 // Renders the bilingual website screenshots from the real client bundle.
-// Three states per language (Chinese + English): the board overview, the
-// task queue, and the reminder centre menu. Writes docs/screenshots/<lang>-{shot}.png.
+// Four states per language (Chinese + English): the board overview, the task
+// queue, the reminder centre menu and the multi-agent command view. Writes
+// docs/screenshots/<lang>-{shot}.png.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -86,7 +87,7 @@ window.__ready = (async () => {
   const zh = lang === 'zh'
   const T = (a, b) => (zh ? a : b)
   const statuses = new Map()
-  const ids = ['A', 'B', 'C', 'D']
+  const ids = window.__shot === 'command' ? ['C', 'D'] : ['A', 'B', 'C', 'D']
   const byId = {
     A: { displayTitle: T('竞品调研', 'Competitor research'), cwd: '/work/market', updatedAt: now - 120000, blank: false },
     B: { displayTitle: T('修复登录页样式', 'Fix login page layout'), cwd: '/work/web', updatedAt: now - 300000, blank: false },
@@ -105,6 +106,46 @@ window.__ready = (async () => {
     completionUnread: false,
   })
   statuses.set('D', { running: false, pendingInteraction: undefined, completionUnread: false })
+  if (window.__shot === 'command') {
+    statuses.set('m-worker', { running: true, pendingInteraction: undefined, completionUnread: false })
+    statuses.set('m-reviewer', {
+      running: true,
+      pendingInteraction: {
+        key: 'ap:2', kind: 'approval', toolName: 'Bash', callId: 'c2',
+        reason: T('需要运行测试', 'Needs to run tests'),
+        answer: function () {},
+      },
+      completionUnread: false,
+    })
+    statuses.set('m-ops', { running: false, pendingInteraction: undefined, completionUnread: false })
+  }
+  const commandTeam = {
+    workspace: '/work/dsh-radar',
+    teamId: 'radar-0514',
+    name: T('发布 0.5.14 · 多代理指挥台', 'Release 0.5.14 · Multi-agent command view'),
+    description: T('交付多代理指挥台并完成发布', 'Ship the multi-agent command view and release it'),
+    captainSessionId: 'C',
+    phase: 'running',
+    halted: false,
+    members: [
+      { id: 'm-worker', name: 'worker', role: T('实现', 'Implementation'), activity: 'working', currentTask: 't2', done: 2, total: 4, unread: 1 },
+      { id: 'm-reviewer', name: 'reviewer', role: T('复核', 'Review'), activity: 'working', currentTask: 't3', done: 1, total: 3 },
+      { id: 'm-ops', name: 'ops', role: T('发布', 'Release'), activity: 'idle', done: 0, total: 1 },
+    ],
+    tasks: [
+      { id: 't1', subject: T('确认指挥台交互与文案', 'Confirm command view interactions and copy'), status: 'completed', assignee: 'worker', dependencies: [], kind: 'implementation', updatedAt: now - 600000 },
+      { id: 't2', subject: T('实现团队瓶颈与子代理谱系', 'Implement team bottleneck and subagent lineage'), status: 'in_progress', assignee: 'worker', dependencies: ['t1'], kind: 'implementation', updatedAt: now - 120000 },
+      { id: 't3', subject: T('复核样式、英文文案与回归测试', 'Review styles, English copy and regression tests'), status: 'pending', assignee: 'reviewer', dependencies: ['t2'], kind: 'review', updatedAt: now - 90000 },
+      { id: 't4', subject: T('更新官网并发布 0.5.14', 'Update the website and release 0.5.14'), status: 'pending', assignee: 'ops', dependencies: ['t3'], kind: 'integration', updatedAt: now - 60000 },
+    ],
+    captainInbox: [{ id: 'msg-1' }],
+  }
+  const commandLineage = [
+    { id: 'C', cwd: '/work/dsh-radar', createdAt: now - 3600000 },
+    { id: 'D', cwd: '/work/docs', createdAt: now - 7200000 },
+    { id: 'D1', parentSession: 'D', origin: 'subagent', delegationDepth: 1, cwd: '/work/docs' },
+    { id: 'D2', parentSession: 'D1', origin: 'subagent', delegationDepth: 2, cwd: '/work/docs' },
+  ]
   const sessions = { phase: 'ready', ids, byId }
   const useSessions = selector => selector(sessions)
   const useSessionStatus = selector => selector(statuses)
@@ -124,6 +165,7 @@ window.__ready = (async () => {
   window.localStorage.clear()
   window.localStorage.setItem('dsh-radar:finished', JSON.stringify({ D: now - 3000000 }))
   if (window.__shot === 'queue') window.localStorage.setItem('dsh-radar:queue', JSON.stringify(queue))
+  if (window.__shot === 'command') window.localStorage.setItem('dsh-radar:command-open', '1')
   if (window.__shot === 'reminders') {
     window.Notification = class {
       static permission = 'granted'
@@ -142,6 +184,8 @@ window.__ready = (async () => {
   window.fetch = async url => {
     const target = String(url)
     if (target.indexOf('/webhook') !== -1) return { ok: true, status: 200, json: async () => ({ ok: true }) }
+    if (target.indexOf('/plugins/dsh-agent-teams/state') !== -1) return { ok: true, status: 200, json: async () => ({ teams: [commandTeam] }) }
+    if (target.indexOf('/plugins/dsh-radar/lineage') !== -1) return { ok: true, status: 200, json: async () => ({ sessions: commandLineage }) }
     if (target.indexOf('/sessions') !== -1) return { ok: true, status: 200, json: async () => persisted }
     if (target.indexOf('/toolcall') !== -1) return {
       ok: true, status: 200,
@@ -153,6 +197,7 @@ window.__ready = (async () => {
   if (!main) throw new Error('board slot not registered: ' + registered.map(r => r.name).join(','))
   const pane = document.getElementById('pane')
   if (window.__shot === 'queue') pane.style.height = '1240px'
+  if (window.__shot === 'command') pane.style.height = '1560px'
   const root = createRoot(pane)
   root.render(React.createElement(main.component, { t, useSessions, useSessionStatus, openSession: function () {}, sessionId: 'A' }))
   await new Promise(resolve => setTimeout(resolve, 900))
@@ -167,10 +212,10 @@ const channel = process.env.CI ? undefined : 'chrome'
 const browser = await chromium.launch({ channel })
 try {
   for (const lang of ['zh', 'en']) {
-    for (const shot of ['overview', 'queue', 'reminders']) {
+    for (const shot of ['overview', 'queue', 'reminders', 'command']) {
       const htmlPath = path.join(tmp, `${lang}-${shot}.html`)
       fs.writeFileSync(htmlPath, pageHtml(lang))
-      const page = await browser.newPage({ viewport: { width: 760, height: shot === 'queue' ? 1240 : 900 }, deviceScaleFactor: 2 })
+      const page = await browser.newPage({ viewport: { width: 760, height: shot === 'queue' ? 1240 : shot === 'command' ? 1560 : 900 }, deviceScaleFactor: 2 })
       page.on('pageerror', error => console.error(`[${lang}/${shot}] pageerror: ${error}`))
       await page.goto(pathToFileURL(htmlPath).href + '?shot=' + shot)
       await page.waitForFunction(() => window.__ready !== undefined, undefined, { timeout: 15000 })
