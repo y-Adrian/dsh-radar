@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.6
+
+- **官网双语化**：<https://y-adrian.github.io/dsh-radar/> 现支持中文 / English 一键切换（也支持 `?lang=zh|en`），两种语言各有独立的介绍文案与界面截图（`docs/screenshots/zh-overview.png`、`zh-queue.png`、`en-overview.png`、`en-queue.png`）；截图由 `scripts/site-shots.mjs`（`npm run shots`）用 Playwright 渲染真实 `client.js` 生成。
+- **页面与新版本同步的校验**：新增 `scripts/site-check.mjs`（`npm run site:check`），检查页面版本 = `package.json` = `CHANGELOG` 顶部版本、中英面板齐全、四张截图存在且被引用、`最近更新` 包含最新 4 个版本、无本地路径或旧包名；已接入 `ci.yml`，以后忘改官网会直接失败。`docs/publish.md` 写明每次发版更新官网的步骤，README / README.en 增加主页说明。
+- **英文批准文案**：`approvalDoCommand` 的英文标签补上空格（`Run: git push …`）。
+
 ## 0.5.5
 
 - **任务队列**：面板新增可折叠的「⚡ 任务队列」区——输入一段提示词加入队列，点「开始」后按 P1→P5 优先级（同优先级按加入时间）依次自动执行；每个条目可调优先级、重试、移除、打开对应会话，等待你处理（批准/回答/计划确认）时自动停在该条并提示。

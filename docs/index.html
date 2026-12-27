@@ -3,152 +3,568 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Radar 调度台 · dsh-radar</title>
-<meta name="description" content="dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、优先级、摘要提纲、就地批准与完成提示。" />
+<title>Radar 调度台 · DeepSeek Harness 的跨会话调度面板</title>
+<meta name="description" content="dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、CFS 优先级、摘要提纲、就地批准与回答、任务队列、卡住提醒。" />
+<meta property="og:title" content="Radar 调度台 · dsh-radar" />
+<meta property="og:description" content="把同时开着的会话排成就绪队列：摘要、提纲、就地批准、任务队列、提醒设置。" />
+<meta property="og:image" content="https://y-adrian.github.io/dsh-radar/screenshots/zh-overview.png" />
+<link rel="icon" type="image/png" href="./icon-180.png" />
 <style>
   :root {
-    --bg: #ffffff; --fg: #1f2430; --muted: #6b7280; --line: #e6e8ee;
-    --accent: #3360c6; --accent-soft: #edf2fd; --ok: #1d7a3c; --ok-soft: #e7f6ec;
-    --card: #fbfcfe;
+    --bg: #f5f6fa; --panel: #ffffff; --fg: #171a21; --muted: #5d6472;
+    --line: #e2e5ee; --line-strong: #cfd3df; --accent: #2f6fed; --accent-fg: #ffffff;
+    --accent-soft: #eaf0fe; --ok: #1d7a3c; --ok-soft: #e7f6ec; --warn: #a9540e;
+    --warn-soft: #fdf1e7; --code: #161a22; --code-fg: #e6e9f0;
+    --shadow: 0 10px 30px rgba(22, 30, 50, .10), 0 1px 2px rgba(22, 30, 50, .05);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #14161c; --fg: #e8eaf0; --muted: #9aa1ad; --line: #2a2e38;
-      --accent: #8fb0ff; --accent-soft: #1d2433; --ok: #7fd6a2; --ok-soft: #16281d;
-      --card: #191c24;
+      --bg: #0e1014; --panel: #171b23; --fg: #e8ebf2; --muted: #98a1b3;
+      --line: #262c37; --line-strong: #363e4d; --accent: #7ba2ff; --accent-fg: #0b1020;
+      --accent-soft: #1b2744; --ok: #7fd6a2; --ok-soft: #14281d; --warn: #f0a368;
+      --warn-soft: #2a1c10; --code: #0a0c10; --code-fg: #dfe3ec;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .45);
     }
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0; background: var(--bg); color: var(--fg);
-    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font: 15.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 48px 22px 72px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-  header img { width: 34px; height: 34px; border-radius: 9px; }
-  h1 { font-size: 30px; line-height: 1.25; margin: 0; letter-spacing: -0.02em; }
-  .tag { color: var(--muted); font-size: 15px; margin: 6px 0 26px; }
-  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 34px; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px;
-    border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600;
-    background: var(--card);
+  a { color: var(--accent); }
+  [hidden] { display: none !important; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--panel); padding: 6px 12px; border-radius: 8px; }
+  .skip:focus { left: 8px; z-index: 10; }
+
+  .topbar { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 5; }
+  .topbar-in { max-width: 1040px; margin: 0 auto; padding: 10px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -0.01em; color: var(--fg); text-decoration: none; }
+  .brand img { width: 28px; height: 28px; border-radius: 8px; display: block; }
+  .top-links { display: flex; align-items: center; gap: 16px; font-size: 14px; }
+  .top-links a { color: var(--muted); text-decoration: none; }
+  .top-links a:hover { color: var(--fg); }
+  .langswitch { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px; background: var(--panel); }
+  .langswitch button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 3px 11px; border-radius: 999px; cursor: pointer; }
+  .langswitch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 0 22px 64px; }
+  section { scroll-margin-top: 70px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 40px; align-items: center; padding: 56px 0 46px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 3px 10px; border-radius: 999px; }
+  h1 { font-size: clamp(30px, 4.4vw, 46px); line-height: 1.16; letter-spacing: -0.025em; margin: 16px 0 14px; }
+  .lead { font-size: 16.5px; color: var(--muted); margin: 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 22px; }
+  .badge { font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); background: var(--panel); padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--fg); text-decoration: none; font-weight: 650; font-size: 14.5px; }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:hover { transform: translateY(-1px); }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 26px; font-size: 14px; }
+  .toc a { color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--fg); }
+
+  .shot { margin: 0; }
+  .shot .frame { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot figcaption { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .hero .shot img { max-height: 620px; object-fit: cover; object-position: top; }
+
+  .block { padding: 26px 0 6px; }
+  h2 { font-size: 26px; letter-spacing: -0.015em; line-height: 1.25; margin: 30px 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .feature { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 14px; }
+  .feature .ic { font-size: 19px; line-height: 1; }
+  .feature h3 { font-size: 15.5px; margin: 8px 0 4px; letter-spacing: -0.005em; }
+  .feature p { margin: 0; font-size: 13.8px; color: var(--muted); line-height: 1.65; }
+  .feature.new { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .new-pill { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0 7px; vertical-align: 1px; }
+
+  .shots { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 6px; }
+  .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+
+  pre { margin: 0; background: var(--code); color: var(--code-fg); border-radius: 12px; padding: 16px 18px; overflow-x: auto; font: 13.5px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .93em; }
+  p code, li code { background: var(--accent-soft); padding: 1px 5px; border-radius: 5px; }
+  ol.steps { margin: 14px 0 0; padding-left: 22px; }
+  ol.steps li { margin-bottom: 6px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 14px; }
+
+  .updates { list-style: none; margin: 10px 0 0; padding: 0; }
+  .updates li { display: flex; gap: 14px; padding: 11px 0; border-bottom: 1px dashed var(--line); }
+  .updates .ver { flex: 0 0 64px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .updates .txt { color: var(--muted); font-size: 14.2px; }
+  .updates .txt strong { color: var(--fg); font-weight: 650; }
+
+  .faq details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 10px; }
+  .faq summary { cursor: pointer; font-weight: 650; }
+  .faq details p { margin: 8px 0 2px; color: var(--muted); font-size: 14px; }
+
+  .lang-foot { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 18px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; color: var(--muted); }
+  .lang-foot a { color: var(--muted); }
+  .lang-foot a:hover { color: var(--fg); }
+  .lang-foot .spacer { flex: 1; }
+
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 34px; }
+    .two-col { grid-template-columns: 1fr; }
+    .top-links > a { display: none; }
   }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  @media (prefers-color-scheme: dark) { .btn.primary { color: #10131a; } }
-  .code {
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    padding: 14px 16px; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
-    overflow-x: auto; white-space: pre; margin: 0;
-  }
-  .shot { margin: 28px 0; }
-  .shot img { width: 100%; border-radius: 14px; border: 1px solid var(--line); display: block; }
-  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center; }
-  h2 { font-size: 19px; margin: 40px 0 14px; letter-spacing: -0.01em; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-  .item {
-    border: 1px solid var(--line); border-radius: 12px; background: var(--card);
-    padding: 14px 16px;
-  }
-  .item b { display: block; font-size: 14.5px; margin-bottom: 4px; }
-  .item span { color: var(--muted); font-size: 13.5px; line-height: 1.6; }
-  .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px;
-    background: var(--ok-soft); color: var(--ok); margin-left: 6px; vertical-align: 2px; }
-  footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line);
-    color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
-  footer a { color: var(--muted); }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <img src="./preview.svg" alt="Radar 调度台图标" />
-    <h1>Radar 调度台<span class="pill">npm · dsh-radar-board</span></h1>
-  </header>
-  <p class="tag">DeepSeek Harness 右侧栏的跨会话调度台：把所有会话当成一条工作队列，谁在跑、谁在等你、谁刚跑完，一眼看到，就地处理。</p>
-
-  <div class="cta">
-    <a class="btn primary" id="gh" href="#install">GitHub 仓库</a>
-    <a class="btn" id="npm" href="#install">npm 包</a>
-    <a class="btn" href="#install">安装方式</a>
+<a class="skip" href="#main">跳到正文 · Skip to content</a>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="./"><img src="./icon-180.png" alt="" width="28" height="28" />Radar</a>
+    <div class="top-links">
+      <a href="https://github.com/y-Adrian/dsh-radar">GitHub</a>
+      <a href="https://www.npmjs.com/package/dsh-radar-board">npm</a>
+      <div class="langswitch" role="group" aria-label="Language / 语言">
+        <button type="button" data-set-lang="zh" aria-pressed="true" lang="zh-CN">中文</button>
+        <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+      </div>
+    </div>
   </div>
+</header>
 
-  <figure class="shot">
-    <img src="./demo.gif" alt="调度台演示：进行中、等待批准、已完成三种状态，批准只读请求的二次确认" />
-    <figcaption>运行中 / 待批准 / 已完成三种状态，只读请求的二次确认，批准后卡片移入「已完成」。</figcaption>
-  </figure>
+<main id="main">
 
-  <h2 id="install">安装</h2>
-  <pre class="code"># 从 npm 安装（推荐）
+<!-- ============================== 中文 ============================== -->
+<div class="lang-panel" data-lang="zh" lang="zh-CN">
+
+  <section class="hero" id="top">
+    <div>
+      <span class="eyebrow">DeepSeek Harness 插件 · 右侧栏的跨会话调度台</span>
+      <h1>一张调度台，<br />看住所有会话</h1>
+      <p class="lead">同时开着好几个会话，雷达把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
+      <div class="badges">
+        <span class="badge">v0.5.6</span>
+        <span class="badge">DSH ≥ 0.2.2-rc.5</span>
+        <span class="badge">Node ≥ 22.15</span>
+        <span class="badge">MIT</span>
+        <span class="badge">34 个测试文件 + Playwright e2e</span>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="#install-zh">安装 dsh-radar-board</a>
+        <a class="btn" href="https://github.com/y-Adrian/dsh-radar">在 GitHub 查看源码</a>
+      </div>
+      <nav class="toc" aria-label="页内导航">
+        <a href="#features-zh">功能</a>
+        <a href="#shots-zh">界面截图</a>
+        <a href="#install-zh">安装</a>
+        <a href="#updates-zh">最近更新</a>
+        <a href="#faq-zh">常见问题</a>
+      </nav>
+    </div>
+    <figure class="shot">
+      <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="调度台总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
+      <figcaption>调度台总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.6）。</figcaption>
+    </figure>
+  </section>
+
+  <section class="block" id="features-zh">
+    <h2>它能做什么</h2>
+    <p class="sub">为「同时开多个会话」这件事而做：看清谁在跑、谁在等你、先看哪一个。</p>
+    <div class="features">
+      <div class="feature">
+        <div class="ic">⚡</div>
+        <h3>就绪队列与 CFS 优先级</h3>
+        <p>按 CFS 虚拟运行时间排序：跑得越久越靠后，高优先级增长更慢，新会话从最小 vruntime 起步；P1–P5 五档，色点从高到低排列，且可手动拖拽换列（保留 30 分钟）。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🎯</div>
+        <h3>固定宽度的状态徽标</h3>
+        <p>运行中、等待批准、等待回答、等待计划、已完成、空闲——六种状态各有颜色，徽标宽度一致，后面一行行文字齐刷刷对齐；完成标记会保留到你看过为止。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">📝</div>
+        <h3>成稿摘要 + 按需提纲</h3>
+        <p>每条会话给出首条提问、最后一条回答、轮数、工作区与更新时间；点开「提纲」再加载每轮提问/回答的索引，想细看就继续往下钻，不浪费带宽。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">✅</div>
+        <h3>就地批准 / 回答</h3>
+        <p>批准、拒绝、批准一次；<code>ask_user_question</code> 的选项直接在卡片里点选（含多选与自定义输入）；计划审查同样就地完成，不用来回找标签页。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🔍</div>
+        <h3>批准请求讲人话</h3>
+        <p>把工具名、执行命令、文件路径、改动摘要、权限类别（终端 / 文件 / 网络）翻译成一句能看懂的话；长文本折叠；只读工具支持一次性批量批准（两步确认）。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">⌛</div>
+        <h3>卡住检测</h3>
+        <p>超过 10 / 15 / 30 分钟没有任何新动作的会话自动标出「卡住?」，并在通知里点明，避免一屋子安静地空等。</p>
+      </div>
+      <div class="feature new">
+        <div class="ic">📮</div>
+        <h3>任务队列<span class="new-pill">v0.5.5</span></h3>
+        <p>把提示词排成队列，点「开始」后按 P1→P5 自动逐个执行：可以指定已有会话（以排队消息续跑），也可以按工作区新建会话；遇到审批/提问自动暂停，处理完接着下一项。</p>
+      </div>
+      <div class="feature new">
+        <div class="ic">📖</div>
+        <h3>跨会话正文搜索<span class="new-pill">v0.5.3</span></h3>
+        <p>搜索框不只搜标题：所有会话的提问与回答全文都能命中，带上下文片段和关键词高亮；支持 <code>@工作区</code>、<code>status:</code>、<code>p:1-5</code> 等过滤符。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🗂</div>
+        <h3>工作区过滤与台账导出</h3>
+        <p>顶部工作区标签一键筛选；「导出队列」把当前就绪顺序复制成 Markdown 台账；支持归档已完成、批量暂缓与改优先级。</p>
+      </div>
+      <div class="feature new">
+        <div class="ic">🔔</div>
+        <h3>提醒设置与勿扰<span class="new-pill">v0.5.4</span></h3>
+        <p>🔔 菜单里可开勿扰模式、按工作区静音、只提醒高优先级；同一轮多个事件合并成一条通知；浏览器标签标题前显示 <code>⚠N</code> 待处理角标。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">⌨️</div>
+        <h3>键盘、桌面通知与提示音</h3>
+        <p><code>j</code>/<code>k</code> 选择、<code>Enter</code> 打开、<code>/</code> 搜索、<code>Esc</code> 取消，<code>Alt+←/→</code> 换列；会话完成时发桌面通知并配不同提示音。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">📊</div>
+        <h3>用量、耗时与时间线</h3>
+        <p>卡片右侧显示本次运行时间与会话累计 token，展开可看按小时统计与最近 12 条消息时间线；右上角缩放 − / + 和窄屏布局适配不同侧边栏宽度。</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🔐</div>
+        <h3>本地运行，隐私优先</h3>
+        <p>所有数据都来自本机 DSH 的会话接口与会话文件，经 DSH 自带的本地通道传输；没有第三方请求，不需要 API key，页面也没有外部字体或统计脚本。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="shots-zh">
+    <h2>界面截图</h2>
+    <p class="sub">中文界面实拍，由插件真实代码渲染生成（<code>scripts/site-shots.mjs</code>）。英文界面有对应的英文截图。</p>
+    <div class="shots">
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/zh-queue.png" width="760" height="1240" alt="中文界面的任务队列展开：输入提示词、选择目标会话或新建会话，列表里显示 P1、P3、P5 三条队列项与开始按钮。" /></div>
+        <figcaption>任务队列（v0.5.5）：输入提示词、选择目标会话或新建，按优先级依次自动执行。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block" id="install-zh">
+    <h2>安装与升级</h2>
+    <p class="sub">需要 DeepSeek Harness ≥ 0.2.2-rc.5 与 Node ≥ 22.15（已在 0.2.2-rc.5、0.4.0-rc.1 上实测）。</p>
+    <div class="two-col">
+      <div>
+<pre><code># 安装（默认 profile）
 dsh plugin add dsh-radar-board
 
-# 或指定 profile
+# 或指定 profile，例如 desktop
 dsh plugin --profile desktop add dsh-radar-board
 
 # 升级到最新版
-dsh plugin update dsh-radar-board</pre>
-  <p class="tag">要求 DSH ≥ 0.2.2-rc.5、Node ≥ 22.15。装好后重启 DSH、刷新 Web 界面：从会话头部的「Radar 调度台」按钮或右侧边栏标签页打开。</p>
+dsh plugin update dsh-radar-board
 
-  <h2>一眼看懂每条会话</h2>
-  <div class="grid">
-    <div class="item"><b>就绪队列 + 优先级</b><span>「进行中 / 待你处理 / 已完成」三组，按 CFS 虚拟运行时间排序；五档优先级（nice 语义）可调，色标区分五级。</span></div>
-    <div class="item"><b>状态一眼区分</b><span>运行中 / 等待批准 / 等待回答 / 计划待审 / 已完成 / 空闲六种状态固定宽度色标，纵向对齐。</span></div>
-    <div class="item"><b>摘要与提纲</b><span>每条会话显示首条提问、最近回答、轮次与项目路径；点开按需加载用户消息提纲，翻旧会话不用逐个切换。</span></div>
-    <div class="item"><b>就地处理</b><span>批准/拒绝、回答 <code>ask_user_question</code>、审阅计划都在面板内完成，不用跳回会话。</span></div>
-    <div class="item"><b>看得懂再批准</b><span>工具名、命令、路径、修改内容转成摘要，按权限分类（只读/写入/执行/网络/代理）标色；批量批准时只批只读，需两次确认。</span></div>
-    <div class="item"><b>卡住检测</b><span>长时间没有新输出的运行中会话标记「可能卡住」，阈值可设为 10/15/30 分钟。</span></div>
-    <div class="item"><b>内联回复</b><span>在卡片里直接给会话发一条消息（默认排队，可设为插话打断），不必打开会话。</span></div>
-    <div class="item"><b>搜索与台账</b><span>头部搜索支持 <code>@工作区</code>、<code>status:approval</code>、<code>p:1-5</code> 等语法；一键复制全部会话为 Markdown 台账。</span></div>
-    <div class="item"><b>键盘与通知</b><span>卡片可 Tab 聚焦，<code>Alt+←/→</code> 换列；等待批准 / 卡住 / 新完成 / 未读完成四类提示音可单独开关。</span></div>
-    <div class="item"><b>归档与批量</b><span>会话跑完以「已完成」保留，可手动清空；勾选多条后批量暂缓或批量调优先级。</span></div>
-    <div class="item"><b>用量与时间线</b><span>卡片显示累计 token、耗时与最近 3 小时用量；点开查看最近对话时间线与用户/助手回合。</span></div>
-    <div class="item"><b>隐私</b><span>只展示首条提问、最后一条回答与轮数，不把消息正文搬进面板。</span></div>
-  </div>
+# 卸载
+dsh plugin remove dsh-radar-board</code></pre>
+        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.6</code> 锁定版本。</p>
+      </div>
+      <div>
+        <ol class="steps">
+          <li>用上面的命令安装，重启 DSH 或刷新页面。</li>
+          <li>打开任意会话，点右上角的「调度台」按钮（带雷达图标），或在右侧栏标签菜单里选择「调度台」。</li>
+          <li>面板会列出所有会话：顶部可搜索、按工作区筛选、缩放；卡片上直接批准、回答、加提纲、打开会话。</li>
+          <li>需要批量跑活时，展开「⚡ 任务队列」，写提示词、选优先级，点「开始」。</li>
+        </ol>
+        <p class="note">从源码安装：<code>git clone https://github.com/y-Adrian/dsh-radar &amp;&amp; dsh plugin add ./dsh-radar</code>。</p>
+      </div>
+    </div>
+  </section>
 
-  <h2>为什么需要它</h2>
-  <p class="tag" style="margin-top:0">DSH 自带的会话列表一次只回答「当前这个会话在做什么」。同时开着几个会话、几个子代理时，要判断「谁在跑、谁被批准卡住、谁已经完成待我看」只能逐个点开——这就是反复查找和漏看审批的来源。Radar 把同一台机器上的所有会话汇成一条队列，告诉你先看谁、再看谁。</p>
+  <section class="block" id="updates-zh">
+    <h2>最近更新</h2>
+    <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
+    <ul class="updates">
+      <li><span class="ver">0.5.6</span><span class="txt"><strong>官网双语化</strong>：中文 / English 一键切换，两套介绍与两套界面截图；<code>site:check</code> 随 CI 校验，新版本必须同步更新本页。</span></li>
+      <li><span class="ver">0.5.5</span><span class="txt"><strong>任务队列</strong>：排队提示词，按 P1→P5 自动执行；指定已有会话或新建会话；遇审批自动暂停。</span></li>
+      <li><span class="ver">0.5.4</span><span class="txt"><strong>提醒设置</strong>：勿扰模式、静音工作区、仅高优先级提醒、合并通知、标签页 <code>⚠N</code> 角标。</span></li>
+      <li><span class="ver">0.5.3</span><span class="txt"><strong>跨会话正文搜索</strong>：提问与回答全文检索，片段高亮；更新搜索框文案。</span></li>
+    </ul>
+  </section>
 
-  <h2>工作原理与隐私</h2>
-  <div class="grid">
-    <div class="item"><b>只读汇总</b><span>宿主持有一个只读接口，按需读取各会话日志的摘要字段（标题、轮次、首问、末答、用量、等待中的交互），不修改任何会话。</span></div>
-    <div class="item"><b>不搬正文</b><span>面板里不展示完整对话；提纲和最近消息都是点开后才按需拉取有限条目。</span></div>
-    <div class="item"><b>本地运行</b><span>宿主的接口与 DSH 同进程、走本地鉴权，不向外部服务上报任何数据。</span></div>
-    <div class="item"><b>权限可审</b><span>批准前先看到工具、命令、路径与权限分类；批量批准只限只读工具，危险操作永远单独确认。</span></div>
-  </div>
+  <section class="block faq" id="faq-zh">
+    <h2>常见问题</h2>
+    <details open>
+      <summary>和 DSH 自带的定时任务 / 自动化是什么关系？</summary>
+      <p>自带的 Schedule 负责「到点触发一个会话」，Radar 不做定时；它管的是此刻正在跑的这些会话——谁先谁后、谁在等你、谁好像卡住了。两者互补。</p>
+    </details>
+    <details>
+      <summary>CFS 优先级真的会限制 CPU 吗？</summary>
+      <p>不会。它是展示顺序的排序键：虚拟运行时间 vruntime 累积得越少越靠前，优先级越高累积越慢，新建会话从当前最小值起步，等待中的会话不累积。</p>
+    </details>
+    <details>
+      <summary>数据会离开本机吗？</summary>
+      <p>不会。所有内容来自本机 DSH 的会话接口与会话日志文件，经 DSH 自带的本地通道读取；插件不连接任何第三方服务，不需要 API key，也没有遥测。</p>
+    </details>
+    <details>
+      <summary>怎么升级，新功能会写在这里吗？</summary>
+      <p>运行 <code>dsh plugin update dsh-radar-board</code> 后重启 DSH 刷新页面即可。每次发版都会更新本页的中英文介绍、截图与「最近更新」，CI 会校验页面版本号与 <code>package.json</code>、<code>CHANGELOG</code> 一致。</p>
+    </details>
+    <details>
+      <summary>为什么状态徽标宽度是固定的？</summary>
+      <p>六种状态的文字长短不同（运行中 / 等待批准 / 已完成…）。徽标统一宽度后，后面的排名、标题、耗时、优先级就能一列列对齐，扫视更快。</p>
+    </details>
+  </section>
 
-  <h2>常见问题</h2>
-  <div class="grid">
-    <div class="item"><b>会拖慢 DSH 吗？</b><span>列表宿主只读缓存，客户端只拉最近 200 条日志的摘要；提纲、时间线、工具参数都是点开才加载。</span></div>
-    <div class="item"><b>支持哪些语言？</b><span>中文和英文。界面跟随 DSH 的全局语言设置，其他语言回退英文。</span></div>
-    <div class="item"><b>怎么卸载？</b><span><code>dsh plugin remove dsh-radar-board</code>，重启 DSH 即可。</span></div>
-    <div class="item"><b>和内置任务板的关系？</b><span>Radar 专注「跨会话调度与审批」；内置任务板负责工作流图与团队任务，两者可以同时用。</span></div>
-  </div>
-
-  <div class="cta" style="margin-top:34px">
-    <a class="btn primary" id="detail" href="./plugin-details.zh.md">查看完整说明</a>
-  </div>
-
-  <footer>
-    <span>MIT License</span>
-    <a id="repo-link" href="https://github.com/y-Adrian/dsh-radar">源码仓库</a>
-    <a href="./plugin-details.md">English</a>
+  <div class="lang-foot">
+    <a href="https://github.com/y-Adrian/dsh-radar">GitHub 仓库</a>
+    <a href="https://www.npmjs.com/package/dsh-radar-board">npm</a>
+    <a href="https://github.com/y-Adrian/dsh-radar/blob/main/README.md">中文 README</a>
     <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">更新日志</a>
-  </footer>
+    <a href="https://github.com/y-Adrian/dsh-radar/issues">反馈问题</a>
+    <span class="spacer"></span>
+    <span>MIT License · y-Adrian</span>
+  </div>
 </div>
+
+<!-- ============================== English ============================== -->
+<div class="lang-panel" data-lang="en" lang="en" hidden>
+
+  <section class="hero" id="top-en">
+    <div>
+      <span class="eyebrow">DeepSeek Harness plugin · a cross-session dispatch board in the right sidebar</span>
+      <h1>Every session,<br />one dispatch board</h1>
+      <p class="lead">Running several sessions at once? Radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
+      <div class="badges">
+        <span class="badge">v0.5.6</span>
+        <span class="badge">DSH ≥ 0.2.2-rc.5</span>
+        <span class="badge">Node ≥ 22.15</span>
+        <span class="badge">MIT</span>
+        <span class="badge">34 test files + Playwright e2e</span>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="#install-en">Install dsh-radar-board</a>
+        <a class="btn" href="https://github.com/y-Adrian/dsh-radar">View source on GitHub</a>
+      </div>
+      <nav class="toc" aria-label="On this page">
+        <a href="#features-en">Features</a>
+        <a href="#shots-en">Screenshots</a>
+        <a href="#install-en">Install</a>
+        <a href="#updates-en">What's new</a>
+        <a href="#faq-en">FAQ</a>
+      </nav>
+    </div>
+    <figure class="shot">
+      <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="Session board overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
+      <figcaption>The board at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.6).</figcaption>
+    </figure>
+  </section>
+
+  <section class="block" id="features-en">
+    <h2>What it does</h2>
+    <p class="sub">Built for the "too many sessions at once" problem: who is running, who is waiting on you, and what to look at first.</p>
+    <div class="features">
+      <div class="feature">
+        <div class="ic">⚡</div>
+        <h3>Ready queue with CFS priority</h3>
+        <p>Ordered by CFS virtual runtime: the longer a session has run the further back it goes, higher priority accrues more slowly, and new sessions start from the smallest vruntime. Five levels P1–P5 shown as colour dots, plus a manual column override that lasts 30 minutes.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🎯</div>
+        <h3>Fixed-width status pills</h3>
+        <p>Running, Waiting for approval, Waiting for answer, Waiting for plan, Done and Idle each get their own colour; every pill has the same width so the titles, times and priorities line up down the list. Done marks stay until you've seen them.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">📝</div>
+        <h3>Summary + outline on demand</h3>
+        <p>Each session card shows the first prompt, the last answer, turn count, workspace and update time. Expand "Outline" to load an index of every turn's prompt and answer — only when you want it.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">✅</div>
+        <h3>Approve and answer in place</h3>
+        <p>Approve once, approve or reject; answer <code>ask_user_question</code> options right on the card (including multi-select and custom input); finish plan reviews in the same place instead of hopping between tabs.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🔍</div>
+        <h3>Approval requests in plain words</h3>
+        <p>Tool name, command, file path, change summary and permission category (terminal / file / network) are translated into something you can actually read; long text is collapsed; read-only tools can be batch-approved with a two-step confirmation.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">⌛</div>
+        <h3>Stall detection</h3>
+        <p>Sessions with no new activity for 10 / 15 / 30 minutes get a "stalled?" mark and a note in the notification, so nothing sits silently waiting for you.</p>
+      </div>
+      <div class="feature new">
+        <div class="ic">📮</div>
+        <h3>Task queue<span class="new-pill">v0.5.5</span></h3>
+        <p>Line up prompts and press Start: they run automatically from P1 to P5. Target an existing session (queued message) or create a new one in a workspace; the queue pauses when a session needs approval or an answer, then moves on.</p>
+      </div>
+      <div class="feature new">
+        <div class="ic">📖</div>
+        <h3>Cross-session full-text search<span class="new-pill">v0.5.3</span></h3>
+        <p>The search box looks beyond titles: prompts and answers from every session are searched, with context snippets and highlighted matches. Filter with <code>@workspace</code>, <code>status:</code> and <code>p:1-5</code>.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🗂</div>
+        <h3>Workspace filters and Markdown ledger</h3>
+        <p>One-click workspace chips at the top; "Export" copies the current ready order as a Markdown ledger; archive done cards, batch-snooze or change priority.</p>
+      </div>
+      <div class="feature new">
+        <div class="ic">🔔</div>
+        <h3>Alert preferences and Do Not Disturb<span class="new-pill">v0.5.4</span></h3>
+        <p>The 🔔 menu adds Do Not Disturb, per-workspace muting and "high priority only"; events from the same round merge into one notification; the browser tab title shows a <code>⚠N</code> badge for sessions waiting on you.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">⌨️</div>
+        <h3>Keyboard, desktop notifications, sounds</h3>
+        <p><code>j</code>/<code>k</code> to select, <code>Enter</code> to open, <code>/</code> to search, <code>Esc</code> to cancel, <code>Alt+←/→</code> to switch column; a desktop notification and distinct chime fire when a session finishes.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">📊</div>
+        <h3>Usage, time and timeline</h3>
+        <p>Elapsed run time and total tokens sit on each card; expand for an hourly usage breakdown and the last 12 messages. Zoom − / + in the top bar and a narrow layout fit different sidebar widths.</p>
+      </div>
+      <div class="feature">
+        <div class="ic">🔐</div>
+        <h3>Local-only and private</h3>
+        <p>Everything comes from DSH's local session interfaces and session files, over DSH's own local transport. No third-party requests, no API keys, no external fonts or analytics on this page.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="shots-en">
+    <h2>Screenshots</h2>
+    <p class="sub">Real captures of the English UI, rendered from the actual plugin code (<code>scripts/site-shots.mjs</code>); the Chinese UI has matching Chinese captures.</p>
+    <div class="shots">
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/en-queue.png" width="760" height="1240" alt="English task queue expanded: prompt box, target session picker and three queue items at priorities P1, P3 and P5 next to a Start button." /></div>
+        <figcaption>The task queue (v0.5.5): type a prompt, pick a target or start a new session, run by priority.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block" id="install-en">
+    <h2>Install &amp; upgrade</h2>
+    <p class="sub">Requires DeepSeek Harness ≥ 0.2.2-rc.5 and Node ≥ 22.15 (tested on 0.2.2-rc.5 and 0.4.0-rc.1).</p>
+    <div class="two-col">
+      <div>
+<pre><code># install into the default profile
+dsh plugin add dsh-radar-board
+
+# or pick a profile, e.g. desktop
+dsh plugin --profile desktop add dsh-radar-board
+
+# upgrade to the latest release
+dsh plugin update dsh-radar-board
+
+# uninstall
+dsh plugin remove dsh-radar-board</code></pre>
+        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The package is <code>dsh-radar-board</code>; pin a version with <code>dsh-radar-board@0.5.6</code> if you like.</p>
+      </div>
+      <div>
+        <ol class="steps">
+          <li>Install with a command above, then restart DSH or refresh the page.</li>
+          <li>Open any session and click the "Session board" button (radar icon) in the header, or pick "Session board" from the right-sidebar tab menu.</li>
+          <li>The panel lists every session: search, workspace chips and zoom at the top; approve, answer, expand an outline or open a session right from its card.</li>
+          <li>To run prompts in bulk, expand "⚡ Task queue", write the prompt, choose a priority and press Start.</li>
+        </ol>
+        <p class="note">From source: <code>git clone https://github.com/y-Adrian/dsh-radar &amp;&amp; dsh plugin add ./dsh-radar</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="updates-en">
+    <h2>What's new</h2>
+    <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
+    <ul class="updates">
+      <li><span class="ver">0.5.6</span><span class="txt"><strong>Bilingual website</strong>: one-click 中文 / English switch with two introductions and two screenshot sets; a <code>site:check</code> in CI keeps this page in step with every release.</span></li>
+      <li><span class="ver">0.5.5</span><span class="txt"><strong>Task queue</strong>: line up prompts and run them automatically P1→P5, against an existing session or a new one; pauses on approvals.</span></li>
+      <li><span class="ver">0.5.4</span><span class="txt"><strong>Alert preferences</strong>: Do Not Disturb, mute a workspace, priority-only alerts, merged notifications, the <code>⚠N</code> tab badge.</span></li>
+      <li><span class="ver">0.5.3</span><span class="txt"><strong>Cross-session full-text search</strong>: search prompts and answers with highlighted snippets; refreshed search placeholder.</span></li>
+    </ul>
+  </section>
+
+  <section class="block faq" id="faq-en">
+    <h2>FAQ</h2>
+    <details open>
+      <summary>How is this different from DSH's built-in schedules?</summary>
+      <p>The built-in Schedule triggers a session at a set time; Radar doesn't schedule anything. It is about the sessions running right now — which comes first, who is waiting on you, and which looks stuck. They complement each other.</p>
+    </details>
+    <details>
+      <summary>Does CFS priority actually throttle CPU?</summary>
+      <p>No. It is an ordering key: the session with less virtual runtime (vruntime) comes first, higher priority accrues more slowly, a new session starts from the current minimum, and waiting sessions accrue nothing.</p>
+    </details>
+    <details>
+      <summary>Does any data leave my machine?</summary>
+      <p>No. Everything is read from DSH's local session interfaces and session log files over DSH's own local transport. The plugin talks to no third-party service, needs no API key and has no telemetry.</p>
+    </details>
+    <details>
+      <summary>How do I upgrade, and will new features show up here?</summary>
+      <p>Run <code>dsh plugin update dsh-radar-board</code>, restart DSH and refresh the page. Each release updates the Chinese and English copy, screenshots and this "What's new" list; CI checks that the page version matches <code>package.json</code> and <code>CHANGELOG</code>.</p>
+    </details>
+    <details>
+      <summary>Why are the status pills a fixed width?</summary>
+      <p>The six labels have very different lengths (Running / Waiting for approval / Done…). Giving each pill the same width lets the rank, title, elapsed time and priority line up in columns, which makes the list much faster to scan.</p>
+    </details>
+  </section>
+
+  <div class="lang-foot">
+    <a href="https://github.com/y-Adrian/dsh-radar">GitHub repository</a>
+    <a href="https://www.npmjs.com/package/dsh-radar-board">npm</a>
+    <a href="https://github.com/y-Adrian/dsh-radar/blob/main/README.en.md">English README</a>
+    <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/y-Adrian/dsh-radar/issues">Issues</a>
+    <span class="spacer"></span>
+    <span>MIT License · y-Adrian</span>
+  </div>
+</div>
+
+</main>
+
 <script>
-  var REPO_URL = 'https://github.com/y-Adrian/dsh-radar'
-  var NPM_NAME = 'dsh-radar-board'
-  ;(function () {
-    var gh = document.getElementById('gh')
-    if (gh) {
-      if (REPO_URL) gh.href = REPO_URL
-      else gh.style.display = 'none'
+(function () {
+  var panels = document.querySelectorAll('.lang-panel');
+  var btns = document.querySelectorAll('[data-set-lang]');
+  var desc = {
+    zh: 'dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、CFS 优先级、摘要提纲、就地批准与回答、任务队列、卡住提醒。',
+    en: 'dsh-radar: a cross-session dispatch board for the DeepSeek Harness right sidebar — ready queue with CFS priority, summaries and outlines, inline approvals and answers, task queue and stall alerts.'
+  };
+  var title = {
+    zh: 'Radar 调度台 · DeepSeek Harness 的跨会话调度面板',
+    en: 'Radar Session Board · a cross-session dispatch board for DeepSeek Harness'
+  };
+  function setLang(lang, persist) {
+    if (lang !== 'zh' && lang !== 'en') lang = 'zh';
+    for (var i = 0; i < panels.length; i++) {
+      panels[i].hidden = panels[i].getAttribute('data-lang') !== lang;
     }
-    var rl = document.getElementById('repo-link')
-    if (rl) { if (REPO_URL) rl.href = REPO_URL; else rl.style.display = 'none' }
-    var npm = document.getElementById('npm')
-    if (npm) npm.href = 'https://www.npmjs.com/package/' + NPM_NAME
-  })()
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].setAttribute('aria-pressed', String(btns[j].getAttribute('data-set-lang') === lang));
+    }
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = title[lang];
+    var m = document.querySelector('meta[name="description"]');
+    if (m) m.setAttribute('content', desc[lang]);
+    if (persist) {
+      try { localStorage.setItem('radar-site-lang', lang); } catch (e) {}
+    }
+  }
+  for (var k = 0; k < btns.length; k++) {
+    (function (b) {
+      b.addEventListener('click', function () { setLang(b.getAttribute('data-set-lang'), true); });
+    })(btns[k]);
+  }
+  var initial = null;
+  try {
+    var q = new URLSearchParams(location.search).get('lang');
+    if (q === 'zh' || q === 'en') initial = q;
+  } catch (e) {}
+  if (!initial) {
+    try { initial = localStorage.getItem('radar-site-lang'); } catch (e) {}
+  }
+  if (initial !== 'zh' && initial !== 'en') {
+    var nav = (navigator.language || 'zh').toLowerCase();
+    initial = nav.indexOf('zh') === 0 ? 'zh' : 'en';
+  }
+  setLang(initial, false);
+})();
 </script>
 </body>
 </html>

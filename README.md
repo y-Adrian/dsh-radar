@@ -47,14 +47,12 @@
 
 ## 在线主页
 
-仓库 `docs/` 目录就是一个可直接发布的静态主页（`docs/index.html` + 演示 GIF），不需要构建：
+📄 <https://y-adrian.github.io/dsh-radar/> — 中英文双语（右上角切换，`?lang=zh` / `?lang=en` 也行），两种语言各配一套介绍与界面截图：
 
-1. GitHub 仓库 → **Settings → Pages** → Source 选 **Deploy from a branch**，分支 `main`、目录 `/docs`；
-2. 几分钟后主页地址为 `https://<用户名>.github.io/dsh-radar/`；
-3. 发布 npm 后，把 `package.json` 的 `homepage` 指向主页、`repository` 指向仓库；发布流程见 [`docs/publish.md`](docs/publish.md)，
-   dsh-market 详情页和 npm 页面都会显示这个入口。
-
-本地预览：`open docs/index.html`（页面里的 GitHub/npm 按钮在本地会自动隐藏或按包名拼出链接）。
+- `docs/index.html` 单文件静态页（无构建、无外部字体/脚本），`docs/screenshots/{zh,en}-{overview,queue}.png` 四张实拍截图；
+- 截图由 `npm run shots` 用 Playwright 渲染真实 `client.js` 生成（`scripts/site-shots.mjs`，中英各一套界面）；
+- 新功能发布时同步更新页面两处面板和 `最近更新`；`npm run site:check`（CI 也跑）会校验页面版本 = `package.json` = `CHANGELOG`、两套面板/截图齐全，忘改会失败。流程见 [`docs/publish.md`](docs/publish.md)。
+- 站点源：GitHub Pages → Source **main** / `/docs`。旧手绘 `docs/demo.gif` 与 `assets/screenshot-*.png` 仍供 dsh-market 商店详情页使用。
 
 ## 安装
 
@@ -113,7 +111,9 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 ## 测试与发布自检
 
 ```sh
-npm test            # 17 个测试文件：宿主路由、去重、批准转译、性能开关等
+npm test            # 34 个测试文件：宿主路由、队列、正文搜索、提醒、性能开关等
+npm run site:check  # 校验 docs/index.html 双语内容/截图/版本与发布一致
+npm run shots       # 重新生成 docs/screenshots/{zh,en}-*.png（需要 Playwright Chrome）
 npm run pack:check  # 只打包不落盘，检查必需文件齐全、src/测试未泄漏
 npm run demo:gif    # 重新生成 docs/demo.gif（需要 rsvg-convert 与 ffmpeg）
 ```

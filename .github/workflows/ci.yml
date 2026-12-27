@@ -18,5 +18,6 @@ jobs:
       - run: node scripts/build.mjs
       - run: git diff --exit-code client.js
       - run: node test/run.mjs
+      - run: node scripts/site-check.mjs
       - run: npx playwright install --with-deps chromium
       - run: node e2e/run.mjs

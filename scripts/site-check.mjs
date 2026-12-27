@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// Keeps docs/index.html in step with the release it describes.
+// Every release is expected to update the bilingual page, its screenshots and
+// the "What's new" list; CI runs this so a forgotten page update fails loudly.
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const errors = []
+const ok = (cond, message) => { if (!cond) errors.push(message) }
+
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+const version = pkg.version
+const html = fs.readFileSync(path.join(root, 'docs/index.html'), 'utf8')
+const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+
+// 1. CHANGELOG and package.json agree, and the page names the current version.
+const versions = [...changelog.matchAll(/^##\s+([0-9]+\.[0-9]+\.[0-9]+[^\s]*)/gm)].map(m => m[1])
+ok(versions.length > 0, 'CHANGELOG.md has no version headings')
+ok(versions[0] === version, `CHANGELOG top version ${versions[0]} != package.json ${version}`)
+ok(html.includes('v' + version), `docs/index.html does not mention the current version v${version}`)
+
+// 2. Both language panels exist, are switched by the toggle, and are fully populated.
+const zhStart = html.indexOf('<div class="lang-panel" data-lang="zh"')
+const enStart = html.indexOf('<div class="lang-panel" data-lang="en"')
+ok(zhStart !== -1, 'missing zh language panel')
+ok(enStart !== -1 && enStart > zhStart, 'missing en language panel')
+const zhHtml = zhStart === -1 || enStart === -1 ? '' : html.slice(zhStart, enStart)
+const enHtml = enStart === -1 ? '' : html.slice(enStart)
+ok(/data-lang="en"[^>]*hidden/.test(html), 'en panel should start hidden (zh is the default)')
+ok(enHtml.includes('data-lang="en"'), 'en panel malformed')
+ok(html.includes('data-set-lang="zh"') && html.includes('data-set-lang="en"'), 'language toggle buttons missing')
+for (const id of ['features', 'shots', 'install', 'updates', 'faq']) {
+  ok(zhHtml.includes(`id="${id}-zh"`), `zh panel is missing section #${id}-zh`)
+  ok(enHtml.includes(`id="${id}-en"`), `en panel is missing section #${id}-en`)
+}
+// English panel must not be a copy of the Chinese one.
+const zhWords = (zhHtml.match(/[\u4e00-\u9fff]/g) || []).length
+const enWords = (enHtml.match(/[\u4e00-\u9fff]/g) || []).length
+ok(zhWords > 800, `zh panel looks too thin (${zhWords} CJK chars)`)
+ok(enWords < zhWords / 10, `en panel still contains ${enWords} CJK chars — not actually translated`)
+
+// 3. Both panels show the current version and the newest few CHANGELOG entries.
+for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
+  ok(part.includes('v' + version), `${name} panel does not show v${version}`)
+  for (const v of versions.slice(0, 4)) ok(part.includes(v), `${name} panel's "What's new" does not list ${v}`)
+  ok(part.includes('screenshots/' + name + '-overview.png'), `${name} panel lacks its own overview screenshot`)
+  ok(part.includes('screenshots/' + name + '-queue.png'), `${name} panel lacks its own queue screenshot`)
+}
+
+// 4. Every referenced screenshot exists and each language has its own files.
+for (const name of ['zh-overview', 'zh-queue', 'en-overview', 'en-queue']) {
+  const file = path.join(root, 'docs/screenshots', name + '.png')
+  ok(fs.existsSync(file), `docs/screenshots/${name}.png is missing`)
+  ok(fs.statSync(file).size > 20000, `docs/screenshots/${name}.png looks too small to be a real screenshot`)
+  ok(html.includes('screenshots/' + name + '.png'), `page does not reference screenshots/${name}.png`)
+}
+for (const m of html.matchAll(/(?:src|href)="\.\/([^"#?]+)"/g)) {
+  const target = path.join(root, 'docs', m[1])
+  ok(fs.existsSync(target), `docs/index.html references missing local file ./${m[1]}`)
+}
+
+// 5. Don't let stale npm names or local-machine paths creep into the public page.
+ok(!html.includes('/Users/'), 'docs/index.html contains a local absolute path')
+ok(!/dsh plugin[^<\n]*add dsh-radar(?![-a-z])/.test(html), 'docs/index.html tells users to install the old package name "dsh-radar"')
+
+if (errors.length > 0) {
+  console.error('site check failed:')
+  for (const e of errors) console.error('  - ' + e)
+  process.exit(1)
+}
+console.log(`site check ok (v${version}, zh ${zhWords} CJK chars, en ${enWords}, 4 screenshots)`)

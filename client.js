@@ -396,7 +396,7 @@ window.__ModuleLoader__.load({
         approvalFieldQueries: 'Queries',
         approvalFieldPattern: 'Pattern',
         approvalFieldPrompt: 'Task',
-        approvalDoCommand: 'Run:',
+        approvalDoCommand: 'Run: ',
         approvalFieldPermission: 'Triggered permission',
         labelSeparator: ': ',
         approvalFieldAction: 'Action',

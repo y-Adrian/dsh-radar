@@ -41,6 +41,15 @@ dsh plugin add dsh-radar-board
 dsh plugin --profile desktop add github:y-Adrian/dsh-radar
 ```
 
+## Website
+
+📄 <https://y-adrian.github.io/dsh-radar/> — bilingual (switch in the top bar, or `?lang=zh` / `?lang=en`), with a separate introduction and screenshot set in each language:
+
+- `docs/index.html` is a single static page (no build, no external fonts or scripts); `docs/screenshots/{zh,en}-{overview,queue}.png` are the four captures;
+- `npm run shots` regenerates the screenshots by rendering the real `client.js` with Playwright (`scripts/site-shots.mjs`);
+- each release updates both panels and the "What's new" list; `npm run site:check` (also run by CI) enforces page version = `package.json` = `CHANGELOG` and that both panels and all screenshots exist. See [the publish flow](docs/publish.md).
+- The older hand-drawn `docs/demo.gif` and `assets/screenshot-*.png` remain for the dsh-market storefront.
+
 ## Docs
 
 - [Market entry](docs/market-entry.yml), [plugin details](docs/plugin-details.en.md)
