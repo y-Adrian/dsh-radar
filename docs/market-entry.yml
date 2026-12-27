@@ -2,6 +2,6 @@ url: https://github.com/y-Adrian/dsh-radar
 name: y-Adrian/dsh-radar
 category: session
 description:
-  en: 'Right-sidebar dispatch board for every session: queues running, waiting and finished conversations by priority, shows per-session summaries and an outline index, and lets you approve pending requests and answer questions in place.'
-  zh: 右侧栏的跨会话调度台：按优先级为运行中/待处理/已完成的会话排队，展示每条会话的摘要与提纲索引，并可就地批准待处理请求、回答会话中的提问。
+  en: 'dsh-radar is a DeepSeek Harness plugin that adds a cross-session dispatch board to the right sidebar: queues running, waiting and finished conversations by priority, shows per-session summaries and an outline index, and lets you approve pending requests and answer questions in place. Open it from the dsh-radar button in a session header or the right-sidebar tab.'
+  zh: dsh-radar 是 DeepSeek Harness 的跨会话调度台插件，在右侧边栏显示所有会话的队列：按优先级为运行中/待处理/已完成的会话排队，展示每条会话的摘要与提纲索引，并可就地批准待处理请求、回答会话中的提问。可从会话头部的 dsh-radar 按钮或右侧栏标签打开。
 icon: https://raw.githubusercontent.com/y-Adrian/dsh-radar/main/assets/icon-180.png

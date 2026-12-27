@@ -65,7 +65,7 @@ ${body}
 </svg>`
 
 const header = () => [
-  text(18, 34, 16, C.text, '调度台', 700),
+  text(18, 34, 16, C.text, 'dsh-radar', 700),
   text(W - 18, 34, 12, C.secondary, '↺  − 100% +', 400, 'text-anchor="end"'),
   rect(14, 44, W - 28, 26, C.panel, 7, C.border),
   text(24, 62, 11.5, C.muted, '搜索会话、摘要、提纲…'),

@@ -1,8 +1,8 @@
 # dsh-radar
 
-A cross-session dispatch board for DeepSeek Harness: one sidebar panel that treats every session as a work queue.
+**dsh-radar** (npm package: `dsh-radar-board`) is a DeepSeek Harness plugin that turns the right sidebar into a cross-session dispatch board — one queue for every session. The session-header button, right-sidebar tab and panel title all read `dsh-radar`; "cross-session dispatch board" describes what it does.
 
-![Dispatch board demo](docs/demo.gif)
+![dsh-radar demo](docs/demo.gif)
 
 Storefront screenshots are declared in `screenshots.json` at the repo root (`assets/screenshot-1.png` to `screenshot-3.png`, 1120×1600), generated together with the demo GIF by `npm run demo:gif`.
 
@@ -40,6 +40,22 @@ dsh plugin add dsh-radar-board
 # or from source
 dsh plugin --profile desktop add github:y-Adrian/dsh-radar
 ```
+
+## Usage
+
+After installing and refreshing the DSH web interface, open **dsh-radar** from either entry point:
+
+- **Session header** — open any session and click the `dsh-radar` button (radar icon) in the top-right header.
+- **Right sidebar** — open the sidebar tab menu and choose `dsh-radar`.
+
+The panel title also reads `dsh-radar`. It shows every session in one cross-session queue:
+
+1. **Read the queue** — sessions are grouped into Doing / Needs you / Done. Search, workspace filters and priorities sit at the top; cards carry a summary, an outline index, token usage and a recent-message timeline.
+2. **Act in place** — approvals, plan reviews and questions appear under "Needs you"; approve, reject or answer without opening the session. Use "Open" when you need the full conversation.
+3. **Run prompts in bulk** — expand "⚡ Task queue", write a prompt, pick a priority and target session (empty creates a new session), then press Start to run them in P1 → P5 order.
+4. **Clean up** — use the header to batch actions, snooze a session for 30 minutes, hide or clear "Done" cards, and export the filtered queue.
+
+See the [plugin site](https://y-adrian.github.io/dsh-radar/) for the full feature tour and screenshots.
 
 ## Feedback
 
