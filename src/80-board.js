@@ -16,6 +16,8 @@
           .filter(row => row.blank !== true && row.priority < 5),
         [sessions, statuses],
       )
+      const liveIdsKey = useMemo(() => live.map(row => row.id).join('|'), [live])
+      const spend = useSpend(liveIdsKey)
       // Only background work needs a summary, so the host reads just these logs.
       const seed = useMemo(() => ({
         phase: sessions !== undefined ? sessions.phase : undefined,
@@ -30,6 +32,12 @@
       const [armed, setArmed] = useState(false)
       const [selectedId, setSelectedId] = useState('')
       const [alertPrefs, setAlertPrefs] = useState(readAlertPrefs)
+      const [budgetDrafts, setBudgetDrafts] = useState(() => {
+        const drafts = {}
+        const budgets = readAlertPrefs().budgets || {}
+        for (const name of Object.keys(budgets)) drafts[name] = String(budgets[name])
+        return drafts
+      })
       const [notifyPermission, setNotifyPermission] = useState(notificationPermissionOf)
       const [webhookDraft, setWebhookDraft] = useState(() => readAlertPrefs().webhookUrl)
       const [webhookTesting, setWebhookTesting] = useState(false)
@@ -140,9 +148,56 @@
         }
         return names
       }, [rows])
+      const spendByGroup = useMemo(() => {
+        const byGroup = {}
+        const workspaces = spend !== null && spend.workspaces !== undefined ? spend.workspaces : {}
+        for (const cwd of Object.keys(workspaces)) {
+          const group = cwdGroup(cwd)
+          if (group === '') continue
+          const entry = workspaces[cwd]
+          const bucket = byGroup[group] ?? { usd: 0, total: 0, sessions: 0, unpriced: 0 }
+          bucket.usd += Number(entry.usd) || 0
+          bucket.total += Number(entry.total) || 0
+          bucket.sessions += Number(entry.sessions) || 0
+          bucket.unpriced += Number(entry.unpriced) || 0
+          byGroup[group] = bucket
+        }
+        return byGroup
+      }, [spend])
+      const spendTotal = Object.keys(spendByGroup).reduce((sum, name) => sum + spendByGroup[name].usd, 0)
+      const spendUnpriced = Object.keys(spendByGroup).reduce((sum, name) => sum + spendByGroup[name].unpriced, 0)
+      const guardBudgetNames = useMemo(() => {
+        const names = []
+        for (const name of alertWorkspaces.concat(Object.keys(alertPrefs.budgets || {}))) {
+          if (name !== '' && names.indexOf(name) < 0) names.push(name)
+        }
+        return names
+      }, [alertWorkspaces, alertPrefs.budgets])
+      const budgetFor = name => {
+        const raw = alertPrefs.budgets !== undefined ? alertPrefs.budgets[name] : undefined
+        return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0
+      }
+      const overBudgetGroup = group => {
+        const amount = budgetFor(group)
+        return amount > 0 && (spendByGroup[group] !== undefined ? spendByGroup[group].usd : 0) >= amount
+      }
       const saveAlertPrefs = next => {
         setAlertPrefs(next)
         writeAlertPrefs(next)
+      }
+      const saveBudgetDraft = name => {
+        const raw = budgetDrafts[name]
+        const trimmed = typeof raw === 'string' ? raw.trim() : ''
+        const value = trimmed === '' ? 0 : Number(trimmed)
+        const budgets = { ...(alertPrefs.budgets || {}) }
+        if (!Number.isFinite(value) || value <= 0) delete budgets[name]
+        else budgets[name] = Math.round(value * 100) / 100
+        saveAlertPrefs({ ...alertPrefs, budgets })
+      }
+      const setBurnTokens = value => {
+        const number = Number(value)
+        const next = Number.isFinite(number) && number >= 0 ? Math.floor(number) : 0
+        saveAlertPrefs({ ...alertPrefs, burnTokens: next })
       }
       const saveWebhookDraft = () => {
         const url = webhookDraft.trim()
@@ -260,8 +315,12 @@
       const notifyPrevRef = useRef({})
       const notifyFirstPassRef = useRef(true)
       const digestAttemptRef = useRef('')
+      const burnPrevRef = useRef({})
+      const budgetPrevRef = useRef({})
       useEffect(() => {
         const prev = notifyPrevRef.current
+        const prevBurn = burnPrevRef.current
+        const prevBudget = budgetPrevRef.current
         const next = {}
         const firstPass = notifyFirstPassRef.current
         notifyFirstPassRef.current = false
@@ -280,6 +339,50 @@
           notes.push({ key, title: t(key), body: row.title, id: row.id })
         }
         notifyPrevRef.current = next
+        const burnNext = {}
+        const burnTokens = burnTokensOf(prefs)
+        for (const row of rows) {
+          if (!burnStalled(row, burnTokens, now)) continue
+          const stamp = row.updatedAt
+          burnNext[row.id] = stamp
+          if (firstPass || prevBurn[row.id] === stamp) continue
+          if (prefs.dnd === true) continue
+          const group = cwdGroup(row.cwd)
+          if (group !== '' && prefs.muted[group] === true) continue
+          if (row.priority > prefs.maxPriority) continue
+          notes.push({
+            key: 'notifyBurn',
+            title: t('notifyBurn'),
+            body: t('notifyBurnBody')
+              .replace('{title}', row.title)
+              .replace('{tokens}', formatTokens(row.extras.usage.total)),
+            id: row.id,
+          })
+        }
+        burnPrevRef.current = burnNext
+        const budgetNext = {}
+        const today = spend !== null && spend.day !== undefined ? spend.day : ''
+        for (const name of Object.keys(prefs.budgets || {})) {
+          const amount = prefs.budgets[name]
+          const used = spendByGroup[name] !== undefined ? spendByGroup[name].usd : 0
+          const signature = today !== '' && typeof amount === 'number' && amount > 0 && used >= amount
+            ? `${today}|${amount}`
+            : ''
+          budgetNext[name] = signature
+          if (firstPass || signature === '' || prevBudget[name] === signature) continue
+          if (prefs.dnd === true || prefs.muted[name] === true) continue
+          const row = rows.find(item => cwdGroup(item.cwd) === name)
+          notes.push({
+            key: 'notifyBudget',
+            title: t('notifyBudget'),
+            body: t('notifyBudgetBody')
+              .replace('{workspace}', name)
+              .replace('{spent}', formatUsd(used))
+              .replace('{budget}', formatUsd(amount)),
+            id: row !== undefined ? row.id : '',
+          })
+        }
+        budgetPrevRef.current = budgetNext
         if (notes.length === 0) return undefined
         const canDesktop = notificationPermissionOf() === 'granted' &&
           (prefs.focusNotify === true || alertWindowHidden())
@@ -287,14 +390,18 @@
           try {
             if (notes.length === 1) {
               const only = notes[0]
-              const note = new Notification(only.title, { body: only.body, tag: `dsh-radar:${only.id}` })
-              note.onclick = () => openRow(only.id)
+              const note = new Notification(only.title, {
+                body: only.body,
+                tag: only.id !== '' ? `dsh-radar:${only.id}` : `dsh-radar:${only.key}`,
+              })
+              if (only.id !== '') note.onclick = () => openRow(only.id)
             } else {
               const merged = new Notification(t('notifyMergedTitle').replace('{n}', String(notes.length)), {
                 body: notes.map(item => `${item.title}: ${item.body}`).join('\n'),
                 tag: 'dsh-radar:batch',
               })
-              merged.onclick = () => openRow(notes[0].id)
+              const first = notes.find(item => item.id !== '')
+              if (first !== undefined) merged.onclick = () => openRow(first.id)
             }
           } catch { /* notifications can be unavailable */ }
         }
@@ -307,7 +414,7 @@
           })
         }
         return undefined
-      }, [rows, alertPrefs])
+      }, [rows, alertPrefs, now, spend, spendByGroup])
 
       // Daily digest: once per local day, deliver yesterday's completion ledger
       // and today's pending count through desktop notification and/or Webhook.
@@ -583,6 +690,52 @@
               .replace('{waiting}', String(digestWaiting)),
           ),
           digestStatus === '' ? null : h('div', { style: S.alertsHint }, digestStatus),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsSpendTitle')),
+          h('div', { style: S.alertsHint }, `${t('spendTodayTitle')} · ${formatUsd(spendTotal)}`),
+          guardBudgetNames.length === 0 ? h('div', { style: S.alertsHint }, t('spendSetBudgetHint')) : null,
+          guardBudgetNames.map(name => {
+            const used = spendByGroup[name] !== undefined ? spendByGroup[name].usd : 0
+            return h('div', { key: `budget:${name}`, style: S.budgetRow },
+              h('span', { style: S.budgetWorkspace, title: name }, name),
+              h('span', { style: S.budgetUsed }, t('spendUsed').replace('{spent}', formatUsd(used))),
+              h('input', {
+                style: S.budgetInput,
+                type: 'number',
+                min: '0',
+                step: '0.01',
+                placeholder: t('budgetPlaceholder'),
+                'aria-label': `${name} ${t('budgetPlaceholder')}`,
+                value: budgetDrafts[name] !== undefined ? budgetDrafts[name] : '',
+                onChange: event => {
+                  const value = event.target.value
+                  setBudgetDrafts(previous => ({ ...previous, [name]: value }))
+                },
+                onBlur: () => saveBudgetDraft(name),
+                onKeyDown: event => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  saveBudgetDraft(name)
+                  if (event.currentTarget !== null && typeof event.currentTarget.blur === 'function') event.currentTarget.blur()
+                },
+              }),
+            )
+          }),
+          h('div', { style: S.alertsHint }, t('alertsBudgetHint')),
+          h('div', { style: S.alertsTitle }, t('alertsBurnTitle')),
+          h('div', { style: S.alertsSpendRow },
+            h('span', { style: S.alertsLabel }, t('alertsBurnLabel')),
+            h('input', {
+              style: S.burnInput,
+              type: 'number',
+              min: '0',
+              step: '10000',
+              'aria-label': t('alertsBurnLabel'),
+              value: String(burnTokensOf(alertPrefs)),
+              onChange: event => setBurnTokens(event.target.value),
+            }),
+          ),
+          h('div', { style: S.alertsHint }, t('alertsBurnHint')),
           h('div', { style: S.alertsDivider }),
           h('button', {
             style: S.alertsRow,
@@ -907,6 +1060,29 @@
           }, armed === true ? `${t('batchConfirm')} (${approveTargets.length})` : `${t('batchReadOnly')} (${approveTargets.length})`)
           : null,
       )
+      const guardBar = spend !== null
+        ? h('div', { style: S.guardBar },
+          h('span', { style: S.guardTitle }, t('spendTodayTitle')),
+          h('span', { style: S.guardTotal, title: t('costTitle') }, formatUsd(spendTotal)),
+          guardBudgetNames.map(name => {
+            const amount = budgetFor(name)
+            const used = spendByGroup[name] !== undefined ? spendByGroup[name].usd : 0
+            if (amount <= 0 && used <= 0) return null
+            const over = amount > 0 && used >= amount
+            return h('span', {
+              key: `guard:${name}`,
+              style: { ...S.guardChip, ...(over ? S.guardChipOver : null) },
+              title: `${name} · ${formatUsd(used)} / ${formatUsd(amount)}`,
+            }, `${name} ${formatUsd(used)}${amount > 0 ? ` / ${formatUsd(amount)}` : ''}`)
+          }),
+          guardBudgetNames.every(name => budgetFor(name) <= 0)
+            ? h('span', { style: S.guardHint }, t('spendSetBudgetHint'))
+            : null,
+          spendUnpriced > 0
+            ? h('span', { style: S.guardHint, title: t('costUnpricedTitle') }, t('spendUnpricedHint').replace('{n}', String(spendUnpriced)))
+            : null,
+        )
+        : null
       const rankById = new Map(matching.map((row, index) => [row.id, index + 1]))
       const groups = KANBAN_COLUMNS.map(column => ({
         column,
@@ -1173,7 +1349,6 @@
                     rank: rankById.get(row.id) || 0,
                     current: row.id === sessionId,
                     selected: row.id === selectedId,
-                    selected: row.id === selectedId,
                     sched,
                     t,
                     query,
@@ -1187,6 +1362,8 @@
                     onDragEnd: endDrag,
                     manual: manualColumn(row),
                     now,
+                    burnTokens: burnTokensOf(alertPrefs),
+                    overBudget: overBudgetGroup(cwdGroup(row.cwd)),
                     column: column.id,
                     onMove: moveTo,
                     checkable: selecting,
@@ -1266,6 +1443,6 @@
 
       return h('div', {
         style: S.page,
-      }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
+      }, header, bar, guardBar, h('div', { style: S.scroll, ref: scrollRef },
         h('div', { style: zoom === 1 ? null : { zoom } }, commandSection, queueSection, contentBlock, listSection)), footer)
     }

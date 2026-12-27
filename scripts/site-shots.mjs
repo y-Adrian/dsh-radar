@@ -1,6 +1,7 @@
 // Renders the bilingual website screenshots from the real client bundle.
-// Four states per language (Chinese + English): the board overview, the task
-// queue, the reminder centre menu and the multi-agent command view. Writes
+// Five states per language (Chinese + English): the board overview, the task
+// queue, the reminder centre menu, the multi-agent command view and the spend
+// guard. Writes
 // docs/screenshots/<lang>-{shot}.png.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -87,10 +88,11 @@ window.__ready = (async () => {
   const zh = lang === 'zh'
   const T = (a, b) => (zh ? a : b)
   const statuses = new Map()
+  const costShot = window.__shot === 'cost'
   const ids = window.__shot === 'command' ? ['C', 'D'] : ['A', 'B', 'C', 'D']
   const byId = {
     A: { displayTitle: T('竞品调研', 'Competitor research'), cwd: '/work/market', updatedAt: now - 120000, blank: false },
-    B: { displayTitle: T('修复登录页样式', 'Fix login page layout'), cwd: '/work/web', updatedAt: now - 300000, blank: false },
+    B: { displayTitle: T('修复登录页样式', 'Fix login page layout'), cwd: '/work/web', updatedAt: now - (costShot ? 660000 : 300000), blank: false },
     C: { displayTitle: T('发布准备', 'Release checklist'), cwd: '/work/dsh-radar', updatedAt: now - 60000, blank: false },
     D: { displayTitle: T('README 校对', 'README proofread'), cwd: '/work/docs', updatedAt: now - 3600000, blank: false },
   }
@@ -122,7 +124,7 @@ window.__ready = (async () => {
   const commandTeam = {
     workspace: '/work/dsh-radar',
     teamId: 'radar-0514',
-    name: T('发布 0.5.14 · 多代理指挥台', 'Release 0.5.14 · Multi-agent command view'),
+    name: T('发布 0.5.15 · 多代理指挥台', 'Release 0.5.15 · Multi-agent command view'),
     description: T('交付多代理指挥台并完成发布', 'Ship the multi-agent command view and release it'),
     captainSessionId: 'C',
     phase: 'running',
@@ -136,7 +138,7 @@ window.__ready = (async () => {
       { id: 't1', subject: T('确认指挥台交互与文案', 'Confirm command view interactions and copy'), status: 'completed', assignee: 'worker', dependencies: [], kind: 'implementation', updatedAt: now - 600000 },
       { id: 't2', subject: T('实现团队瓶颈与子代理谱系', 'Implement team bottleneck and subagent lineage'), status: 'in_progress', assignee: 'worker', dependencies: ['t1'], kind: 'implementation', updatedAt: now - 120000 },
       { id: 't3', subject: T('复核样式、英文文案与回归测试', 'Review styles, English copy and regression tests'), status: 'pending', assignee: 'reviewer', dependencies: ['t2'], kind: 'review', updatedAt: now - 90000 },
-      { id: 't4', subject: T('更新官网并发布 0.5.14', 'Update the website and release 0.5.14'), status: 'pending', assignee: 'ops', dependencies: ['t3'], kind: 'integration', updatedAt: now - 60000 },
+      { id: 't4', subject: T('更新官网并发布 0.5.15', 'Update the website and release 0.5.15'), status: 'pending', assignee: 'ops', dependencies: ['t3'], kind: 'integration', updatedAt: now - 60000 },
     ],
     captainInbox: [{ id: 'msg-1' }],
   }
@@ -151,10 +153,10 @@ window.__ready = (async () => {
   const useSessionStatus = selector => selector(statuses)
   const persisted = {
     sessions: [
-      { id: 'A', summary: T('调研 DAG 调度器：对比 Airflow 与 Dagster 的失败重试策略，并整理出适合会话调度的方案。', 'Survey DAG schedulers: compare failure retry policies in Airflow and Dagster and summarise what fits session scheduling.'), firstPrompt: T('调研 DAG 调度器…', 'Survey DAG schedulers…'), messageCount: 8, turnCount: 8, updatedAt: now - 120000, outlineCount: 8, usage: { input: 182000, output: 41000, cacheRead: 120000, cacheWrite: 12000, total: 223000 } },
-      { id: 'B', summary: T('复现 375px 宽度下的按钮换行问题，并补一条回归用例。', 'Reproduce the button wrapping at 375px width and add a regression test.'), firstPrompt: T('复现 375px 宽度下的按钮换行问题…', 'Reproduce the button wrapping at 375px…'), messageCount: 3, turnCount: 3, updatedAt: now - 300000, outlineCount: 3, usage: { input: 41000, output: 9000, cacheRead: 20000, cacheWrite: 3000, total: 50000 } },
-      { id: 'C', summary: T('npm pack 自检通过，发布 v0.5.5：等待 Bash 批准执行 git push。', 'npm pack self-check passed; publishing v0.5.5: waiting for Bash approval to run git push.'), firstPrompt: T('npm pack 自检后推送 v0.5.5…', 'Push v0.5.5 after the npm pack self-check…'), messageCount: 13, turnCount: 13, updatedAt: now - 60000, outlineCount: 13, usage: { input: 302000, output: 88000, cacheRead: 251000, cacheWrite: 18000, total: 390000 } },
-      { id: 'D', summary: T('校对安装步骤与截图链接，尚无未读。', 'Proofread install steps and screenshot links; no unread items yet.'), firstPrompt: T('校对 README 的安装步骤与截图链接…', 'Proofread the README install steps and screenshot links…'), messageCount: 6, turnCount: 6, updatedAt: now - 3600000, outlineCount: 6, usage: { input: 88000, output: 15000, cacheRead: 64000, cacheWrite: 5000, total: 103000 } },
+      { id: 'A', summary: T('调研 DAG 调度器：对比 Airflow 与 Dagster 的失败重试策略，并整理出适合会话调度的方案。', 'Survey DAG schedulers: compare failure retry policies in Airflow and Dagster and summarise what fits session scheduling.'), firstPrompt: T('调研 DAG 调度器…', 'Survey DAG schedulers…'), messageCount: 8, turnCount: 8, updatedAt: now - 120000, outlineCount: 8, usage: { input: 182000, output: 41000, cacheRead: 120000, cacheWrite: 12000, total: 223000, costUsd: 0.84, priced: 3, unpriced: 0 } },
+      { id: 'B', summary: T('复现 375px 宽度下的按钮换行问题，并补一条回归用例。', 'Reproduce the button wrapping at 375px width and add a regression test.'), firstPrompt: T('复现 375px 宽度下的按钮换行问题…', 'Reproduce the button wrapping at 375px…'), messageCount: 3, turnCount: 3, updatedAt: now - (costShot ? 660000 : 300000), outlineCount: 3, usage: { input: 41000, output: 9000, cacheRead: 20000, cacheWrite: 3000, total: 50000, costUsd: 0.21, priced: 2, unpriced: 0 } },
+      { id: 'C', summary: T('npm pack 自检通过，发布 v0.5.15：等待 Bash 批准执行 git push。', 'npm pack self-check passed; publishing v0.5.15: waiting for Bash approval to run git push.'), firstPrompt: T('npm pack 自检后推送 v0.5.15…', 'Push v0.5.15 after the npm pack self-check…'), messageCount: 13, turnCount: 13, updatedAt: now - 60000, outlineCount: 13, usage: { input: 302000, output: 88000, cacheRead: 251000, cacheWrite: 18000, total: 390000, costUsd: 2.34, priced: 3, unpriced: 1 } },
+      { id: 'D', summary: T('校对安装步骤与截图链接，尚无未读。', 'Proofread install steps and screenshot links; no unread items yet.'), firstPrompt: T('校对 README 的安装步骤与截图链接…', 'Proofread the README install steps and screenshot links…'), messageCount: 6, turnCount: 6, updatedAt: now - 3600000, outlineCount: 6, usage: { input: 88000, output: 15000, cacheRead: 64000, cacheWrite: 5000, total: 103000, costUsd: 0.38, priced: 2, unpriced: 0 } },
     ],
   }
   const queue = [
@@ -166,6 +168,20 @@ window.__ready = (async () => {
   window.localStorage.setItem('dsh-radar:finished', JSON.stringify({ D: now - 3000000 }))
   if (window.__shot === 'queue') window.localStorage.setItem('dsh-radar:queue', JSON.stringify(queue))
   if (window.__shot === 'command') window.localStorage.setItem('dsh-radar:command-open', '1')
+  if (costShot) window.localStorage.setItem('dsh-radar:command-open', '0')
+  if (costShot) {
+    window.localStorage.setItem('dsh-radar:alert-prefs', JSON.stringify({
+      dnd: false,
+      muted: {},
+      maxPriority: 5,
+      focusNotify: false,
+      webhookUrl: '',
+      webhookEnabled: false,
+      digest: false,
+      budgets: { market: 2, web: 1, 'dsh-radar': 5 },
+      burnTokens: 50000,
+    }))
+  }
   if (window.__shot === 'reminders') {
     window.Notification = class {
       static permission = 'granted'
@@ -183,6 +199,19 @@ window.__ready = (async () => {
   }
   window.fetch = async url => {
     const target = String(url)
+    const day = new Date(now - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+    const workspaces = {
+      '/work/market': { usd: 2.34, total: 223000, sessions: 1, unpriced: 0 },
+      '/work/web': { usd: 0.42, total: 50000, sessions: 1, unpriced: 0 },
+      '/work/dsh-radar': { usd: 3.18, total: 390000, sessions: 1, unpriced: 1 },
+      '/work/docs': { usd: 0.19, total: 103000, sessions: 1, unpriced: 0 },
+    }
+    if (target.indexOf('/plugins/dsh-radar/spend') !== -1) {
+      const visible = window.__shot === 'command'
+        ? { '/work/dsh-radar': workspaces['/work/dsh-radar'], '/work/docs': workspaces['/work/docs'] }
+        : workspaces
+      return { ok: true, status: 200, json: async () => ({ day, workspaces: visible, generatedAt: now }) }
+    }
     if (target.indexOf('/webhook') !== -1) return { ok: true, status: 200, json: async () => ({ ok: true }) }
     if (target.indexOf('/plugins/dsh-agent-teams/state') !== -1) return { ok: true, status: 200, json: async () => ({ teams: [commandTeam] }) }
     if (target.indexOf('/plugins/dsh-radar/lineage') !== -1) return { ok: true, status: 200, json: async () => ({ sessions: commandLineage }) }
@@ -198,6 +227,7 @@ window.__ready = (async () => {
   const pane = document.getElementById('pane')
   if (window.__shot === 'queue') pane.style.height = '1240px'
   if (window.__shot === 'command') pane.style.height = '1560px'
+  if (window.__shot === 'cost') pane.style.height = '980px'
   const root = createRoot(pane)
   root.render(React.createElement(main.component, { t, useSessions, useSessionStatus, openSession: function () {}, sessionId: 'A' }))
   await new Promise(resolve => setTimeout(resolve, 900))
@@ -212,10 +242,11 @@ const channel = process.env.CI ? undefined : 'chrome'
 const browser = await chromium.launch({ channel })
 try {
   for (const lang of ['zh', 'en']) {
-    for (const shot of ['overview', 'queue', 'reminders', 'command']) {
+    for (const shot of ['overview', 'queue', 'reminders', 'command', 'cost']) {
       const htmlPath = path.join(tmp, `${lang}-${shot}.html`)
       fs.writeFileSync(htmlPath, pageHtml(lang))
-      const page = await browser.newPage({ viewport: { width: 760, height: shot === 'queue' ? 1240 : shot === 'command' ? 1560 : 900 }, deviceScaleFactor: 2 })
+      const height = shot === 'queue' ? 1240 : shot === 'command' ? 1560 : shot === 'cost' ? 980 : 900
+      const page = await browser.newPage({ viewport: { width: 760, height }, deviceScaleFactor: 2 })
       page.on('pageerror', error => console.error(`[${lang}/${shot}] pageerror: ${error}`))
       await page.goto(pathToFileURL(htmlPath).href + '?shot=' + shot)
       await page.waitForFunction(() => window.__ready !== undefined, undefined, { timeout: 15000 })

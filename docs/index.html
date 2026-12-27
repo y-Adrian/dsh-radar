@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>dsh-radar · DeepSeek Harness 的跨会话调度台</title>
-<meta name="description" content="dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、CFS 优先级、摘要提纲、就地批准与回答、任务队列与接力、跨窗提醒中心、多代理指挥视图。" />
+<meta name="description" content="dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、CFS 优先级、摘要提纲、就地批准与回答、任务队列与接力、花费守门、跨窗提醒中心、多代理指挥视图。" />
 <meta property="og:title" content="dsh-radar · DeepSeek Harness 跨会话调度台" />
 <meta property="og:description" content="把同时开着的会话排成就绪队列：摘要、提纲、就地批准、任务队列、跨窗提醒中心、多代理指挥视图与子代理谱系。" />
 <meta property="og:image" content="https://y-adrian.github.io/dsh-radar/screenshots/zh-overview.png" />
@@ -154,11 +154,11 @@
       <h1>dsh-radar，<br />看住所有会话</h1>
       <p class="lead">同时开着好几个会话，dsh-radar 把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
       <div class="badges">
-        <span class="badge">v0.5.14</span>
+      <span class="badge">v0.5.15</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">37 个测试文件 + Playwright e2e</span>
+        <span class="badge">39 个测试文件 + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm 本月与累计下载量（来自 npm 官方接口）">⬇ 本月下载 <b data-dl-month>—</b> · 累计 <b data-dl-total>—</b></a>
       </div>
       <div class="cta">
@@ -176,7 +176,7 @@
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="dsh-radar 总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
-      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.14）。</figcaption>
+      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.15）。</figcaption>
     </figure>
   </section>
 
@@ -259,6 +259,11 @@
         <h3>每日摘要<span class="new-pill">v0.5.13</span></h3>
         <p>每天可推送一次「昨日完成 / 当前待处理」摘要，走桌面通知或 Webhook；同一本地日期只送一次，仅在任一通道成功后记为「今日已推送」，无可用通道、勿扰或失败时不会误标，重新打开面板或次日会再次尝试。</p>
       </div>
+      <div class="feature new">
+        <div class="ic">💸</div>
+        <h3>花费守门<span class="new-pill">v0.5.15</span></h3>
+        <p>按本机 DSH 价目表把每次运行的输入、输出、缓存读写折算成美元（未定价调用单列提示，不混入估算）；每张任务卡显示本次花费，顶部「今日花费」按工作区汇总并可设日预算，超预算标红提醒；🔔 菜单可设「烧钱?」阈值，运行中且 10 分钟没有新活动、累计消耗达到阈值的会话会标出提示；卡片花费悬停可看逐项明细，预算与阈值只保存在本机。</p>
+      </div>
       <div class="feature">
         <div class="ic">⌨️</div>
         <h3>键盘、桌面通知与提示音</h3>
@@ -286,6 +291,10 @@
     <h2>界面截图</h2>
     <p class="sub">中文界面实拍，由插件真实代码渲染生成（<code>scripts/site-shots.mjs</code>）。英文界面有对应的英文截图。</p>
     <div class="shots">
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/zh-cost.png" width="760" height="980" alt="中文界面的花费守门：顶部今日花费 $6.13，market 工作区用红框标出 $2.34 / $2.00 已超预算；任务队列里各卡片显示本次花费芯片，market 卡片带「超预算」标签，web 卡片带「烧钱?」标签。" /></div>
+        <figcaption>花费守门（v0.5.15）：每张卡片标出本次花费，顶部按工作区汇总今日花费并显示日预算，超预算直接标红；运行中长时间无新活动且高 token 消耗的会话会提示「烧钱?」。</figcaption>
+      </figure>
       <figure class="shot">
         <div class="frame"><img src="./screenshots/zh-command.png" width="760" height="1560" alt="中文界面的多代理指挥视图：一个 AgentTeams 团队卡片显示执行中、队长会话、阻塞瓶颈「卡在复核样式，在等 worker 的实现任务」、成员活动与审批状态，以及带依赖等待说明的任务列表；下方是该树展开后的子代理谱系。" /></div>
         <figcaption>多代理指挥视图（v0.5.14）：团队、成员、任务依赖与子代理谱系合并展示；带「受阻」标记的任务直接写明在等谁的哪一步。</figcaption>
@@ -317,7 +326,7 @@ dsh plugin update dsh-radar-board
 
 # 卸载
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.14</code> 锁定版本。</p>
+        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.15</code> 锁定版本。</p>
       </div>
       <div>
         <ol class="steps">
@@ -335,6 +344,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
+      <li><span class="ver">0.5.15</span><span class="txt"><strong>花费守门</strong>：按本机 DSH 价目表把每次运行的输入 / 输出 / 缓存读写折算成美元，未定价调用单列不混入估算；任务卡显示本次花费，顶部按工作区汇总「今日花费」并支持日预算与超预算标红，🔔 菜单可设「烧钱?」阈值，悬停花费芯片查看逐项明细。</span></li>
       <li><span class="ver">0.5.14</span><span class="txt"><strong>多代理指挥视图</strong>：新增只读 <code>/lineage</code> 路由输出父子会话谱系；面板顶部合并展示 AgentTeams 团队、成员状态、任务依赖「受阻 / 等待谁的哪一步」与子代理树，点击节点打开对应会话；AgentTeams 未安装时静默降级。</span></li>
       <li><span class="ver">0.5.13</span><span class="txt"><strong>跨窗提醒中心</strong>：🔔 菜单实时显示桌面通知权限并可一键请求，新增「窗口聚焦时也弹系统通知」、Dock / 任务栏应用角标与点击通知跳回会话；<strong>Webhook 远程推送</strong>：支持企业微信 / 飞书 / 钉钉官方机器人，同轮事件合并成一条群消息，勿扰 / 静音 / 优先级规则同样生效，Host 服务端转发且不记录密钥；<strong>每日摘要</strong>：每天一次推送昨日完成与当前待处理，仅送达成功后记为今日已推送，失败或次日会重试。</span></li>
       <li><span class="ver">0.5.12</span><span class="txt"><strong>接力队列</strong>：任务队列新增「接力步骤」：每行一个后续提示词，当前步跑完后自动把下一行发回同一会话继续执行，行内显示「接力 x/y」；中间步骤发送失败时点「重试」只会重发失败的那一步，不会重跑已完成的步骤。</span></li>
@@ -402,11 +412,11 @@ dsh plugin remove dsh-radar-board</code></pre>
       <h1>dsh-radar<br />Every session, one board</h1>
       <p class="lead">Running several sessions at once? dsh-radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
       <div class="badges">
-        <span class="badge">v0.5.14</span>
+        <span class="badge">v0.5.15</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">37 test files + Playwright e2e</span>
+        <span class="badge">39 test files + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm downloads this month and all time (npm official API)">⬇ <b data-dl-month>—</b> downloads this month · <b data-dl-total>—</b> all time</a>
       </div>
       <div class="cta">
@@ -424,7 +434,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="dsh-radar overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
-      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.14).</figcaption>
+      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.15).</figcaption>
     </figure>
   </section>
 
@@ -507,6 +517,11 @@ dsh plugin remove dsh-radar-board</code></pre>
         <h3>Daily digest<span class="new-pill">v0.5.13</span></h3>
         <p>Push one "finished yesterday / pending now" digest per day over desktop notification or Webhook. It is sent at most once per local day and recorded as "sent today" only after a channel succeeds; with no usable channel, DND or a failure it is not mis-marked, and retries when you reopen the panel or the next day.</p>
       </div>
+      <div class="feature new">
+        <div class="ic">💸</div>
+        <h3>Spend guard<span class="new-pill">v0.5.15</span></h3>
+        <p>Turns every run's input, output and cache reads / writes into US dollars using the local DSH price book (unpriced calls are flagged separately and never mixed into the estimate). Each task card shows its run cost; the "Today's spend" bar groups spend by workspace with optional daily budgets and turns an over-budget workspace red; the 🔔 menu sets a "Burning?" token threshold, flagging a running session with no new activity for 10 minutes whose cumulative usage reaches it. Hovering a cost chip shows the itemised breakdown; budgets and thresholds stay on this machine.</p>
+      </div>
       <div class="feature">
         <div class="ic">⌨️</div>
         <h3>Keyboard, desktop notifications, sounds</h3>
@@ -534,6 +549,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>Screenshots</h2>
     <p class="sub">Real captures of the English UI, rendered from the actual plugin code (<code>scripts/site-shots.mjs</code>); the Chinese UI has matching Chinese captures.</p>
     <div class="shots">
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/en-cost.png" width="760" height="980" alt="English spend guard: a Today's spend bar reads $6.13, with the market workspace in red at $2.34 / $2.00 over budget; task rows show per-run cost chips, an Over budget tag on the market card and a Burning? tag on the web card." /></div>
+        <figcaption>Spend guard (v0.5.15): every card shows its run cost, the top bar groups today's spend by workspace against daily budgets and highlights over-budget workspaces; a running session with no new activity for 10 minutes and high token usage gets a "Burning?" tag.</figcaption>
+      </figure>
       <figure class="shot">
         <div class="frame"><img src="./screenshots/en-command.png" width="760" height="1560" alt="English multi-agent command view: one AgentTeams team card showing Active, the captain session, a blocked bottleneck naming the task waiting on the worker's step, member activity and approval states, and tasks with dependency wait lines; below it, subagent lineage branches." /></div>
         <figcaption>The multi-agent command view (v0.5.14): teams, members, task dependencies and subagent lineage merged in one place; a Blocked task spells out who or what it is waiting for.</figcaption>
@@ -565,7 +584,7 @@ dsh plugin update dsh-radar-board
 
 # uninstall
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.14</code> if you like.</p>
+        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.15</code> if you like.</p>
       </div>
       <div>
         <ol class="steps">
@@ -583,6 +602,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
+      <li><span class="ver">0.5.15</span><span class="txt"><strong>Spend guard</strong>: converts each run's input / output / cache reads and writes to USD using a built-in price book, listing unpriced calls separately instead of folding them into the estimate. Cards show run cost, the top bar sums "Today's spend" by workspace with optional daily budgets and red over-budget chips; the 🔔 menu sets a "Burning?" threshold and hovering a cost chip reveals the itemised breakdown.</span></li>
       <li><span class="ver">0.5.14</span><span class="txt"><strong>Multi-agent command view</strong>: a read-only <code>/lineage</code> route exposes parent/child sessions; the top of the panel merges AgentTeams teams, member states, task dependency "blocked / waiting on whose step" and a subagent tree, with click-to-open on every node; it stays silent when AgentTeams is not installed.</span></li>
       <li><span class="ver">0.5.13</span><span class="txt"><strong>Cross-window reminder centre</strong>: the 🔔 menu shows live desktop-notification permission and can request it; adds "notify even while focused", Dock / taskbar app badges and click-to-session; <strong>Webhook push</strong>: WeCom / Feishu / DingTalk official bots, same-round events merged into one group message, with DND / mute / priority rules applied and Host-side forwarding that never logs the URL or key; <strong>Daily digest</strong>: once-a-day finished-yesterday and pending-now summary, marked sent today only on success and retried after failure or the next day.</span></li>
       <li><span class="ver">0.5.12</span><span class="txt"><strong>Relay queue</strong>: the task queue gains "Relay steps": one follow-up prompt per line, sent back to the same session automatically when the previous step finishes, with a "Relay x/y" chip on the row. If a middle step fails to send, Retry resends only that failed step, never a finished one.</span></li>

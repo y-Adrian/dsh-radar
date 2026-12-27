@@ -15,6 +15,9 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 export const name = 'radar'
 
@@ -34,6 +37,11 @@ const SEARCH_PATH = '/plugins/dsh-radar/search'
 const LINEAGE_PATH = '/plugins/dsh-radar/lineage'
 const QUEUE_PATH = '/plugins/dsh-radar/queue'
 const WEBHOOK_PATH = '/plugins/dsh-radar/webhook'
+const SPEND_PATH = '/plugins/dsh-radar/spend'
+/** Upper bound on sessions folded for one daily-spend snapshot. */
+const MAX_SPEND_SESSIONS = 200
+/** The price book is refreshed at most this often; the file is small. */
+const PRICE_BOOK_TTL_MS = 5 * 60_000
 const MAX_WEBHOOK_TEXT_BYTES = 1800
 const WEBHOOK_PROVIDER_BY_HOST = new Map([
   ['qyapi.weixin.qq.com', 'wecom'],
@@ -354,12 +362,102 @@ async function readView(query, sessionId) {
   return query.readSession(sessionId)
 }
 
+/** Local calendar day (`YYYY-MM-DD`) used for budgets and daily spend. */
+export function localDayKey(ms) {
+  const date = new Date(typeof ms === 'number' ? ms : Date.now())
+  if (Number.isNaN(date.getTime())) return ''
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function priceNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/**
+ * Resolve one model's USD-per-million-token prices from the DSH price book.
+ * Providers are tried first, then any provider that lists the same model id.
+ */
+export function modelPriceFor(priceBook, provider, model) {
+  const source = priceBook?.source
+  if (source === null || typeof source !== 'object' || typeof model !== 'string' || model === '') return undefined
+  const normalize = (entry) => {
+    const cost = entry?.cost
+    if (cost === null || typeof cost !== 'object') return undefined
+    const input = priceNumber(cost.input)
+    if (input === undefined) return undefined
+    const output = priceNumber(cost.output) ?? input
+    const cacheRead = priceNumber(cost.cache_read) ?? priceNumber(cost.cacheRead) ?? input
+    const cacheWrite = priceNumber(cost.cache_write) ?? priceNumber(cost.cacheWrite) ?? input
+    return { input, output, cacheRead, cacheWrite }
+  }
+  const modelsOf = (name) => {
+    const entry = source[name]
+    return entry !== null && typeof entry === 'object' && entry.models !== null && typeof entry.models === 'object'
+      ? entry.models
+      : undefined
+  }
+  if (typeof provider === 'string' && provider !== '') {
+    const models = modelsOf(provider)
+    if (models !== undefined && models[model] !== undefined) {
+      const price = normalize(models[model])
+      if (price !== undefined) return price
+    }
+  }
+  for (const name of Object.keys(source)) {
+    const models = modelsOf(name)
+    if (models === undefined || models[model] === undefined) continue
+    const price = normalize(models[model])
+    if (price !== undefined) return price
+  }
+  return undefined
+}
+
+/** USD estimate from token counts and a per-million price record. */
+export function estimateCostUsd(counts, price) {
+  if (price === undefined) return 0
+  const input = numberOrZero(counts?.input)
+  const output = numberOrZero(counts?.output)
+  const cacheRead = numberOrZero(counts?.cacheRead)
+  const cacheWrite = numberOrZero(counts?.cacheWrite)
+  return (input * price.input + output * price.output + cacheRead * price.cacheRead + cacheWrite * price.cacheWrite) / 1_000_000
+}
+
+let priceBookCache
+
+/**
+ * Read the local DSH price book, with a short in-process cache. A missing or
+ * malformed file is non-fatal: cards still show tokens and mark the cost as
+ * unpriced. `DSH_RADAR_PRICE_BOOK` overrides the path (used by tests).
+ */
+export async function loadPriceBook(options = {}) {
+  const path = typeof options.path === 'string'
+    ? options.path
+    : (typeof process.env.DSH_RADAR_PRICE_BOOK === 'string' && process.env.DSH_RADAR_PRICE_BOOK !== ''
+      ? process.env.DSH_RADAR_PRICE_BOOK
+      : join(homedir(), '.dsh', 'storages', 'dsh-context', 'price-book.v1.json'))
+  const ttl = typeof options.ttlMs === 'number' && options.ttlMs >= 0 ? options.ttlMs : PRICE_BOOK_TTL_MS
+  const now = Date.now()
+  if (options.force !== true && priceBookCache !== undefined
+    && priceBookCache.path === path && now - priceBookCache.at < ttl) return priceBookCache.value
+  let value
+  try {
+    const parsed = JSON.parse(await readFile(path, 'utf8'))
+    if (parsed !== null && typeof parsed === 'object' && parsed.source !== null && typeof parsed.source === 'object') value = parsed
+  } catch {
+    value = undefined
+  }
+  priceBookCache = { at: now, path, value }
+  return value
+}
+
 /**
  * Fold one persisted log into the board's view: first request, latest answer,
  * turn count and a user-message outline. `ignorable` events (framework
  * reminders, transcript noise) never become prompts.
  */
-export function foldSession(snapshot) {
+export function foldSession(snapshot, priceBook) {
   const events = Array.isArray(snapshot?.events) ? snapshot.events : []
   let firstPrompt = ''
   let lastAnswer = ''
@@ -367,7 +465,8 @@ export function foldSession(snapshot) {
   let updatedAt = 0
   const turns = []
   const messages = []
-  const usage = { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 0, reported: 0 }
+  const usage = { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 0, reported: 0, costUsd: 0, priced: 0, unpriced: 0 }
+  const spendByDay = new Map()
   for (const event of events) {
     if (event === null || typeof event !== 'object') continue
     if (typeof event.time === 'number' && event.time > updatedAt) updatedAt = event.time
@@ -395,15 +494,36 @@ export function foldSession(snapshot) {
       if (used !== null && typeof used === 'object') {
         const read = numberOrZero(used.cacheReadTokens)
         const write = numberOrZero(used.cacheWriteTokens)
-        const input = numberOrZero(used.uncachedInputTokens)
+        const input = typeof used.uncachedInputTokens === 'number'
+          ? numberOrZero(used.uncachedInputTokens)
+          : numberOrZero(used.inputTokens)
         const output = numberOrZero(used.outputTokens)
         const total = numberOrZero(used.totalTokens) || input + output + read + write
+        const source = event.data?.message?.source ?? event.data?.source
+        const provider = typeof source?.provider === 'string' ? source.provider : ''
+        const model = typeof source?.model === 'string' ? source.model : ''
+        const price = modelPriceFor(priceBook, provider, model)
+        const usd = estimateCostUsd({ input, output, cacheRead: read, cacheWrite: write }, price)
         usage.uncachedInputTokens += input
         usage.outputTokens += output
         usage.cacheReadTokens += read
         usage.cacheWriteTokens += write
         usage.totalTokens += total
         usage.reported += 1
+        usage.costUsd += usd
+        if (price === undefined) usage.unpriced += 1
+        else usage.priced += 1
+        if (typeof event.time === 'number') {
+          const day = localDayKey(event.time)
+          if (day !== '') {
+            const bucket = spendByDay.get(day) ?? { usd: 0, total: 0, priced: 0, unpriced: 0 }
+            bucket.usd += usd
+            bucket.total += total
+            if (price === undefined) bucket.unpriced += 1
+            else bucket.priced += 1
+            spendByDay.set(day, bucket)
+          }
+        }
       }
       if (text === '') continue
       lastAnswer = text
@@ -437,7 +557,11 @@ export function foldSession(snapshot) {
       cacheRead: usage.cacheReadTokens,
       cacheWrite: usage.cacheWriteTokens,
       total: usage.totalTokens,
+      costUsd: Number(usage.costUsd.toFixed(6)),
+      priced: usage.priced,
+      unpriced: usage.unpriced,
     },
+    spendByDay: Object.fromEntries([...spendByDay].map(([day, bucket]) => [day, { ...bucket, usd: Number(bucket.usd.toFixed(6)) }])),
   }
 }
 
@@ -692,7 +816,7 @@ export function apply(ctx) {
       && (knownValue === undefined || knownValue === cached.value.updatedAt)) return cached.value
     try {
       const snapshot = await readView(query, id)
-      const value = { id, ...foldSession(snapshot) }
+      const value = { id, ...foldSession(snapshot, await loadPriceBook()) }
       cache.set(id, { at: Date.now(), value, items: collectSearchItems(snapshot) })
       return value
     } catch (error) {
@@ -739,7 +863,7 @@ export function apply(ctx) {
     for (const id of unique) {
       const value = await fold(query, id, knownStamp(known, id))
       if (value !== null && typeof value === 'object' && Array.isArray(value.outline)) {
-        const { outline, messages, ...rest } = value
+        const { outline, messages, spendByDay, ...rest } = value
         sessions.push({ ...rest, outlineCount: outline.length, messageTimeline: Array.isArray(messages) ? messages.length : 0 })
       } else {
         sessions.push(value)
@@ -1026,6 +1150,82 @@ export function apply(ctx) {
     },
   }
 
+  const spendRoute = {
+    kind: 'exact',
+    path: SPEND_PATH,
+    async handler(req, res) {
+      const respond = (status, payload) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify(payload))
+      }
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        respond(405, { error: 'method not allowed' })
+        return
+      }
+      let body = {}
+      if (req.method === 'POST') {
+        try {
+          body = await readJsonRequest(req)
+        } catch (error) {
+          respond(error instanceof RequestBodyError ? error.status : 400, { error: 'invalid request body' })
+          return
+        }
+      }
+      const query = providerOf(ctx)
+      if (query === undefined) {
+        respond(503, { error: 'sessionQuery unavailable' })
+        return
+      }
+      try {
+        const now = Date.now()
+        const day = localDayKey(now)
+        const start = new Date(now)
+        start.setHours(0, 0, 0, 0)
+        const startMs = start.getTime()
+        let records = []
+        try {
+          records = await query.listSessions()
+        } catch {
+          records = []
+        }
+        const ids = []
+        const seen = new Set()
+        const add = (id) => {
+          if (typeof id !== 'string' || id === '' || seen.has(id) || ids.length >= MAX_SPEND_SESSIONS) return
+          seen.add(id)
+          ids.push(id)
+        }
+        if (Array.isArray(body.ids)) {
+          for (const id of body.ids) add(id)
+        }
+        for (const record of records) {
+          const header = record?.header
+          if (header === null || typeof header !== 'object') continue
+          if (typeof header.createdAt === 'number' && header.createdAt >= startMs) add(header.id)
+        }
+        const values = await Promise.all(ids.map(id => fold(query, id)))
+        const workspaces = {}
+        for (const value of values) {
+          if (value === null || typeof value !== 'object' || value.error !== undefined) continue
+          const bucket = value.spendByDay?.[day]
+          if (bucket === undefined) continue
+          const cwd = typeof value.cwd === 'string' ? value.cwd : ''
+          const entry = workspaces[cwd] ?? { usd: 0, total: 0, sessions: 0, unpriced: 0 }
+          entry.usd += numberOrZero(bucket.usd)
+          entry.total += numberOrZero(bucket.total)
+          entry.sessions += 1
+          entry.unpriced += numberOrZero(bucket.unpriced)
+          workspaces[cwd] = entry
+        }
+        for (const entry of Object.values(workspaces)) entry.usd = Number(entry.usd.toFixed(6))
+        writeJsonWithEtag(req, res, JSON.stringify({ day, workspaces, generatedAt: now }))
+      } catch (error) {
+        ctx.logger?.warn?.(`radar: spend route failed: ${error instanceof Error ? error.message : String(error)}`)
+        respond(500, { error: 'internal' })
+      }
+    },
+  }
+
 
   const queueRoute = {
     kind: 'exact',
@@ -1099,7 +1299,7 @@ export function apply(ctx) {
   }
 
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(lineageRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(queueRoute), routes.register(webhookRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(lineageRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(queueRoute), routes.register(webhookRoute), routes.register(spendRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

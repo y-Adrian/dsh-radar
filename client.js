@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.14'
+    const RADAR_VERSION = '0.5.15'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
 
     const SIDEBAR_TAB_ID = 'radar'
@@ -50,6 +50,8 @@ window.__ModuleLoader__.load({
     const TOOLCALL_ROUTE = '/plugins/dsh-radar/toolcall'
     /** Cross-session content search (host folds prompts + answers). */
     const SEARCH_ROUTE = '/plugins/dsh-radar/search'
+    /** Today's token spend per workspace (host folds usage + price book). */
+    const SPEND_ROUTE = '/plugins/dsh-radar/spend'
     /** Board -> root overlay: show this pending approval menu. */
     const MENU_EVENT = 'dsh-radar:approval-menu'
     /** Root overlay -> board: close the approval menu. */
@@ -173,6 +175,28 @@ window.__ModuleLoader__.load({
         alertsDigestNoChannel: '需允许桌面通知或启用 Webhook 才能送达',
         digestTitle: 'dsh-radar 每日摘要',
         digestBody: '昨天完成 {done} 个，当前等你处理 {waiting} 个。',
+        costUnpriced: '未定价',
+        costTitle: '按 DSH 价格表估算的本会话花费（USD）',
+        costPartial: '{n} 次调用未匹配到价格',
+        costUnpricedTitle: 'DSH 价格表里没有该模型，仅显示 token',
+        burnTag: '烧钱?',
+        burnTitle: '本轮已消耗大量 token，且超过 10 分钟没有新输出',
+        budgetTag: '超预算',
+        budgetTagTitle: '该工作区今日估算花费已达到日预算',
+        notifyBurn: 'Token 消耗异常',
+        notifyBurnBody: '{title} · 已消耗 {tokens} tok 且 10 分钟没有新进展',
+        notifyBudget: '工作区预算超限',
+        notifyBudgetBody: '{workspace} 今日估算 {spent}，已达日预算 {budget}',
+        spendTodayTitle: '今日花费',
+        spendSetBudgetHint: '在 🔔 提醒设置里为工作区设置日预算',
+        spendUnpricedHint: '{n} 次调用未定价，未计入估算',
+        alertsSpendTitle: '花费守门',
+        alertsBudgetHint: '每个工作区每日预算（USD），留空或 0 表示不限制；达到后当天提醒一次',
+        budgetPlaceholder: '日预算 USD',
+        alertsBurnTitle: 'Token 消耗异常',
+        alertsBurnLabel: '单会话触发 token 数',
+        alertsBurnHint: '运行中的会话超过该 token 数且 10 分钟没有新输出时提醒；0 表示关闭',
+        spendUsed: '已用 {spent}',
         replyTitle: '直接在当前会话里回复（不切换页面）',
         replyPlaceholder: '输入消息，⌘/Ctrl + Enter 发送',
         replySend: '发送',
@@ -483,6 +507,28 @@ window.__ModuleLoader__.load({
         alertsDigestNoChannel: 'Allow desktop notifications or enable Webhook to deliver it',
         digestTitle: 'dsh-radar daily digest',
         digestBody: 'Finished yesterday: {done}. Waiting for you now: {waiting}.',
+        costUnpriced: 'Unpriced',
+        costTitle: 'Estimated session cost (USD) from the DSH price book',
+        costPartial: '{n} calls had no matching price',
+        costUnpricedTitle: 'This model is not in the DSH price book; tokens only',
+        burnTag: 'Burning?',
+        burnTitle: 'This run has used many tokens and produced no new output for over 10 minutes',
+        budgetTag: 'Over budget',
+        budgetTagTitle: 'Today\'s estimated spend for this workspace has reached its daily budget',
+        notifyBurn: 'Unusual token burn',
+        notifyBurnBody: '{title} · {tokens} tok used with no progress for 10 minutes',
+        notifyBudget: 'Workspace budget reached',
+        notifyBudgetBody: '{workspace} spent an estimated {spent} today, reaching its {budget} daily budget',
+        spendTodayTitle: 'Today\'s spend',
+        spendSetBudgetHint: 'Set a daily workspace budget in 🔔 alert settings',
+        spendUnpricedHint: '{n} calls unpriced, not included in the estimate',
+        alertsSpendTitle: 'Spend guard',
+        alertsBudgetHint: 'Daily budget per workspace (USD); blank or 0 means no limit. Alerts once per day when reached.',
+        budgetPlaceholder: 'Daily USD',
+        alertsBurnTitle: 'Token burn alert',
+        alertsBurnLabel: 'Tokens per session',
+        alertsBurnHint: 'Alert when a running session exceeds this token count with no new output for 10 minutes; 0 disables.',
+        spendUsed: '{spent} used',
         replyTitle: 'Reply in this session without switching pages',
         replyPlaceholder: 'Type a message; ⌘/Ctrl + Enter sends',
         replySend: 'Send',
@@ -694,6 +740,31 @@ window.__ModuleLoader__.load({
   if (value < 1_000_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)}k`
   return `${(value / 1_000_000).toFixed(1)}m`
 }
+
+    function formatUsd(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return ''
+      if (value === 0) return '$0'
+      if (value < 0.01) return `$${value.toFixed(4)}`
+      if (value < 1) return `$${value.toFixed(3)}`
+      return `$${value.toFixed(2)}`
+    }
+
+    /** Token burn counts total tokens and only makes sense for a run that is allowed to sit. */
+    const BURN_STALL_MS = 10 * 60_000
+    function burnTokensOf(prefs) {
+      if (prefs === null || typeof prefs !== 'object') return 50_000
+      const raw = prefs.burnTokens
+      return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 50_000
+    }
+    function burnStalled(row, burnTokens, now) {
+      const threshold = typeof burnTokens === 'number' && Number.isFinite(burnTokens) ? burnTokens : 50_000
+      if (threshold <= 0 || row === null || typeof row !== 'object' || row.running !== true) return false
+      const usage = row.extras !== undefined ? row.extras.usage : undefined
+      const total = usage !== undefined && typeof usage.total === 'number' ? usage.total : 0
+      if (total < threshold) return false
+      if (typeof row.updatedAt !== 'number' || typeof now !== 'number') return false
+      return now - row.updatedAt >= BURN_STALL_MS
+    }
 
 function formatRunTime(ms) {
       const total = Math.max(0, Math.round((ms || 0) / 1000))
@@ -1008,6 +1079,58 @@ function formatRunTime(ms) {
         }
       }, [idsKey, listStamp])
 
+      return state
+    }
+
+    /**
+     * Today's spend per workspace. The host folds usage lives from active and
+     * recently created sessions; polling every minute is enough for a budget
+     * warning. Hidden tabs skip the network and catch up when visible again.
+     */
+    function useSpend(idsKey) {
+      const [state, setState] = useState(null)
+      useEffect(() => {
+        let cancelled = false
+        let inflight = false
+        const ids = typeof idsKey === 'string' && idsKey !== '' ? idsKey.split('|') : []
+        const load = async () => {
+          if (inflight) return
+          if (typeof document !== 'undefined' && document.hidden === true) return
+          inflight = true
+          try {
+            const response = await fetch(SPEND_ROUTE, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ ids }),
+            })
+            if (!response.ok) return
+            const data = await response.json()
+            if (!cancelled && data !== null && typeof data === 'object') {
+              setState({
+                day: typeof data.day === 'string' ? data.day : '',
+                workspaces: data.workspaces !== null && typeof data.workspaces === 'object' ? data.workspaces : {},
+                generatedAt: typeof data.generatedAt === 'number' ? data.generatedAt : Date.now(),
+              })
+            }
+          } catch {
+            /* keep the previous snapshot; the next poll retries */
+          } finally {
+            inflight = false
+          }
+        }
+        void load()
+        const timer = setInterval(() => { void load() }, 60_000)
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.hidden !== true) void load()
+        }
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+        }
+      }, [idsKey])
       return state
     }
 
@@ -1825,6 +1948,65 @@ function formatRunTime(ms) {
         color: 'var(--dsw-alias-label-tertiary)',
         fontVariantNumeric: 'tabular-nums',
       },
+      costChip: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '0 6px',
+        lineHeight: '18px',
+        borderRadius: '999px',
+        border: '1px solid rgba(29,122,60,0.35)',
+        color: '#1D7A3C',
+        background: '#E7F6EC',
+        whiteSpace: 'nowrap',
+        fontVariantNumeric: 'tabular-nums',
+      },
+      burnTag: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '0 6px',
+        lineHeight: '18px',
+        borderRadius: '999px',
+        border: '1px solid rgba(180,35,24,0.4)',
+        color: '#B42318',
+        background: '#FDECEC',
+        whiteSpace: 'nowrap',
+      },
+      budgetTag: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '0 6px',
+        lineHeight: '18px',
+        borderRadius: '999px',
+        border: '1px solid rgba(180,35,24,0.4)',
+        color: '#B42318',
+        background: '#FDECEC',
+        whiteSpace: 'nowrap',
+      },
+      guardBar: {
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '6px',
+        margin: '6px 2px 0',
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      guardTitle: { color: 'var(--dsw-alias-label-tertiary)' },
+      guardTotal: { fontWeight: 700, color: 'var(--dsw-alias-label-primary)', fontVariantNumeric: 'tabular-nums' },
+      guardChip: {
+        padding: '1px 7px',
+        borderRadius: '999px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+      },
+      guardChipOver: { borderColor: 'rgba(180,35,24,0.45)', color: '#B42318', background: '#FDECEC', fontWeight: 600 },
+      guardHint: { color: 'var(--dsw-alias-label-tertiary)' },
       timeline: {
         marginTop: '8px',
         paddingTop: '8px',
@@ -2054,6 +2236,58 @@ function formatRunTime(ms) {
         color: 'var(--dsw-alias-label-tertiary)',
         padding: '0 4px 2px',
         wordBreak: 'break-word',
+      },
+      budgetRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '2px 4px',
+      },
+      budgetWorkspace: {
+        flex: '1 1 auto',
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-primary)',
+      },
+      budgetUsed: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+      },
+      budgetInput: {
+        flex: '0 0 78px',
+        width: '78px',
+        boxSizing: 'border-box',
+        padding: '3px 6px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: '6px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'inherit',
+        fontSize: '11.5px',
+      },
+      burnInput: {
+        flex: '0 0 96px',
+        width: '96px',
+        boxSizing: 'border-box',
+        padding: '3px 6px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        borderRadius: '6px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'inherit',
+        fontSize: '11.5px',
+      },
+      alertsSpendRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '0 4px 2px',
       },
       alertsStatusOk: {
         fontSize: '11px',
@@ -3008,7 +3242,7 @@ function formatRunTime(ms) {
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected, checkable, checked, onCheck } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected, checkable, checked, onCheck, burnTokens, overBudget } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const [replyOpen, setReplyOpen] = useState(false)
@@ -3060,6 +3294,16 @@ function formatRunTime(ms) {
         return () => { cancelled = true }
       }, [expanded, outline])
       const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > stallMs()
+      const burning = burnStalled(row, burnTokens, now)
+      const costUsd = extras !== undefined && extras.usage !== undefined && typeof extras.usage.costUsd === 'number'
+        ? extras.usage.costUsd
+        : undefined
+      const usagePriced = extras !== undefined && extras.usage !== undefined && typeof extras.usage.priced === 'number'
+        ? extras.usage.priced
+        : 0
+      const usageUnpriced = extras !== undefined && extras.usage !== undefined && typeof extras.usage.unpriced === 'number'
+        ? extras.usage.unpriced
+        : 0
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const sendReply = async () => {
         const text = replyText.trim()
@@ -3135,7 +3379,17 @@ function formatRunTime(ms) {
             title: `${t('usageTitle')} · ${formatTokens(extras.usage.input)} in · ${formatTokens(extras.usage.output)} out · ${formatTokens(extras.usage.total)} total`,
           }, `${formatTokens(extras.usage.total)} tok`)
           : null,
+        costUsd !== undefined
+          ? h('span', {
+            style: S.costChip,
+            title: usagePriced > 0
+              ? `${t('costTitle')} · ${formatUsd(costUsd)}${usageUnpriced > 0 ? ` · ${t('costPartial').replace('{n}', String(usageUnpriced))}` : ''}`
+              : t('costUnpricedTitle'),
+          }, usagePriced > 0 ? formatUsd(costUsd) : t('costUnpriced'))
+          : null,
         stalled ? h('span', { style: S.stallTag, title: t('stallTitle') }, t('stallTag')) : null,
+        burning ? h('span', { style: S.burnTag, title: t('burnTitle') }, t('burnTag')) : null,
+        overBudget === true ? h('span', { style: S.budgetTag, title: t('budgetTagTitle') }, t('budgetTag')) : null,
         h(PriorityPicker, { row, sched, t }),
       ),
       h('div', {
@@ -4031,6 +4285,8 @@ function formatRunTime(ms) {
           .filter(row => row.blank !== true && row.priority < 5),
         [sessions, statuses],
       )
+      const liveIdsKey = useMemo(() => live.map(row => row.id).join('|'), [live])
+      const spend = useSpend(liveIdsKey)
       // Only background work needs a summary, so the host reads just these logs.
       const seed = useMemo(() => ({
         phase: sessions !== undefined ? sessions.phase : undefined,
@@ -4045,6 +4301,12 @@ function formatRunTime(ms) {
       const [armed, setArmed] = useState(false)
       const [selectedId, setSelectedId] = useState('')
       const [alertPrefs, setAlertPrefs] = useState(readAlertPrefs)
+      const [budgetDrafts, setBudgetDrafts] = useState(() => {
+        const drafts = {}
+        const budgets = readAlertPrefs().budgets || {}
+        for (const name of Object.keys(budgets)) drafts[name] = String(budgets[name])
+        return drafts
+      })
       const [notifyPermission, setNotifyPermission] = useState(notificationPermissionOf)
       const [webhookDraft, setWebhookDraft] = useState(() => readAlertPrefs().webhookUrl)
       const [webhookTesting, setWebhookTesting] = useState(false)
@@ -4155,9 +4417,56 @@ function formatRunTime(ms) {
         }
         return names
       }, [rows])
+      const spendByGroup = useMemo(() => {
+        const byGroup = {}
+        const workspaces = spend !== null && spend.workspaces !== undefined ? spend.workspaces : {}
+        for (const cwd of Object.keys(workspaces)) {
+          const group = cwdGroup(cwd)
+          if (group === '') continue
+          const entry = workspaces[cwd]
+          const bucket = byGroup[group] ?? { usd: 0, total: 0, sessions: 0, unpriced: 0 }
+          bucket.usd += Number(entry.usd) || 0
+          bucket.total += Number(entry.total) || 0
+          bucket.sessions += Number(entry.sessions) || 0
+          bucket.unpriced += Number(entry.unpriced) || 0
+          byGroup[group] = bucket
+        }
+        return byGroup
+      }, [spend])
+      const spendTotal = Object.keys(spendByGroup).reduce((sum, name) => sum + spendByGroup[name].usd, 0)
+      const spendUnpriced = Object.keys(spendByGroup).reduce((sum, name) => sum + spendByGroup[name].unpriced, 0)
+      const guardBudgetNames = useMemo(() => {
+        const names = []
+        for (const name of alertWorkspaces.concat(Object.keys(alertPrefs.budgets || {}))) {
+          if (name !== '' && names.indexOf(name) < 0) names.push(name)
+        }
+        return names
+      }, [alertWorkspaces, alertPrefs.budgets])
+      const budgetFor = name => {
+        const raw = alertPrefs.budgets !== undefined ? alertPrefs.budgets[name] : undefined
+        return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0
+      }
+      const overBudgetGroup = group => {
+        const amount = budgetFor(group)
+        return amount > 0 && (spendByGroup[group] !== undefined ? spendByGroup[group].usd : 0) >= amount
+      }
       const saveAlertPrefs = next => {
         setAlertPrefs(next)
         writeAlertPrefs(next)
+      }
+      const saveBudgetDraft = name => {
+        const raw = budgetDrafts[name]
+        const trimmed = typeof raw === 'string' ? raw.trim() : ''
+        const value = trimmed === '' ? 0 : Number(trimmed)
+        const budgets = { ...(alertPrefs.budgets || {}) }
+        if (!Number.isFinite(value) || value <= 0) delete budgets[name]
+        else budgets[name] = Math.round(value * 100) / 100
+        saveAlertPrefs({ ...alertPrefs, budgets })
+      }
+      const setBurnTokens = value => {
+        const number = Number(value)
+        const next = Number.isFinite(number) && number >= 0 ? Math.floor(number) : 0
+        saveAlertPrefs({ ...alertPrefs, burnTokens: next })
       }
       const saveWebhookDraft = () => {
         const url = webhookDraft.trim()
@@ -4275,8 +4584,12 @@ function formatRunTime(ms) {
       const notifyPrevRef = useRef({})
       const notifyFirstPassRef = useRef(true)
       const digestAttemptRef = useRef('')
+      const burnPrevRef = useRef({})
+      const budgetPrevRef = useRef({})
       useEffect(() => {
         const prev = notifyPrevRef.current
+        const prevBurn = burnPrevRef.current
+        const prevBudget = budgetPrevRef.current
         const next = {}
         const firstPass = notifyFirstPassRef.current
         notifyFirstPassRef.current = false
@@ -4295,6 +4608,50 @@ function formatRunTime(ms) {
           notes.push({ key, title: t(key), body: row.title, id: row.id })
         }
         notifyPrevRef.current = next
+        const burnNext = {}
+        const burnTokens = burnTokensOf(prefs)
+        for (const row of rows) {
+          if (!burnStalled(row, burnTokens, now)) continue
+          const stamp = row.updatedAt
+          burnNext[row.id] = stamp
+          if (firstPass || prevBurn[row.id] === stamp) continue
+          if (prefs.dnd === true) continue
+          const group = cwdGroup(row.cwd)
+          if (group !== '' && prefs.muted[group] === true) continue
+          if (row.priority > prefs.maxPriority) continue
+          notes.push({
+            key: 'notifyBurn',
+            title: t('notifyBurn'),
+            body: t('notifyBurnBody')
+              .replace('{title}', row.title)
+              .replace('{tokens}', formatTokens(row.extras.usage.total)),
+            id: row.id,
+          })
+        }
+        burnPrevRef.current = burnNext
+        const budgetNext = {}
+        const today = spend !== null && spend.day !== undefined ? spend.day : ''
+        for (const name of Object.keys(prefs.budgets || {})) {
+          const amount = prefs.budgets[name]
+          const used = spendByGroup[name] !== undefined ? spendByGroup[name].usd : 0
+          const signature = today !== '' && typeof amount === 'number' && amount > 0 && used >= amount
+            ? `${today}|${amount}`
+            : ''
+          budgetNext[name] = signature
+          if (firstPass || signature === '' || prevBudget[name] === signature) continue
+          if (prefs.dnd === true || prefs.muted[name] === true) continue
+          const row = rows.find(item => cwdGroup(item.cwd) === name)
+          notes.push({
+            key: 'notifyBudget',
+            title: t('notifyBudget'),
+            body: t('notifyBudgetBody')
+              .replace('{workspace}', name)
+              .replace('{spent}', formatUsd(used))
+              .replace('{budget}', formatUsd(amount)),
+            id: row !== undefined ? row.id : '',
+          })
+        }
+        budgetPrevRef.current = budgetNext
         if (notes.length === 0) return undefined
         const canDesktop = notificationPermissionOf() === 'granted' &&
           (prefs.focusNotify === true || alertWindowHidden())
@@ -4302,14 +4659,18 @@ function formatRunTime(ms) {
           try {
             if (notes.length === 1) {
               const only = notes[0]
-              const note = new Notification(only.title, { body: only.body, tag: `dsh-radar:${only.id}` })
-              note.onclick = () => openRow(only.id)
+              const note = new Notification(only.title, {
+                body: only.body,
+                tag: only.id !== '' ? `dsh-radar:${only.id}` : `dsh-radar:${only.key}`,
+              })
+              if (only.id !== '') note.onclick = () => openRow(only.id)
             } else {
               const merged = new Notification(t('notifyMergedTitle').replace('{n}', String(notes.length)), {
                 body: notes.map(item => `${item.title}: ${item.body}`).join('\n'),
                 tag: 'dsh-radar:batch',
               })
-              merged.onclick = () => openRow(notes[0].id)
+              const first = notes.find(item => item.id !== '')
+              if (first !== undefined) merged.onclick = () => openRow(first.id)
             }
           } catch { /* notifications can be unavailable */ }
         }
@@ -4322,7 +4683,7 @@ function formatRunTime(ms) {
           })
         }
         return undefined
-      }, [rows, alertPrefs])
+      }, [rows, alertPrefs, now, spend, spendByGroup])
 
       // Daily digest: once per local day, deliver yesterday's completion ledger
       // and today's pending count through desktop notification and/or Webhook.
@@ -4598,6 +4959,52 @@ function formatRunTime(ms) {
               .replace('{waiting}', String(digestWaiting)),
           ),
           digestStatus === '' ? null : h('div', { style: S.alertsHint }, digestStatus),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsSpendTitle')),
+          h('div', { style: S.alertsHint }, `${t('spendTodayTitle')} · ${formatUsd(spendTotal)}`),
+          guardBudgetNames.length === 0 ? h('div', { style: S.alertsHint }, t('spendSetBudgetHint')) : null,
+          guardBudgetNames.map(name => {
+            const used = spendByGroup[name] !== undefined ? spendByGroup[name].usd : 0
+            return h('div', { key: `budget:${name}`, style: S.budgetRow },
+              h('span', { style: S.budgetWorkspace, title: name }, name),
+              h('span', { style: S.budgetUsed }, t('spendUsed').replace('{spent}', formatUsd(used))),
+              h('input', {
+                style: S.budgetInput,
+                type: 'number',
+                min: '0',
+                step: '0.01',
+                placeholder: t('budgetPlaceholder'),
+                'aria-label': `${name} ${t('budgetPlaceholder')}`,
+                value: budgetDrafts[name] !== undefined ? budgetDrafts[name] : '',
+                onChange: event => {
+                  const value = event.target.value
+                  setBudgetDrafts(previous => ({ ...previous, [name]: value }))
+                },
+                onBlur: () => saveBudgetDraft(name),
+                onKeyDown: event => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  saveBudgetDraft(name)
+                  if (event.currentTarget !== null && typeof event.currentTarget.blur === 'function') event.currentTarget.blur()
+                },
+              }),
+            )
+          }),
+          h('div', { style: S.alertsHint }, t('alertsBudgetHint')),
+          h('div', { style: S.alertsTitle }, t('alertsBurnTitle')),
+          h('div', { style: S.alertsSpendRow },
+            h('span', { style: S.alertsLabel }, t('alertsBurnLabel')),
+            h('input', {
+              style: S.burnInput,
+              type: 'number',
+              min: '0',
+              step: '10000',
+              'aria-label': t('alertsBurnLabel'),
+              value: String(burnTokensOf(alertPrefs)),
+              onChange: event => setBurnTokens(event.target.value),
+            }),
+          ),
+          h('div', { style: S.alertsHint }, t('alertsBurnHint')),
           h('div', { style: S.alertsDivider }),
           h('button', {
             style: S.alertsRow,
@@ -4922,6 +5329,29 @@ function formatRunTime(ms) {
           }, armed === true ? `${t('batchConfirm')} (${approveTargets.length})` : `${t('batchReadOnly')} (${approveTargets.length})`)
           : null,
       )
+      const guardBar = spend !== null
+        ? h('div', { style: S.guardBar },
+          h('span', { style: S.guardTitle }, t('spendTodayTitle')),
+          h('span', { style: S.guardTotal, title: t('costTitle') }, formatUsd(spendTotal)),
+          guardBudgetNames.map(name => {
+            const amount = budgetFor(name)
+            const used = spendByGroup[name] !== undefined ? spendByGroup[name].usd : 0
+            if (amount <= 0 && used <= 0) return null
+            const over = amount > 0 && used >= amount
+            return h('span', {
+              key: `guard:${name}`,
+              style: { ...S.guardChip, ...(over ? S.guardChipOver : null) },
+              title: `${name} · ${formatUsd(used)} / ${formatUsd(amount)}`,
+            }, `${name} ${formatUsd(used)}${amount > 0 ? ` / ${formatUsd(amount)}` : ''}`)
+          }),
+          guardBudgetNames.every(name => budgetFor(name) <= 0)
+            ? h('span', { style: S.guardHint }, t('spendSetBudgetHint'))
+            : null,
+          spendUnpriced > 0
+            ? h('span', { style: S.guardHint, title: t('costUnpricedTitle') }, t('spendUnpricedHint').replace('{n}', String(spendUnpriced)))
+            : null,
+        )
+        : null
       const rankById = new Map(matching.map((row, index) => [row.id, index + 1]))
       const groups = KANBAN_COLUMNS.map(column => ({
         column,
@@ -5188,7 +5618,6 @@ function formatRunTime(ms) {
                     rank: rankById.get(row.id) || 0,
                     current: row.id === sessionId,
                     selected: row.id === selectedId,
-                    selected: row.id === selectedId,
                     sched,
                     t,
                     query,
@@ -5202,6 +5631,8 @@ function formatRunTime(ms) {
                     onDragEnd: endDrag,
                     manual: manualColumn(row),
                     now,
+                    burnTokens: burnTokensOf(alertPrefs),
+                    overBudget: overBudgetGroup(cwdGroup(row.cwd)),
                     column: column.id,
                     onMove: moveTo,
                     checkable: selecting,
@@ -5281,7 +5712,7 @@ function formatRunTime(ms) {
 
       return h('div', {
         style: S.page,
-      }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
+      }, header, bar, guardBar, h('div', { style: S.scroll, ref: scrollRef },
         h('div', { style: zoom === 1 ? null : { zoom } }, commandSection, queueSection, contentBlock, listSection)), footer)
     }
 
@@ -6167,12 +6598,21 @@ function formatRunTime(ms) {
         webhookUrl: '',
         webhookEnabled: false,
         digest: false,
+        budgets: {},
+        burnTokens: 50_000,
       }
       try {
         const raw = window.localStorage.getItem(ALERT_PREFS_KEY)
         if (typeof raw !== 'string') return fallback
         const parsed = JSON.parse(raw)
         if (parsed === null || typeof parsed !== 'object') return fallback
+        const budgets = {}
+        if (parsed.budgets !== null && typeof parsed.budgets === 'object') {
+          for (const key of Object.keys(parsed.budgets)) {
+            const value = parsed.budgets[key]
+            if (typeof value === 'number' && Number.isFinite(value) && value > 0) budgets[key] = value
+          }
+        }
         return {
           dnd: parsed.dnd === true,
           muted: parsed.muted !== null && typeof parsed.muted === 'object' ? parsed.muted : {},
@@ -6183,6 +6623,10 @@ function formatRunTime(ms) {
           webhookUrl: typeof parsed.webhookUrl === 'string' ? parsed.webhookUrl.trim() : '',
           webhookEnabled: parsed.webhookEnabled === true,
           digest: parsed.digest === true,
+          budgets,
+          burnTokens: typeof parsed.burnTokens === 'number' && Number.isFinite(parsed.burnTokens) && parsed.burnTokens >= 0
+            ? Math.floor(parsed.burnTokens)
+            : 50_000,
         }
       } catch {
         return fallback

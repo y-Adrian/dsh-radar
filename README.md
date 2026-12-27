@@ -26,6 +26,7 @@
 - **跨窗提醒中心**：🔔 菜单里直接显示桌面通知权限状态（未开启 / 已允许 / 被浏览器拦截 / 当前环境不支持），可一键请求或重新请求权限；新增「窗口聚焦时也弹系统通知」开关；支持 Badging API 的应用角标（Dock / 任务栏，环境不支持时自动退回标题角标 `⚠N`）；点击系统通知跳回对应会话。
 - **Webhook 远程推送**：可配置企业微信、飞书 / Lark、钉钉官方机器人 Webhook（仅 https 默认端口，域名白名单识别），在面板里保存、启用、发送测试并看到送达或失败原因。会话完成或需要你处理时，把同一轮事件合并成一条群消息推送；勿扰、静音工作区、优先级阈值与桌面通知同样生效。Webhook 地址保存在本机 `localStorage`，实际发送由本机 Host 路由完成，不记录含密钥的 URL。
 - **每日摘要**：可选每天推送一次「昨日完成 / 当前待处理」摘要，可用桌面通知或 Webhook 送达；同一天只送一次，任一通道成功后记为「今日已推送」，无可用通道、勿扰或发送失败时不会误标，重新打开面板（或次日）会再尝试。每日完成数保存在本机 `localStorage`，旧版本已有的完成标记会一并计入。
+- **花费守门**：Host 读取本机 DSH 价目表（默认 `~/.dsh/storages/dsh-context/price-book.v1.json`，可用 `DSH_RADAR_PRICE_BOOK` 覆盖，进程内缓存 5 分钟），按每次运行的输入、输出、缓存读取 / 写入 token 折算美元；未定价调用单独计数、不混入估算。每张任务卡显示本次花费（悬停可看逐项明细与部分未定价提示）；顶部「今日花费」按工作区汇总并展示当日预算，超预算标红；🔔 菜单可设各工作区日预算和单会话「烧钱?」阈值（默认 5 万 token；运行中且 10 分钟没有新活动、累计消耗达到阈值时提示）。预算不足、无价格等异常都不会中断看板。
 - **多代理指挥视图**：面板顶部合并展示 AgentTeams 的团队、成员、任务与依赖关系，并自动标出当前阻塞瓶颈（如「卡在复核任务，在等待 @worker 的实现任务」）、成员当前任务与待你批准状态；当前任务被依赖卡住的成员会被标上「等待依赖」标签。同时按持久化的父子会话关系把子代理折进谱系树。点击队长、成员、子代理或普通会话节点即可打开对应会话；AgentTeams 未安装或单路接口失败时静默降级，不影响看板其余功能。
 - **任务队列**：面板顶部「⚡ 任务队列」可输入提示词加入队列，点开始后按 P1→P5 优先级（同优先级按加入顺序）依次自动新建会话执行，也可指定已有会话或工作区；单条可改优先级、重试、移除。遇到需要批准/回答的会话会停在「等待你处理」，处理完继续。展开「接力步骤」可为一项任务接力：每行写一个后续提示词，当前步结束后自动把下一步发回同一会话（行内显示「接力 x/y」）；发送失败时重试的是失败的那一步。
 - **搜索语法**：搜索框支持 `@工作区`、`status:running|approval|question|plan|done|stalled`、`p:1-5`，可与自由词组合。
@@ -47,6 +48,7 @@
   `localStorage['dsh-radar:notify-done'] = '0'` 可关闭。
 - **隐私**：列表只展示每条会话的首条提问、最后一条回答、轮数与 token 用量；
   消息时间线仅在卡片展开时按需拉取最近 12 条摘要，全部在本机由 `sessionQuery` 折叠产生。
+  花费估算只读取本机价目表与会话用量，不上传任何费用数据；预算、烧钱阈值保存在本机 `localStorage`。
   除你主动配置并启用 Webhook 之外，插件只请求本机 DSH 的同源路由（相对路径 `/plugins/dsh-radar/...`）以及本机 AgentTeams 插件自己的只读状态路由（`/plugins/dsh-agent-teams/state?summary=1`），不连接任何第三方服务；
   插件市场静态扫描标出的 Network 能力就来自这些同源 fetch。启用 Webhook 后，Host 会把你配置的机器人地址作为目标，发送的仅是提醒事件标题 / 会话标题或摘要计数（不含会话正文），不发送 API key，也不记录 URL；具体隐私说明以你使用的企业微信 / 飞书 / 钉钉服务条款为准。
 
@@ -54,7 +56,7 @@
 
 📄 <https://y-adrian.github.io/dsh-radar/> — 中英文双语（右上角切换，`?lang=zh` / `?lang=en` 也行），两种语言各配一套介绍与界面截图：
 
-- `docs/index.html` 单文件静态页（无构建、无外部字体/脚本），`docs/screenshots/{zh,en}-{overview,queue,reminders,command}.png` 八张实拍截图（总览、任务队列、提醒中心、多代理指挥视图各中英文一张）；
+- `docs/index.html` 单文件静态页（无构建、无外部字体/脚本），`docs/screenshots/{zh,en}-{overview,queue,reminders,command,cost}.png` 十张实拍截图（总览、任务队列、提醒中心、多代理指挥视图、花费守门各中英文一张）；
 - 截图由 `npm run shots` 用 Playwright 渲染真实 `client.js` 生成（`scripts/site-shots.mjs`，中英各一套界面）；首屏徽标实时显示 npm 本月与累计下载量（npm 官方接口，页面唯一的外部请求，失败显示 `—`）；
 - 新功能发布时同步更新页面两处面板和 `最近更新`；`npm run site:check`（CI 也跑）会校验页面版本 = `package.json` = `CHANGELOG`、两套面板/截图齐全，忘改会失败。流程见 [`docs/publish.md`](docs/publish.md)。
 - 站点源：GitHub Pages → Source **main** / `/docs`。旧手绘 `docs/demo.gif` 与 `assets/screenshot-*.png` 仍供 dsh-market 商店详情页使用。
@@ -107,6 +109,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
     （列表回复只带 `outlineCount`），卡片第一次展开时才拉，取到后留在本地缓存。
   - `GET /plugins/dsh-radar/lineage`：只读返回带父子关系的精简会话列表（`{ id, parentSession, origin, delegationDepth, cwd, createdAt, updatedAt }`，不包含标题、正文或事件），带 ETag 协商缓存；客户端用它把子代理折进谱系树。
   - `POST /plugins/dsh-radar/webhook`：接收 `{ url, text }`，校验 URL 属于企业微信 / 飞书 / Lark / 钉钉官方机器人域名（https、默认端口、无内嵌凭据），由 Host 在服务端转发并按渠道构造文本载荷（UTF-8 安全截断到 1800 字节），带超时与上游错误映射；日志不记录 URL 或其密钥。
+  - `GET /plugins/dsh-radar/spend`（也接受 `POST { ids }`）：把请求里的会话 id 与当天新建的会话合并去重（最多 200 个），从持有缓存的 `foldSession` 汇总 `{ day, workspaces, generatedAt }`；每个工作区包含今日 `usd / total / sessions / unpriced`，`day` 使用本机日历日，响应带 ETag 协商缓存（`no-store` 兜底）。
 - 客户端（`client.js`，由 `src/` 拼接构建）以 slots 方式挂载：`main` 面板、右侧边栏标签页、
   会话头部入口、两个 `shell.overlay`（批准菜单与提醒弹窗）。
 - 刷新：推送驱动。会话列表的 `updatedAt` / `running` 一变（每次持久活动、运行开始/结束），
@@ -127,7 +130,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 | `dsh-radar:snooze` | 搁置的会话与到期时间（30 分钟） |
 | `dsh-radar:workspace` | 当前选中的工作区过滤 |
 | `dsh-radar:notify-done` | 设为 `0` 关闭完成提示音 |
-| `dsh-radar:alert-prefs` | 提醒偏好 JSON：`{dnd, muted:{工作区:true}, maxPriority, focusNotify, webhookUrl, webhookEnabled, digest}`；`webhookUrl` 仅保存在本机 |
+| `dsh-radar:alert-prefs` | 提醒偏好 JSON：`{dnd, muted:{工作区:true}, maxPriority, focusNotify, webhookUrl, webhookEnabled, digest, budgets:{工作区:美元}, burnTokens}`；`webhookUrl`、预算与烧钱阈值仅保存在本机 |
 | `dsh-radar:daily-ledger` | 每日完成计数（最后 14 天），供每日摘要统计昨日完成数 |
 | `dsh-radar:digest-day` | 已成功送达每日摘要的本地日期（`YYYY-MM-DD`），用于同日去重 |
 | `dsh-radar:command-open` | 指挥视图展开/收起状态（默认展开） |
@@ -144,7 +147,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 ## 测试与发布自检
 
 ```sh
-npm test            # 38 个测试文件：宿主路由、队列、正文搜索、提醒、跨窗提醒中心、Webhook 自检、多代理指挥视图等
+npm test            # 39 个测试文件：宿主路由、队列、正文搜索、提醒、跨窗提醒中心、Webhook 自检、多代理指挥视图、花费守门等
 npm run site:check  # 校验 docs/index.html 双语内容/截图/版本与发布一致
 npm run shots       # 重新生成 docs/screenshots/{zh,en}-*.png（需要 Playwright Chrome）
 npm run pack:check  # 只打包不落盘，检查必需文件齐全、src/测试未泄漏

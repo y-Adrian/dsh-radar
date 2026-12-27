@@ -15,6 +15,31 @@
   return `${(value / 1_000_000).toFixed(1)}m`
 }
 
+    function formatUsd(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return ''
+      if (value === 0) return '$0'
+      if (value < 0.01) return `$${value.toFixed(4)}`
+      if (value < 1) return `$${value.toFixed(3)}`
+      return `$${value.toFixed(2)}`
+    }
+
+    /** Token burn counts total tokens and only makes sense for a run that is allowed to sit. */
+    const BURN_STALL_MS = 10 * 60_000
+    function burnTokensOf(prefs) {
+      if (prefs === null || typeof prefs !== 'object') return 50_000
+      const raw = prefs.burnTokens
+      return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 50_000
+    }
+    function burnStalled(row, burnTokens, now) {
+      const threshold = typeof burnTokens === 'number' && Number.isFinite(burnTokens) ? burnTokens : 50_000
+      if (threshold <= 0 || row === null || typeof row !== 'object' || row.running !== true) return false
+      const usage = row.extras !== undefined ? row.extras.usage : undefined
+      const total = usage !== undefined && typeof usage.total === 'number' ? usage.total : 0
+      if (total < threshold) return false
+      if (typeof row.updatedAt !== 'number' || typeof now !== 'number') return false
+      return now - row.updatedAt >= BURN_STALL_MS
+    }
+
 function formatRunTime(ms) {
       const total = Math.max(0, Math.round((ms || 0) / 1000))
       const hours = Math.floor(total / 3600)
@@ -328,6 +353,58 @@ function formatRunTime(ms) {
         }
       }, [idsKey, listStamp])
 
+      return state
+    }
+
+    /**
+     * Today's spend per workspace. The host folds usage lives from active and
+     * recently created sessions; polling every minute is enough for a budget
+     * warning. Hidden tabs skip the network and catch up when visible again.
+     */
+    function useSpend(idsKey) {
+      const [state, setState] = useState(null)
+      useEffect(() => {
+        let cancelled = false
+        let inflight = false
+        const ids = typeof idsKey === 'string' && idsKey !== '' ? idsKey.split('|') : []
+        const load = async () => {
+          if (inflight) return
+          if (typeof document !== 'undefined' && document.hidden === true) return
+          inflight = true
+          try {
+            const response = await fetch(SPEND_ROUTE, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ ids }),
+            })
+            if (!response.ok) return
+            const data = await response.json()
+            if (!cancelled && data !== null && typeof data === 'object') {
+              setState({
+                day: typeof data.day === 'string' ? data.day : '',
+                workspaces: data.workspaces !== null && typeof data.workspaces === 'object' ? data.workspaces : {},
+                generatedAt: typeof data.generatedAt === 'number' ? data.generatedAt : Date.now(),
+              })
+            }
+          } catch {
+            /* keep the previous snapshot; the next poll retries */
+          } finally {
+            inflight = false
+          }
+        }
+        void load()
+        const timer = setInterval(() => { void load() }, 60_000)
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.hidden !== true) void load()
+        }
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+        }
+      }, [idsKey])
       return state
     }
 

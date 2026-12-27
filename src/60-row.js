@@ -51,7 +51,7 @@
     }
 
     function SessionRow(props) {
-      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected, checkable, checked, onCheck } = props
+      const { row, rank, current, expanded, onToggle, onOpen, sched, t, query, narrow, draggable, onDragStart, onDragEnd, manual, column, onMove, now, selected, checkable, checked, onCheck, burnTokens, overBudget } = props
       const [hovered, setHovered] = useState(false)
       const [focused, setFocused] = useState(false)
       const [replyOpen, setReplyOpen] = useState(false)
@@ -103,6 +103,16 @@
         return () => { cancelled = true }
       }, [expanded, outline])
       const stalled = row.running === true && typeof row.updatedAt === 'number' && typeof now === 'number' && now - row.updatedAt > stallMs()
+      const burning = burnStalled(row, burnTokens, now)
+      const costUsd = extras !== undefined && extras.usage !== undefined && typeof extras.usage.costUsd === 'number'
+        ? extras.usage.costUsd
+        : undefined
+      const usagePriced = extras !== undefined && extras.usage !== undefined && typeof extras.usage.priced === 'number'
+        ? extras.usage.priced
+        : 0
+      const usageUnpriced = extras !== undefined && extras.usage !== undefined && typeof extras.usage.unpriced === 'number'
+        ? extras.usage.unpriced
+        : 0
       const summary = extras !== undefined && extras.summary !== '' ? extras.summary : t('emptySummary')
       const sendReply = async () => {
         const text = replyText.trim()
@@ -178,7 +188,17 @@
             title: `${t('usageTitle')} · ${formatTokens(extras.usage.input)} in · ${formatTokens(extras.usage.output)} out · ${formatTokens(extras.usage.total)} total`,
           }, `${formatTokens(extras.usage.total)} tok`)
           : null,
+        costUsd !== undefined
+          ? h('span', {
+            style: S.costChip,
+            title: usagePriced > 0
+              ? `${t('costTitle')} · ${formatUsd(costUsd)}${usageUnpriced > 0 ? ` · ${t('costPartial').replace('{n}', String(usageUnpriced))}` : ''}`
+              : t('costUnpricedTitle'),
+          }, usagePriced > 0 ? formatUsd(costUsd) : t('costUnpriced'))
+          : null,
         stalled ? h('span', { style: S.stallTag, title: t('stallTitle') }, t('stallTag')) : null,
+        burning ? h('span', { style: S.burnTag, title: t('burnTitle') }, t('burnTag')) : null,
+        overBudget === true ? h('span', { style: S.budgetTag, title: t('budgetTagTitle') }, t('budgetTag')) : null,
         h(PriorityPicker, { row, sched, t }),
       ),
       h('div', {

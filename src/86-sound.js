@@ -136,12 +136,21 @@
         webhookUrl: '',
         webhookEnabled: false,
         digest: false,
+        budgets: {},
+        burnTokens: 50_000,
       }
       try {
         const raw = window.localStorage.getItem(ALERT_PREFS_KEY)
         if (typeof raw !== 'string') return fallback
         const parsed = JSON.parse(raw)
         if (parsed === null || typeof parsed !== 'object') return fallback
+        const budgets = {}
+        if (parsed.budgets !== null && typeof parsed.budgets === 'object') {
+          for (const key of Object.keys(parsed.budgets)) {
+            const value = parsed.budgets[key]
+            if (typeof value === 'number' && Number.isFinite(value) && value > 0) budgets[key] = value
+          }
+        }
         return {
           dnd: parsed.dnd === true,
           muted: parsed.muted !== null && typeof parsed.muted === 'object' ? parsed.muted : {},
@@ -152,6 +161,10 @@
           webhookUrl: typeof parsed.webhookUrl === 'string' ? parsed.webhookUrl.trim() : '',
           webhookEnabled: parsed.webhookEnabled === true,
           digest: parsed.digest === true,
+          budgets,
+          burnTokens: typeof parsed.burnTokens === 'number' && Number.isFinite(parsed.burnTokens) && parsed.burnTokens >= 0
+            ? Math.floor(parsed.burnTokens)
+            : 50_000,
         }
       } catch {
         return fallback
