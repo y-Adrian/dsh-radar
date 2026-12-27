@@ -167,8 +167,8 @@
       </div>
       <nav class="toc" aria-label="页内导航">
         <a href="#features-zh">功能</a>
+        <a href="#install-zh">安装与使用</a>
         <a href="#shots-zh">界面截图</a>
-        <a href="#install-zh">安装</a>
         <a href="#updates-zh">最近更新</a>
         <a href="#faq-zh">常见问题</a>
         <a href="#feedback-zh">反馈</a>
@@ -287,29 +287,6 @@
     </div>
   </section>
 
-  <section class="block" id="shots-zh">
-    <h2>界面截图</h2>
-    <p class="sub">中文界面实拍，由插件真实代码渲染生成（<code>scripts/site-shots.mjs</code>）。英文界面有对应的英文截图。</p>
-    <div class="shots">
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/zh-cost.png" width="760" height="980" alt="中文界面的花费守门：顶部今日花费 $6.13，market 工作区用红框标出 $2.34 / $2.00 已超预算；任务队列里各卡片显示本次花费芯片，market 卡片带「超预算」标签，web 卡片带「烧钱?」标签。" /></div>
-        <figcaption>花费守门（v0.5.15）：每张卡片标出本次花费，顶部按工作区汇总今日花费并显示日预算，超预算直接标红；运行中长时间无新活动且高 token 消耗的会话会提示「烧钱?」。</figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/zh-command.png" width="760" height="1560" alt="中文界面的多代理指挥视图：一个 AgentTeams 团队卡片显示执行中、队长会话、阻塞瓶颈「卡在复核样式，在等 worker 的实现任务」、成员活动与审批状态，以及带依赖等待说明的任务列表；下方是该树展开后的子代理谱系。" /></div>
-        <figcaption>多代理指挥视图（v0.5.14）：团队、成员、任务依赖与子代理谱系合并展示；带「受阻」标记的任务直接写明在等谁的哪一步。</figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/zh-queue.png" width="760" height="1240" alt="中文界面的任务队列展开：输入提示词、选择目标会话或新建会话，下方有「接力步骤」开关，列表里显示 P1、P3、P5 三条队列项、接力 1/3 进度芯片与开始按钮。" /></div>
-        <figcaption>任务队列（v0.5.5；v0.5.12 加入接力步骤）：输入提示词、选择目标会话或新建，按优先级依次自动执行，可把多步提示接力到同一会话。</figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/zh-reminders.png" width="760" height="900" alt="中文界面的提醒中心：桌面通知权限显示已允许，可勾选窗口聚焦时也弹系统通知，已启用企业微信 Webhook 并填写地址、发送测试，每日摘要可开关并显示昨日完成 0 个、待处理 1 个、今日已推送，下方是提示音、卡住阈值、勿扰、静音工作区与优先级过滤。" /></div>
-        <figcaption>跨窗提醒中心（v0.5.13）：权限状态与重新请求、聚焦时也弹提醒、应用角标、企业微信 / 飞书 / 钉钉 Webhook 推送与每日摘要，和勿扰、静音工作区、优先级阈值放在同一个 🔔 菜单里。</figcaption>
-      </figure>
-    </div>
-  </section>
-
   <section class="block" id="install-zh">
     <h2>安装、升级与使用</h2>
     <p class="sub">需要 DeepSeek Harness ≥ 0.2.2-rc.5 与 Node ≥ 22.15（已在 0.2.2-rc.5、0.4.0-rc.1 上实测）。</p>
@@ -337,6 +314,29 @@ dsh plugin remove dsh-radar-board</code></pre>
         </ol>
         <p class="note">从源码安装：<code>git clone https://github.com/y-Adrian/dsh-radar &amp;&amp; dsh plugin add ./dsh-radar</code>。</p>
       </div>
+    </div>
+  </section>
+
+  <section class="block" id="shots-zh">
+    <h2>界面截图</h2>
+    <p class="sub">中文界面实拍，由插件真实代码渲染生成（<code>scripts/site-shots.mjs</code>）。英文界面有对应的英文截图。</p>
+    <div class="shots">
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/zh-cost.png" width="760" height="980" alt="中文界面的花费守门：顶部今日花费 $6.13，market 工作区用红框标出 $2.34 / $2.00 已超预算；任务队列里各卡片显示本次花费芯片，market 卡片带「超预算」标签，web 卡片带「烧钱?」标签。" /></div>
+        <figcaption>花费守门（v0.5.15）：每张卡片标出本次花费，顶部按工作区汇总今日花费并显示日预算，超预算直接标红；运行中长时间无新活动且高 token 消耗的会话会提示「烧钱?」。</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/zh-command.png" width="760" height="1560" alt="中文界面的多代理指挥视图：一个 AgentTeams 团队卡片显示执行中、队长会话、阻塞瓶颈「卡在复核样式，在等 worker 的实现任务」、成员活动与审批状态，以及带依赖等待说明的任务列表；下方是该树展开后的子代理谱系。" /></div>
+        <figcaption>多代理指挥视图（v0.5.14）：团队、成员、任务依赖与子代理谱系合并展示；带「受阻」标记的任务直接写明在等谁的哪一步。</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/zh-queue.png" width="760" height="1240" alt="中文界面的任务队列展开：输入提示词、选择目标会话或新建会话，下方有「接力步骤」开关，列表里显示 P1、P3、P5 三条队列项、接力 1/3 进度芯片与开始按钮。" /></div>
+        <figcaption>任务队列（v0.5.5；v0.5.12 加入接力步骤）：输入提示词、选择目标会话或新建，按优先级依次自动执行，可把多步提示接力到同一会话。</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/zh-reminders.png" width="760" height="900" alt="中文界面的提醒中心：桌面通知权限显示已允许，可勾选窗口聚焦时也弹系统通知，已启用企业微信 Webhook 并填写地址、发送测试，每日摘要可开关并显示昨日完成 0 个、待处理 1 个、今日已推送，下方是提示音、卡住阈值、勿扰、静音工作区与优先级过滤。" /></div>
+        <figcaption>跨窗提醒中心（v0.5.13）：权限状态与重新请求、聚焦时也弹提醒、应用角标、企业微信 / 飞书 / 钉钉 Webhook 推送与每日摘要，和勿扰、静音工作区、优先级阈值放在同一个 🔔 菜单里。</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -425,8 +425,8 @@ dsh plugin remove dsh-radar-board</code></pre>
       </div>
       <nav class="toc" aria-label="On this page">
         <a href="#features-en">Features</a>
+        <a href="#install-en">Install &amp; usage</a>
         <a href="#shots-en">Screenshots</a>
-        <a href="#install-en">Install</a>
         <a href="#updates-en">What's new</a>
         <a href="#faq-en">FAQ</a>
         <a href="#feedback-en">Feedback</a>
@@ -545,29 +545,6 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
   </section>
 
-  <section class="block" id="shots-en">
-    <h2>Screenshots</h2>
-    <p class="sub">Real captures of the English UI, rendered from the actual plugin code (<code>scripts/site-shots.mjs</code>); the Chinese UI has matching Chinese captures.</p>
-    <div class="shots">
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/en-cost.png" width="760" height="980" alt="English spend guard: a Today's spend bar reads $6.13, with the market workspace in red at $2.34 / $2.00 over budget; task rows show per-run cost chips, an Over budget tag on the market card and a Burning? tag on the web card." /></div>
-        <figcaption>Spend guard (v0.5.15): every card shows its run cost, the top bar groups today's spend by workspace against daily budgets and highlights over-budget workspaces; a running session with no new activity for 10 minutes and high token usage gets a "Burning?" tag.</figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/en-command.png" width="760" height="1560" alt="English multi-agent command view: one AgentTeams team card showing Active, the captain session, a blocked bottleneck naming the task waiting on the worker's step, member activity and approval states, and tasks with dependency wait lines; below it, subagent lineage branches." /></div>
-        <figcaption>The multi-agent command view (v0.5.14): teams, members, task dependencies and subagent lineage merged in one place; a Blocked task spells out who or what it is waiting for.</figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/en-queue.png" width="760" height="1240" alt="English task queue expanded: prompt box, target session picker, a Relay steps toggle and three queue items at priorities P1, P3 and P5, one with a Relay 1/3 chip, next to a Start button." /></div>
-        <figcaption>The task queue (v0.5.5; relay steps since v0.5.12): type a prompt, pick a target or start a new session, run by priority, and relay follow-up steps to the same session.</figcaption>
-      </figure>
-      <figure class="shot">
-        <div class="frame"><img src="./screenshots/en-reminders.png" width="760" height="900" alt="English reminder centre: desktop notification permission shows Allowed, the focus-time notification option is checked, the WeCom Webhook is detected and enabled with a URL and Send test button, the daily digest shows 0 done yesterday, 1 pending now and Sent today, followed by chimes, stall threshold, quiet mode, muted workspaces and priority filter." /></div>
-        <figcaption>The cross-window reminder centre (v0.5.13): permission state and re-request, notify while focused, app badge, WeCom / Feishu / DingTalk Webhook push and a daily digest, together with Do Not Disturb, muted workspaces and the priority threshold in one 🔔 menu.</figcaption>
-      </figure>
-    </div>
-  </section>
-
   <section class="block" id="install-en">
     <h2>Install, upgrade &amp; usage</h2>
     <p class="sub">Requires DeepSeek Harness ≥ 0.2.2-rc.5 and Node ≥ 22.15 (tested on 0.2.2-rc.5 and 0.4.0-rc.1).</p>
@@ -595,6 +572,29 @@ dsh plugin remove dsh-radar-board</code></pre>
         </ol>
         <p class="note">From source: <code>git clone https://github.com/y-Adrian/dsh-radar &amp;&amp; dsh plugin add ./dsh-radar</code>.</p>
       </div>
+    </div>
+  </section>
+
+  <section class="block" id="shots-en">
+    <h2>Screenshots</h2>
+    <p class="sub">Real captures of the English UI, rendered from the actual plugin code (<code>scripts/site-shots.mjs</code>); the Chinese UI has matching Chinese captures.</p>
+    <div class="shots">
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/en-cost.png" width="760" height="980" alt="English spend guard: a Today's spend bar reads $6.13, with the market workspace in red at $2.34 / $2.00 over budget; task rows show per-run cost chips, an Over budget tag on the market card and a Burning? tag on the web card." /></div>
+        <figcaption>Spend guard (v0.5.15): every card shows its run cost, the top bar groups today's spend by workspace against daily budgets and highlights over-budget workspaces; a running session with no new activity for 10 minutes and high token usage gets a "Burning?" tag.</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/en-command.png" width="760" height="1560" alt="English multi-agent command view: one AgentTeams team card showing Active, the captain session, a blocked bottleneck naming the task waiting on the worker's step, member activity and approval states, and tasks with dependency wait lines; below it, subagent lineage branches." /></div>
+        <figcaption>The multi-agent command view (v0.5.14): teams, members, task dependencies and subagent lineage merged in one place; a Blocked task spells out who or what it is waiting for.</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/en-queue.png" width="760" height="1240" alt="English task queue expanded: prompt box, target session picker, a Relay steps toggle and three queue items at priorities P1, P3 and P5, one with a Relay 1/3 chip, next to a Start button." /></div>
+        <figcaption>The task queue (v0.5.5; relay steps since v0.5.12): type a prompt, pick a target or start a new session, run by priority, and relay follow-up steps to the same session.</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="frame"><img src="./screenshots/en-reminders.png" width="760" height="900" alt="English reminder centre: desktop notification permission shows Allowed, the focus-time notification option is checked, the WeCom Webhook is detected and enabled with a URL and Send test button, the daily digest shows 0 done yesterday, 1 pending now and Sent today, followed by chimes, stall threshold, quiet mode, muted workspaces and priority filter." /></div>
+        <figcaption>The cross-window reminder centre (v0.5.13): permission state and re-request, notify while focused, app badge, WeCom / Feishu / DingTalk Webhook push and a daily digest, together with Do Not Disturb, muted workspaces and the priority threshold in one 🔔 menu.</figcaption>
+      </figure>
     </div>
   </section>
 
