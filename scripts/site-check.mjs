@@ -61,6 +61,12 @@ for (const m of html.matchAll(/(?:src|href)="\.\/([^"#?]+)"/g)) {
   ok(fs.existsSync(target), `docs/index.html references missing local file ./${m[1]}`)
 }
 
+// 4b. The npm download counter must be wired in both panels.
+ok(html.includes('api.npmjs.org/downloads/point'), 'page does not call the npm downloads API')
+for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
+  ok(part.includes('data-dl-month') && part.includes('data-dl-total'), `${name} panel lacks the npm download badge`)
+}
+
 // 5. Don't let stale npm names or local-machine paths creep into the public page.
 ok(!html.includes('/Users/'), 'docs/index.html contains a local absolute path')
 ok(!/dsh plugin[^<\n]*add dsh-radar(?![-a-z])/.test(html), 'docs/index.html tells users to install the old package name "dsh-radar"')

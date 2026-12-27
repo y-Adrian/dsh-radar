@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.7
+
+- **官网展示下载量**：首屏徽标新增 `⬇ 本月下载 … · 累计 …`（英文对应 `… downloads this month · … all time`），由页面脚本实时读取 npm 官方接口 `api.npmjs.org/downloads/point`（本月区间 + 自 2026-12-12 起的累计区间，CORS 公开接口，失败时保留 `—`），点击直达 npm 包页；隐私说明同步注明这是页面唯一的外部请求。
+- `scripts/site-check.mjs` 增加下载量徽标与官方接口的检查；页面版本、截图微调至 v0.5.7。
+
 ## 0.5.6
 
 - **官网双语化**：<https://y-adrian.github.io/dsh-radar/> 现支持中文 / English 一键切换（也支持 `?lang=zh|en`），两种语言各有独立的介绍文案与界面截图（`docs/screenshots/zh-overview.png`、`zh-queue.png`、`en-overview.png`、`en-queue.png`）；截图由 `scripts/site-shots.mjs`（`npm run shots`）用 Playwright 渲染真实 `client.js` 生成。
