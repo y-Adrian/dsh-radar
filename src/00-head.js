@@ -42,6 +42,8 @@ window.__ModuleLoader__.load({
     const REPLY_PATH = '/plugins/dsh-radar/reply'
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-radar/toolcall'
+    /** Cross-session content search (host folds prompts + answers). */
+    const SEARCH_ROUTE = '/plugins/dsh-radar/search'
     /** Board -> root overlay: show this pending approval menu. */
     const MENU_EVENT = 'dsh-radar:approval-menu'
     /** Root overlay -> board: close the approval menu. */

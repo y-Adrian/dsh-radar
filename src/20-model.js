@@ -385,6 +385,23 @@ function formatRunTime(ms) {
       return rows
     }
 
+    /** Splits text into plain parts and <mark> nodes for the search tokens. */
+    function highlightNodes(text, terms) {
+      const list = Array.isArray(terms) ? terms.filter(term => typeof term === 'string' && term !== '') : []
+      if (list.length === 0 || typeof text !== 'string') return text
+      const escaped = list.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      let parts
+      try {
+        parts = text.split(new RegExp('(' + escaped.join('|') + ')', 'gi'))
+      } catch {
+        return text
+      }
+      if (parts.length <= 1) return text
+      return parts.map((part, index) => (index % 2 === 1
+        ? h('mark', { key: 'mark' + index, style: S.mark }, part)
+        : part))
+    }
+
     /**
      * Parses the search box into free text plus filters:
      *   @name          workspace (cwd basename) contains name

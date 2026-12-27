@@ -28,6 +28,16 @@ const TOOLCALL_PATH = '/plugins/dsh-radar/toolcall'
 const OUTLINE_PATH = '/plugins/dsh-radar/outline'
 /** Reply text delivered into a live Session (inline composer on the card). */
 const REPLY_PATH = '/plugins/dsh-radar/reply'
+/** Cross-session content search (prompts + answers in full text). */
+const SEARCH_PATH = '/plugins/dsh-radar/search'
+/** Longest free-text query the search route accepts. */
+const MAX_SEARCH_QUERY_CHARS = 400
+/** Longest single message text kept in the per-session search corpus. */
+const MAX_SEARCH_ITEM_CHARS = 6_000
+/** Total corpus characters kept per session. */
+const MAX_SEARCH_CORPUS_CHARS = 120_000
+/** Content hits returned per session. */
+const SEARCH_HITS_PER_SESSION = 3
 /** Longest reply the composer accepts. */
 const MAX_REPLY_CHARS = 4_000
 /** Argument text kept for the approval detail card. */
@@ -319,6 +329,69 @@ export function foldSession(snapshot) {
 }
 
 /**
+ * Full-text corpus for cross-session search: user prompts and assistant
+ * answers as written, not the clipped summary/outline copies.
+ */
+export function collectSearchItems(snapshot) {
+  const events = Array.isArray(snapshot?.events) ? snapshot.events : []
+  const items = []
+  let used = 0
+  let turn = 0
+  for (const event of events) {
+    if (event === null || typeof event !== 'object' || event.ignorable === true) continue
+    let role
+    let text
+    if (event.type === 'user/message') {
+      role = 'user'
+      text = blockText(event.data?.content)
+      turn += 1
+    } else if (event.type === 'assistant/message') {
+      role = 'assistant'
+      text = blockText(event.data?.message?.content)
+      if (turn === 0) continue
+    } else continue
+    if (text === '') continue
+    if (used >= MAX_SEARCH_CORPUS_CHARS) break
+    const clipped = text.length > MAX_SEARCH_ITEM_CHARS ? text.slice(0, MAX_SEARCH_ITEM_CHARS) : text
+    used += clipped.length
+    items.push({ role, turn, time: typeof event.time === 'number' ? event.time : undefined, text: clipped })
+  }
+  return items
+}
+
+/**
+ * Case-insensitive AND over whitespace-separated tokens. Returns up to
+ * `limit` snippets (the first `limit` matching messages) plus the total
+ * occurrence count of the first token in the matching messages.
+ */
+export function searchItems(items, query, limit = SEARCH_HITS_PER_SESSION) {
+  const terms = String(query || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)
+  if (terms.length === 0 || !Array.isArray(items)) return { hits: [], total: 0 }
+  const hits = []
+  let total = 0
+  for (const item of items) {
+    const text = typeof item.text === 'string' ? item.text : ''
+    if (text === '') continue
+    const lower = text.toLowerCase()
+    if (!terms.every(term => lower.indexOf(term) !== -1)) continue
+    const first = lower.indexOf(terms[0])
+    let occurrences = 0
+    let at = lower.indexOf(terms[0])
+    while (at !== -1 && occurrences < 50) {
+      occurrences += 1
+      at = lower.indexOf(terms[0], at + terms[0].length)
+    }
+    total += occurrences
+    if (hits.length >= limit) continue
+    const start = Math.max(0, first - 40)
+    const end = Math.min(text.length, first + terms[0].length + 90)
+    const snippet = (start > 0 ? '…' : '') + text.slice(start, end).replace(/\s+/g, ' ').trim() + (end < text.length ? '…' : '')
+    hits.push({ role: item.role, turn: item.turn, time: item.time, snippet })
+  }
+  return { hits, total }
+}
+
+/**
  * Find the Tool call an approval is asking about. The approval request only
  * carries the tool name and a reason, so the detail card reads the matching
  * `tool/call` event (name + arguments) from the same persisted log.
@@ -396,7 +469,7 @@ export function apply(ctx) {
     try {
       const snapshot = await readView(query, id)
       const value = { id, ...foldSession(snapshot) }
-      cache.set(id, { at: Date.now(), value })
+      cache.set(id, { at: Date.now(), value, items: collectSearchItems(snapshot) })
       return value
     } catch (error) {
       return { id, error: error instanceof Error ? error.message : String(error) }
@@ -602,6 +675,63 @@ export function apply(ctx) {
     },
   }
 
+  const searchRoute = {
+    kind: 'exact',
+    path: SEARCH_PATH,
+    async handler(req, res) {
+      const respond = (status, payload) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify(payload))
+      }
+      if (req.method !== 'POST') {
+        respond(405, { error: 'method not allowed' })
+        return
+      }
+      let body
+      try {
+        body = await readJsonRequest(req)
+      } catch (error) {
+        respond(error instanceof RequestBodyError ? error.status : 400, { error: 'invalid request body' })
+        return
+      }
+      const q = typeof body.q === 'string' ? body.q.trim() : ''
+      if (q === '') {
+        respond(200, { query: '', results: [] })
+        return
+      }
+      if (q.length > MAX_SEARCH_QUERY_CHARS) {
+        respond(413, { error: 'query is too long' })
+        return
+      }
+      const query = providerOf(ctx)
+      if (query === undefined) {
+        respond(503, { error: 'sessionQuery unavailable' })
+        return
+      }
+      const requested = Array.isArray(body.ids) ? body.ids.filter(id => typeof id === 'string') : []
+      const known = body.known !== null && typeof body.known === 'object' ? body.known : undefined
+      let ids = requested
+      if (ids.length === 0) ids = [...(await headerIndex(query)).keys()]
+      const unique = [...new Set(ids)].slice(0, MAX_SESSIONS)
+      const results = []
+      try {
+        for (const id of unique) {
+          const value = await fold(query, id, knownStamp(known, id))
+          if (value === null || typeof value !== 'object' || typeof value.error === 'string') continue
+          const items = cache.get(id)?.items
+          if (!Array.isArray(items) || items.length === 0) continue
+          const found = searchItems(items, q)
+          if (found.hits.length > 0) results.push({ id, hits: found.hits, total: found.total })
+        }
+      } catch (error) {
+        ctx.logger?.warn?.(`radar: search failed: ${error instanceof Error ? error.message : String(error)}`)
+        respond(500, { error: 'search failed' })
+        return
+      }
+      writeJsonWithEtag(req, res, JSON.stringify({ query: q, results }))
+    },
+  }
+
   const outlineRoute = {
     kind: 'exact',
     path: OUTLINE_PATH,
@@ -648,7 +778,7 @@ export function apply(ctx) {
   }
 
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute), routes.register(searchRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

@@ -42,6 +42,8 @@ window.__ModuleLoader__.load({
     const REPLY_PATH = '/plugins/dsh-radar/reply'
     /** On-demand Tool call lookup for the approval detail menu. */
     const TOOLCALL_ROUTE = '/plugins/dsh-radar/toolcall'
+    /** Cross-session content search (host folds prompts + answers). */
+    const SEARCH_ROUTE = '/plugins/dsh-radar/search'
     /** Board -> root overlay: show this pending approval menu. */
     const MENU_EVENT = 'dsh-radar:approval-menu'
     /** Root overlay -> board: close the approval menu. */
@@ -51,7 +53,13 @@ window.__ModuleLoader__.load({
       zh: {
         title: '会话调度台',
         navLabel: '调度台',
-        searchPlaceholder: '搜索会话、摘要、提纲…',
+        searchPlaceholder: '搜索会话、摘要、正文…',
+        contentHits: '正文命中',
+        contentSearching: '搜索正文…',
+        contentSearchNone: '正文里没有找到匹配',
+        contentSearchFailed: '正文搜索暂不可用',
+        contentSearchRoleUser: '你',
+        contentSearchRoleAssistant: '助手',
         refresh: '刷新',
         queueEmpty: '没有正在运行、排队或等待你的会话。',
         allTitle: '全部会话',
@@ -238,7 +246,13 @@ window.__ModuleLoader__.load({
       en: {
         title: 'Session Board',
         navLabel: 'Board',
-        searchPlaceholder: 'Search sessions, summaries, outlines…',
+        searchPlaceholder: 'Search sessions, summaries, content…',
+        contentHits: 'Matched in content',
+        contentSearching: 'Searching content…',
+        contentSearchNone: 'No matches in message content',
+        contentSearchFailed: 'Content search unavailable',
+        contentSearchRoleUser: 'You',
+        contentSearchRoleAssistant: 'Assistant',
         refresh: 'Refresh',
         queueEmpty: 'Nothing is running, queued, or waiting for you.',
         allTitle: 'All sessions',
@@ -811,6 +825,23 @@ function formatRunTime(ms) {
       return rows
     }
 
+    /** Splits text into plain parts and <mark> nodes for the search tokens. */
+    function highlightNodes(text, terms) {
+      const list = Array.isArray(terms) ? terms.filter(term => typeof term === 'string' && term !== '') : []
+      if (list.length === 0 || typeof text !== 'string') return text
+      const escaped = list.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      let parts
+      try {
+        parts = text.split(new RegExp('(' + escaped.join('|') + ')', 'gi'))
+      } catch {
+        return text
+      }
+      if (parts.length <= 1) return text
+      return parts.map((part, index) => (index % 2 === 1
+        ? h('mark', { key: 'mark' + index, style: S.mark }, part)
+        : part))
+    }
+
     /**
      * Parses the search box into free text plus filters:
      *   @name          workspace (cwd basename) contains name
@@ -1228,6 +1259,70 @@ function formatRunTime(ms) {
         background: 'transparent',
         color: 'var(--dsw-alias-label-secondary)',
         cursor: 'pointer',
+      },
+      searchResults: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        marginBottom: '14px',
+      },
+      searchHead: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontWeight: 600,
+      },
+      hit: {
+        padding: '10px 12px',
+        borderRadius: '10px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        cursor: 'pointer',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+      },
+      hitHead: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+      },
+      hitTitle: {
+        fontWeight: 600,
+        fontSize: '13px',
+        color: 'var(--dsw-alias-label-primary)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        flex: '1 1 auto',
+      },
+      hitMeta: {
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        flex: '0 0 auto',
+      },
+      hitSnippet: {
+        fontSize: '12px',
+        lineHeight: 1.55,
+        color: 'var(--dsw-alias-label-secondary)',
+        overflowWrap: 'anywhere',
+      },
+      hitRole: {
+        display: 'inline-block',
+        marginRight: '6px',
+        padding: '0 5px',
+        borderRadius: '4px',
+        fontSize: '11px',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      mark: {
+        background: 'rgba(255, 212, 59, 0.45)',
+        color: 'inherit',
+        borderRadius: '2px',
+        padding: '0 1px',
       },
       input: {
         minWidth: '120px',
@@ -3178,6 +3273,57 @@ function formatRunTime(ms) {
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
       const finishedCount = ordered.filter(row => row.finished === true).length
       const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || row.finished !== true)), [ordered, query, showDone])
+      // Cross-session content search: free-text tokens are also matched against
+      // prompts and answers on the host (debounced; host caches per-fold corpus).
+      const searchText = useMemo(() => parseQuery(query).terms.join(' ').trim(), [query])
+      const contentSeqRef = useRef(0)
+      const [contentHits, setContentHits] = useState(null)
+      const [contentSearching, setContentSearching] = useState(false)
+      useEffect(() => {
+        const seq = ++contentSeqRef.current
+        if (searchText.length < 2) {
+          setContentHits(null)
+          setContentSearching(false)
+          return undefined
+        }
+        if (sessions === undefined || sessions.phase !== 'ready' || typeof fetch !== 'function') return undefined
+        setContentSearching(true)
+        const ids = live.map(row => row.id)
+        const known = {}
+        const knownById = persisted !== undefined && persisted.byId !== null && typeof persisted.byId === 'object' ? persisted.byId : {}
+        for (const id of ids) {
+          const entry = knownById[id]
+          if (entry !== undefined && typeof entry.updatedAt === 'number') known[id] = entry.updatedAt
+        }
+        const timer = setTimeout(() => {
+          void (async () => {
+            try {
+              const response = await fetch(SEARCH_ROUTE, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ q: searchText, ids, known }),
+              })
+              if (seq !== contentSeqRef.current) return
+              if (!response.ok) {
+                setContentHits({ q: searchText, results: [], failed: true })
+                setContentSearching(false)
+                return
+              }
+              const data = await response.json()
+              if (seq !== contentSeqRef.current) return
+              setContentHits({ q: searchText, results: data !== null && Array.isArray(data.results) ? data.results : [] })
+              setContentSearching(false)
+            } catch {
+              if (seq !== contentSeqRef.current) return
+              setContentHits({ q: searchText, results: [], failed: true })
+              setContentSearching(false)
+            }
+          })()
+        }, 300)
+        return () => clearTimeout(timer)
+      }, [searchText, sessions])
+
 
       // Desktop reminder: while the tab is hidden, raise a system notification
       // when a background Session starts waiting for you or just finished.
@@ -3649,6 +3795,41 @@ function formatRunTime(ms) {
         window.addEventListener('keydown', handler)
         return () => window.removeEventListener('keydown', handler)
       }, [])
+      const contentTerms = searchText !== '' ? parseQuery(searchText).terms : []
+      const hitRowById = new Map(baseRows.map(row => [row.id, row]))
+      const contentBlock = searchText.length >= 2
+        ? h('div', { style: S.searchResults },
+          h('div', { style: S.searchHead },
+            h('span', null, contentHits !== null ? `${t('contentHits')} ${contentHits.results.length}` : t('contentSearching')),
+            contentSearching === true && contentHits !== null ? h('span', { style: S.hitMeta }, t('contentSearching')) : null,
+            contentHits !== null && contentHits.failed === true ? h('span', { style: S.error }, t('contentSearchFailed')) : null,
+          ),
+          contentHits !== null && contentHits.results.length === 0 && contentHits.failed !== true && contentSearching !== true
+            ? h('div', { style: S.empty }, t('contentSearchNone'))
+            : null,
+          (contentHits !== null ? contentHits.results : []).map(hit => {
+            const row = hitRowById.get(hit.id)
+            if (row === undefined) return null
+            return h('div', {
+              key: `hit:${hit.id}`,
+              style: S.hit,
+              role: 'button',
+              tabIndex: 0,
+              onClick: () => openRow(hit.id),
+              onKeyDown: event => { if (event.key === 'Enter') openRow(hit.id) },
+            },
+              h('div', { style: S.hitHead },
+                h('span', { style: S.hitTitle }, row.title),
+                h('span', { style: S.hitMeta }, `${shortPath(row.cwd) || ''} · ${hit.total}`),
+              ),
+              hit.hits.map((entry, index) => h('div', { key: `hit:${hit.id}:${index}`, style: S.hitSnippet },
+                h('span', { style: S.hitRole }, entry.role === 'user' ? t('contentSearchRoleUser') : t('contentSearchRoleAssistant')),
+                highlightNodes(entry.snippet, contentTerms),
+              )),
+            )
+          }),
+        )
+        : null
       const shown = groups.reduce((sum, group) => sum + group.items.length, 0)
       const listSection = shown === 0
         ? h('div', { style: S.empty }, sessions !== undefined && sessions.phase === 'ready' ? t('queueEmpty') : t('loading'))
@@ -3739,7 +3920,7 @@ function formatRunTime(ms) {
       return h('div', {
         style: S.page,
       }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
-        h('div', { style: zoom === 1 ? null : { zoom } }, listSection)), footer)
+        h('div', { style: zoom === 1 ? null : { zoom } }, contentBlock, listSection)), footer)
     }
 
     function BoardIcon(props) {

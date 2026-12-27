@@ -115,6 +115,57 @@
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
       const finishedCount = ordered.filter(row => row.finished === true).length
       const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || row.finished !== true)), [ordered, query, showDone])
+      // Cross-session content search: free-text tokens are also matched against
+      // prompts and answers on the host (debounced; host caches per-fold corpus).
+      const searchText = useMemo(() => parseQuery(query).terms.join(' ').trim(), [query])
+      const contentSeqRef = useRef(0)
+      const [contentHits, setContentHits] = useState(null)
+      const [contentSearching, setContentSearching] = useState(false)
+      useEffect(() => {
+        const seq = ++contentSeqRef.current
+        if (searchText.length < 2) {
+          setContentHits(null)
+          setContentSearching(false)
+          return undefined
+        }
+        if (sessions === undefined || sessions.phase !== 'ready' || typeof fetch !== 'function') return undefined
+        setContentSearching(true)
+        const ids = live.map(row => row.id)
+        const known = {}
+        const knownById = persisted !== undefined && persisted.byId !== null && typeof persisted.byId === 'object' ? persisted.byId : {}
+        for (const id of ids) {
+          const entry = knownById[id]
+          if (entry !== undefined && typeof entry.updatedAt === 'number') known[id] = entry.updatedAt
+        }
+        const timer = setTimeout(() => {
+          void (async () => {
+            try {
+              const response = await fetch(SEARCH_ROUTE, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ q: searchText, ids, known }),
+              })
+              if (seq !== contentSeqRef.current) return
+              if (!response.ok) {
+                setContentHits({ q: searchText, results: [], failed: true })
+                setContentSearching(false)
+                return
+              }
+              const data = await response.json()
+              if (seq !== contentSeqRef.current) return
+              setContentHits({ q: searchText, results: data !== null && Array.isArray(data.results) ? data.results : [] })
+              setContentSearching(false)
+            } catch {
+              if (seq !== contentSeqRef.current) return
+              setContentHits({ q: searchText, results: [], failed: true })
+              setContentSearching(false)
+            }
+          })()
+        }, 300)
+        return () => clearTimeout(timer)
+      }, [searchText, sessions])
+
 
       // Desktop reminder: while the tab is hidden, raise a system notification
       // when a background Session starts waiting for you or just finished.
@@ -586,6 +637,41 @@
         window.addEventListener('keydown', handler)
         return () => window.removeEventListener('keydown', handler)
       }, [])
+      const contentTerms = searchText !== '' ? parseQuery(searchText).terms : []
+      const hitRowById = new Map(baseRows.map(row => [row.id, row]))
+      const contentBlock = searchText.length >= 2
+        ? h('div', { style: S.searchResults },
+          h('div', { style: S.searchHead },
+            h('span', null, contentHits !== null ? `${t('contentHits')} ${contentHits.results.length}` : t('contentSearching')),
+            contentSearching === true && contentHits !== null ? h('span', { style: S.hitMeta }, t('contentSearching')) : null,
+            contentHits !== null && contentHits.failed === true ? h('span', { style: S.error }, t('contentSearchFailed')) : null,
+          ),
+          contentHits !== null && contentHits.results.length === 0 && contentHits.failed !== true && contentSearching !== true
+            ? h('div', { style: S.empty }, t('contentSearchNone'))
+            : null,
+          (contentHits !== null ? contentHits.results : []).map(hit => {
+            const row = hitRowById.get(hit.id)
+            if (row === undefined) return null
+            return h('div', {
+              key: `hit:${hit.id}`,
+              style: S.hit,
+              role: 'button',
+              tabIndex: 0,
+              onClick: () => openRow(hit.id),
+              onKeyDown: event => { if (event.key === 'Enter') openRow(hit.id) },
+            },
+              h('div', { style: S.hitHead },
+                h('span', { style: S.hitTitle }, row.title),
+                h('span', { style: S.hitMeta }, `${shortPath(row.cwd) || ''} · ${hit.total}`),
+              ),
+              hit.hits.map((entry, index) => h('div', { key: `hit:${hit.id}:${index}`, style: S.hitSnippet },
+                h('span', { style: S.hitRole }, entry.role === 'user' ? t('contentSearchRoleUser') : t('contentSearchRoleAssistant')),
+                highlightNodes(entry.snippet, contentTerms),
+              )),
+            )
+          }),
+        )
+        : null
       const shown = groups.reduce((sum, group) => sum + group.items.length, 0)
       const listSection = shown === 0
         ? h('div', { style: S.empty }, sessions !== undefined && sessions.phase === 'ready' ? t('queueEmpty') : t('loading'))
@@ -676,5 +762,5 @@
       return h('div', {
         style: S.page,
       }, header, bar, h('div', { style: S.scroll, ref: scrollRef },
-        h('div', { style: zoom === 1 ? null : { zoom } }, listSection)), footer)
+        h('div', { style: zoom === 1 ? null : { zoom } }, contentBlock, listSection)), footer)
     }
