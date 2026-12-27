@@ -30,6 +30,7 @@ git push origin main --tags
 官网是 `docs/index.html`（GitHub Pages，单文件 + `docs/screenshots/` 四张图）：
 
 1. 改 `docs/index.html` 里 **中文面板** 与 **英文面板** 两处：功能卡片、`最近更新` 列表、`vX.Y.Z` 版本徽标（两处）；
+   以及安装说明里「锁定版本」示例 `dsh-radar-board@X.Y.Z`（中英两处，`site:check` 会校验它等于当前版本）；
 2. 新功能涉及界面变化时，重新生成中英截图：`npm run shots`（Playwright 渲染真实 `client.js`，输出 `docs/screenshots/{zh,en}-{overview,queue}.png`）；
 3. `npm run site:check` 会校验：页面版本 = `package.json` = `CHANGELOG` 顶部版本、中英两个面板都有内容、四张截图存在且被引用、`最近更新` 列出了最新 4 个版本、没有本地路径或旧包名。CI 的 `ci.yml` 也会跑这项检查，忘改官网会直接标红。
 4. 推 `main` 后 GitHub Pages 自动重建（源：`main` 分支 `/docs`）。

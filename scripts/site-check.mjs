@@ -20,6 +20,7 @@ const versions = [...changelog.matchAll(/^##\s+([0-9]+\.[0-9]+\.[0-9]+[^\s]*)/gm
 ok(versions.length > 0, 'CHANGELOG.md has no version headings')
 ok(versions[0] === version, `CHANGELOG top version ${versions[0]} != package.json ${version}`)
 ok(html.includes('v' + version), `docs/index.html does not mention the current version v${version}`)
+for (const m of html.matchAll(/dsh-radar-board@([0-9]+\.[0-9]+\.[0-9]+)/g)) ok(m[1] === version, `docs/index.html pins dsh-radar-board@${m[1]} but current version is ${version}`)
 
 // 2. Both language panels exist, are switched by the toggle, and are fully populated.
 const zhStart = html.indexOf('<div class="lang-panel" data-lang="zh"')
