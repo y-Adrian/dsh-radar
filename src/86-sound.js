@@ -120,6 +120,39 @@
       }
     }
 
+    /** Desktop-alert preferences: DND, per-workspace mute, minimum priority. */
+    const ALERT_PREFS_KEY = 'dsh-radar:alert-prefs'
+    const ALERT_PRIORITY_CHOICES = [
+      { value: 5, labelKey: 'alertsPrioAll' },
+      { value: 2, labelKey: 'alertsPrioTop2' },
+      { value: 1, labelKey: 'alertsPrioTop1' },
+    ]
+    function readAlertPrefs() {
+      const fallback = { dnd: false, muted: {}, maxPriority: 5 }
+      try {
+        const raw = window.localStorage.getItem(ALERT_PREFS_KEY)
+        if (typeof raw !== 'string') return fallback
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return fallback
+        return {
+          dnd: parsed.dnd === true,
+          muted: parsed.muted !== null && typeof parsed.muted === 'object' ? parsed.muted : {},
+          maxPriority: typeof parsed.maxPriority === 'number' && parsed.maxPriority >= 1 && parsed.maxPriority <= 5
+            ? parsed.maxPriority
+            : 5,
+        }
+      } catch {
+        return fallback
+      }
+    }
+    function writeAlertPrefs(prefs) {
+      try {
+        window.localStorage.setItem(ALERT_PREFS_KEY, JSON.stringify(prefs))
+      } catch {
+        /* ignore */
+      }
+    }
+
     function storeNotifyFlag(key, on) {
       try {
         window.localStorage.setItem(key, on ? '1' : '0')
@@ -155,7 +188,7 @@
         }
         for (const key of current) {
           if (seen.current.has(key)) continue
-          if (approvalNotifyEnabled()) playApprovalChime()
+          if (approvalNotifyEnabled() && readAlertPrefs().dnd !== true) playApprovalChime()
           break
         }
         seen.current = current
@@ -176,7 +209,7 @@
           }
         })
         runningBySession.current = next
-        if (!doneNotifyEnabled() || finishedNow.length === 0) return
+        if (!doneNotifyEnabled() || readAlertPrefs().dnd === true || finishedNow.length === 0) return
         let chime = false
         for (const id of finishedNow) {
           if (doneAnnounced.current.has(id)) continue

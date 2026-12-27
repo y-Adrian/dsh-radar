@@ -29,6 +29,7 @@
       const [now, setNow] = useState(Date.now())
       const [armed, setArmed] = useState(false)
       const [selectedId, setSelectedId] = useState('')
+      const [alertPrefs, setAlertPrefs] = useState(readAlertPrefs)
       const searchRef = useRef(null)
       const selectedRef = useRef('')
       const visibleRef = useRef([])
@@ -110,6 +111,18 @@
           (workspace === '' || cwdGroup(row.cwd) === workspace)),
         [baseRows, snooze, workspace, now],
       )
+      const alertWorkspaces = useMemo(() => {
+        const names = []
+        for (const row of rows) {
+          const group = cwdGroup(row.cwd)
+          if (group !== '' && names.indexOf(group) < 0) names.push(group)
+        }
+        return names
+      }, [rows])
+      const saveAlertPrefs = next => {
+        setAlertPrefs(next)
+        writeAlertPrefs(next)
+      }
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
@@ -176,20 +189,49 @@
         const prev = notifyPrevRef.current
         const next = {}
         const firstPass = Object.keys(prev).length === 0
+        const prefs = alertPrefs
+        const notes = []
         for (const row of rows) {
           const kind = row.status !== undefined ? pendingKind(row.status) : undefined
           const state = row.finished === true ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
           next[row.id] = state
           if (firstPass || state === '' || prev[row.id] === state) continue
+          if (prefs.dnd === true) continue
+          const group = cwdGroup(row.cwd)
+          if (group !== '' && prefs.muted[group] === true) continue
+          if (row.priority > prefs.maxPriority) continue
           const key = state === 'done' ? 'notifyDone' : state === 'approval' ? 'notifyApproval' : state === 'question' ? 'notifyQuestion' : 'notifyPlan'
-          try {
-            const note = new Notification(t(key), { body: row.title, tag: `dsh-radar:${row.id}` })
-            note.onclick = () => openRow(row.id)
-          } catch { /* notifications can be unavailable */ }
+          notes.push({ key, title: t(key), body: row.title, id: row.id })
         }
         notifyPrevRef.current = next
+        if (notes.length === 0) return undefined
+        try {
+          if (notes.length === 1) {
+            const only = notes[0]
+            const note = new Notification(only.title, { body: only.body, tag: `dsh-radar:${only.id}` })
+            note.onclick = () => openRow(only.id)
+            return undefined
+          }
+          const merged = new Notification(t('notifyMergedTitle').replace('{n}', String(notes.length)), {
+            body: notes.map(item => `${item.title}: ${item.body}`).join('\n'),
+            tag: 'dsh-radar:batch',
+          })
+          merged.onclick = () => openRow(notes[0].id)
+        } catch { /* notifications can be unavailable */ }
         return undefined
-      }, [rows])
+      }, [rows, alertPrefs])
+
+      // The tab title carries the pending count so a collapsed window still shows it.
+      useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.title !== 'string') return undefined
+        const count = pendingIn(baseRows)
+        const base = document.title.replace(/^⚠\d+ · /, '')
+        const nextTitle = count > 0 ? `⚠${count} · ${base}` : base
+        if (document.title !== nextTitle) document.title = nextTitle
+        return () => {
+          if (typeof document.title === 'string') document.title = document.title.replace(/^⚠\d+ · /, '')
+        }
+      }, [baseRows])
 
       const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
       const clearFinished = () => {
@@ -324,6 +366,38 @@
                 storeStallMinutes(minutes)
               },
             }, `${minutes}${t('alertsMinutes')}`)),
+          ),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsQuiet')),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => saveAlertPrefs({ ...alertPrefs, dnd: alertPrefs.dnd !== true }),
+          },
+            h('span', { style: S.alertsMark }, alertPrefs.dnd === true ? '✓' : '—'),
+            h('span', { style: alertPrefs.dnd === true ? null : S.alertsRowOff }, t('alertsDnd')),
+          ),
+          h('div', { style: S.alertsTitle }, t('alertsMutedWorkspaces')),
+          alertWorkspaces.length === 0
+            ? h('div', { style: S.alertsRowOff }, t('alertsNoWorkspace'))
+            : h('div', { style: S.alertsChoices },
+              alertWorkspaces.map(name => h('button', {
+                key: `mute:${name}`,
+                style: { ...S.alertsChoice, ...(alertPrefs.muted[name] === true ? S.alertsChoiceOn : null) },
+                onClick: () => {
+                  const muted = { ...alertPrefs.muted }
+                  if (muted[name] === true) delete muted[name]
+                  else muted[name] = true
+                  saveAlertPrefs({ ...alertPrefs, muted })
+                },
+              }, name)),
+            ),
+          h('div', { style: S.alertsTitle }, t('alertsPrioTitle')),
+          h('div', { style: S.alertsChoices },
+            ALERT_PRIORITY_CHOICES.map(choice => h('button', {
+              key: `alertprio:${choice.value}`,
+              style: { ...S.alertsChoice, ...(alertPrefs.maxPriority === choice.value ? S.alertsChoiceOn : null) },
+              onClick: () => saveAlertPrefs({ ...alertPrefs, maxPriority: choice.value }),
+            }, t(choice.labelKey))),
           ),
         ) : null,
         ),

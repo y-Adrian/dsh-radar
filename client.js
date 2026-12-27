@@ -96,6 +96,15 @@ window.__ModuleLoader__.load({
         notifyQuestion: '等待回答',
         notifyPlan: '等待确认计划',
         notifyDone: '任务已完成',
+        notifyMergedTitle: '{n} 项待你处理 · 调度台',
+        alertsQuiet: '勿扰与静音',
+        alertsDnd: '勿扰模式（暂不弹系统通知与提示音）',
+        alertsMutedWorkspaces: '静音工作区（不弹通知）',
+        alertsNoWorkspace: '暂无工作区',
+        alertsPrioTitle: '只提醒这些优先级',
+        alertsPrioAll: '全部',
+        alertsPrioTop2: 'P1–2',
+        alertsPrioTop1: '仅 P1',
         replyTitle: '直接在当前会话里回复（不切换页面）',
         replyPlaceholder: '输入消息，⌘/Ctrl + Enter 发送',
         replySend: '发送',
@@ -289,6 +298,15 @@ window.__ModuleLoader__.load({
         notifyQuestion: 'Waiting for your answer',
         notifyPlan: 'Plan needs review',
         notifyDone: 'Task finished',
+        notifyMergedTitle: '{n} items need you · Board',
+        alertsQuiet: 'Quiet mode',
+        alertsDnd: 'Do not disturb (no desktop alerts or sounds)',
+        alertsMutedWorkspaces: 'Muted workspaces (no desktop alerts)',
+        alertsNoWorkspace: 'No workspaces yet',
+        alertsPrioTitle: 'Only alert for these priorities',
+        alertsPrioAll: 'All',
+        alertsPrioTop2: 'P1–2',
+        alertsPrioTop1: 'P1 only',
         replyTitle: 'Reply in this session without switching pages',
         replyPlaceholder: 'Type a message; ⌘/Ctrl + Enter sends',
         replySend: 'Send',
@@ -3187,6 +3205,7 @@ function formatRunTime(ms) {
       const [now, setNow] = useState(Date.now())
       const [armed, setArmed] = useState(false)
       const [selectedId, setSelectedId] = useState('')
+      const [alertPrefs, setAlertPrefs] = useState(readAlertPrefs)
       const searchRef = useRef(null)
       const selectedRef = useRef('')
       const visibleRef = useRef([])
@@ -3268,6 +3287,18 @@ function formatRunTime(ms) {
           (workspace === '' || cwdGroup(row.cwd) === workspace)),
         [baseRows, snooze, workspace, now],
       )
+      const alertWorkspaces = useMemo(() => {
+        const names = []
+        for (const row of rows) {
+          const group = cwdGroup(row.cwd)
+          if (group !== '' && names.indexOf(group) < 0) names.push(group)
+        }
+        return names
+      }, [rows])
+      const saveAlertPrefs = next => {
+        setAlertPrefs(next)
+        writeAlertPrefs(next)
+      }
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
@@ -3334,20 +3365,49 @@ function formatRunTime(ms) {
         const prev = notifyPrevRef.current
         const next = {}
         const firstPass = Object.keys(prev).length === 0
+        const prefs = alertPrefs
+        const notes = []
         for (const row of rows) {
           const kind = row.status !== undefined ? pendingKind(row.status) : undefined
           const state = row.finished === true ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
           next[row.id] = state
           if (firstPass || state === '' || prev[row.id] === state) continue
+          if (prefs.dnd === true) continue
+          const group = cwdGroup(row.cwd)
+          if (group !== '' && prefs.muted[group] === true) continue
+          if (row.priority > prefs.maxPriority) continue
           const key = state === 'done' ? 'notifyDone' : state === 'approval' ? 'notifyApproval' : state === 'question' ? 'notifyQuestion' : 'notifyPlan'
-          try {
-            const note = new Notification(t(key), { body: row.title, tag: `dsh-radar:${row.id}` })
-            note.onclick = () => openRow(row.id)
-          } catch { /* notifications can be unavailable */ }
+          notes.push({ key, title: t(key), body: row.title, id: row.id })
         }
         notifyPrevRef.current = next
+        if (notes.length === 0) return undefined
+        try {
+          if (notes.length === 1) {
+            const only = notes[0]
+            const note = new Notification(only.title, { body: only.body, tag: `dsh-radar:${only.id}` })
+            note.onclick = () => openRow(only.id)
+            return undefined
+          }
+          const merged = new Notification(t('notifyMergedTitle').replace('{n}', String(notes.length)), {
+            body: notes.map(item => `${item.title}: ${item.body}`).join('\n'),
+            tag: 'dsh-radar:batch',
+          })
+          merged.onclick = () => openRow(notes[0].id)
+        } catch { /* notifications can be unavailable */ }
         return undefined
-      }, [rows])
+      }, [rows, alertPrefs])
+
+      // The tab title carries the pending count so a collapsed window still shows it.
+      useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.title !== 'string') return undefined
+        const count = pendingIn(baseRows)
+        const base = document.title.replace(/^⚠\d+ · /, '')
+        const nextTitle = count > 0 ? `⚠${count} · ${base}` : base
+        if (document.title !== nextTitle) document.title = nextTitle
+        return () => {
+          if (typeof document.title === 'string') document.title = document.title.replace(/^⚠\d+ · /, '')
+        }
+      }, [baseRows])
 
       const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
       const clearFinished = () => {
@@ -3482,6 +3542,38 @@ function formatRunTime(ms) {
                 storeStallMinutes(minutes)
               },
             }, `${minutes}${t('alertsMinutes')}`)),
+          ),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsQuiet')),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => saveAlertPrefs({ ...alertPrefs, dnd: alertPrefs.dnd !== true }),
+          },
+            h('span', { style: S.alertsMark }, alertPrefs.dnd === true ? '✓' : '—'),
+            h('span', { style: alertPrefs.dnd === true ? null : S.alertsRowOff }, t('alertsDnd')),
+          ),
+          h('div', { style: S.alertsTitle }, t('alertsMutedWorkspaces')),
+          alertWorkspaces.length === 0
+            ? h('div', { style: S.alertsRowOff }, t('alertsNoWorkspace'))
+            : h('div', { style: S.alertsChoices },
+              alertWorkspaces.map(name => h('button', {
+                key: `mute:${name}`,
+                style: { ...S.alertsChoice, ...(alertPrefs.muted[name] === true ? S.alertsChoiceOn : null) },
+                onClick: () => {
+                  const muted = { ...alertPrefs.muted }
+                  if (muted[name] === true) delete muted[name]
+                  else muted[name] = true
+                  saveAlertPrefs({ ...alertPrefs, muted })
+                },
+              }, name)),
+            ),
+          h('div', { style: S.alertsTitle }, t('alertsPrioTitle')),
+          h('div', { style: S.alertsChoices },
+            ALERT_PRIORITY_CHOICES.map(choice => h('button', {
+              key: `alertprio:${choice.value}`,
+              style: { ...S.alertsChoice, ...(alertPrefs.maxPriority === choice.value ? S.alertsChoiceOn : null) },
+              onClick: () => saveAlertPrefs({ ...alertPrefs, maxPriority: choice.value }),
+            }, t(choice.labelKey))),
           ),
         ) : null,
         ),
@@ -4061,6 +4153,39 @@ function formatRunTime(ms) {
       }
     }
 
+    /** Desktop-alert preferences: DND, per-workspace mute, minimum priority. */
+    const ALERT_PREFS_KEY = 'dsh-radar:alert-prefs'
+    const ALERT_PRIORITY_CHOICES = [
+      { value: 5, labelKey: 'alertsPrioAll' },
+      { value: 2, labelKey: 'alertsPrioTop2' },
+      { value: 1, labelKey: 'alertsPrioTop1' },
+    ]
+    function readAlertPrefs() {
+      const fallback = { dnd: false, muted: {}, maxPriority: 5 }
+      try {
+        const raw = window.localStorage.getItem(ALERT_PREFS_KEY)
+        if (typeof raw !== 'string') return fallback
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return fallback
+        return {
+          dnd: parsed.dnd === true,
+          muted: parsed.muted !== null && typeof parsed.muted === 'object' ? parsed.muted : {},
+          maxPriority: typeof parsed.maxPriority === 'number' && parsed.maxPriority >= 1 && parsed.maxPriority <= 5
+            ? parsed.maxPriority
+            : 5,
+        }
+      } catch {
+        return fallback
+      }
+    }
+    function writeAlertPrefs(prefs) {
+      try {
+        window.localStorage.setItem(ALERT_PREFS_KEY, JSON.stringify(prefs))
+      } catch {
+        /* ignore */
+      }
+    }
+
     function storeNotifyFlag(key, on) {
       try {
         window.localStorage.setItem(key, on ? '1' : '0')
@@ -4096,7 +4221,7 @@ function formatRunTime(ms) {
         }
         for (const key of current) {
           if (seen.current.has(key)) continue
-          if (approvalNotifyEnabled()) playApprovalChime()
+          if (approvalNotifyEnabled() && readAlertPrefs().dnd !== true) playApprovalChime()
           break
         }
         seen.current = current
@@ -4117,7 +4242,7 @@ function formatRunTime(ms) {
           }
         })
         runningBySession.current = next
-        if (!doneNotifyEnabled() || finishedNow.length === 0) return
+        if (!doneNotifyEnabled() || readAlertPrefs().dnd === true || finishedNow.length === 0) return
         let chime = false
         for (const id of finishedNow) {
           if (doneAnnounced.current.has(id)) continue
