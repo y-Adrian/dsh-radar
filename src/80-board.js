@@ -36,6 +36,8 @@
       const [queueText, setQueueText] = useState('')
       const [queueTarget, setQueueTarget] = useState('')
       const [queueCwd, setQueueCwd] = useState('')
+      const [queueThenText, setQueueThenText] = useState('')
+      const [queueThenOpen, setQueueThenOpen] = useState(false)
       const [queueTick, setQueueTick] = useState(0)
       const queueRef = useRef(queue)
       queueRef.current = queue
@@ -730,8 +732,9 @@
       const queueAdd = () => {
         const prompt = queueText.trim()
         if (prompt === '') return
-        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim())].slice(0, MAX_QUEUE_ITEMS))
+        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim(), parseChainSteps(queueThenText))].slice(0, MAX_QUEUE_ITEMS))
         setQueueText('')
+        setQueueThenText('')
       }
       const queueToggleActive = () => {
         const next = queueActive !== true
@@ -741,6 +744,40 @@
       }
       const queueRemoveItem = id => patchQueue(queueRef.current.filter(item => item.id !== id))
       const queueClearFinished = () => patchQueue(queueRef.current.filter(item => item.status !== 'done'))
+      const advanceQueueAfterRun = activeItem => {
+        const followUps = Array.isArray(activeItem.followUps) ? activeItem.followUps : []
+        if (followUps.length === 0) {
+          patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          return
+        }
+        if (queueBusyRef.current === true) return
+        const nextPrompt = followUps[0]
+        const rest = followUps.slice(1)
+        const nextStep = (typeof activeItem.step === 'number' && activeItem.step >= 0 ? activeItem.step : 0) + 1
+        // Move the cursor before sending, so a failed send is retried with the
+        // next step rather than re-running the step that already finished.
+        patchQueueItem(activeItem.id, { prompt: nextPrompt, followUps: rest, step: nextStep })
+        queueBusyRef.current = true
+        ;(async () => {
+          try {
+            const response = await fetch(QUEUE_ROUTE, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ prompt: nextPrompt, sessionId: activeItem.sessionId }),
+            })
+            const data = await response.json().catch(() => ({}))
+            if (response.ok !== true) {
+              throw new Error(typeof data.error === 'string' && data.error !== '' ? data.error : `HTTP ${response.status}`)
+            }
+            patchQueueItem(activeItem.id, { status: 'running', startedAt: Date.now(), seenRunning: false, error: '' })
+          } catch (error) {
+            patchQueueItem(activeItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+          } finally {
+            queueBusyRef.current = false
+            setQueueTick(n => n + 1)
+          }
+        })()
+      }
 
       // Tick once a second only while the queue is running, so the driver can
       // notice a prompt that finished or a session that started waiting.
@@ -799,7 +836,7 @@
             if (activeItem.seenRunning !== true) patchQueueItem(activeItem.id, { seenRunning: true })
             return undefined
           }
-          if (activeItem.seenRunning === true || Date.now() - (activeItem.startedAt || 0) > 6000) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          if (activeItem.seenRunning === true || Date.now() - (activeItem.startedAt || 0) > 6000) advanceQueueAfterRun(activeItem)
           return undefined
         }
         if (activeItem.status === 'waiting') {
@@ -808,7 +845,7 @@
             patchQueueItem(activeItem.id, { status: 'running', seenRunning: true })
             return undefined
           }
-          if (st !== undefined) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          if (st !== undefined) advanceQueueAfterRun(activeItem)
         }
         return undefined
       }, [queue, queueActive, statuses, sessions, queueTick])
@@ -957,6 +994,10 @@
         setTarget: setQueueTarget,
         cwd: queueCwd,
         setCwd: setQueueCwd,
+        thenText: queueThenText,
+        setThenText: setQueueThenText,
+        thenOpen: queueThenOpen,
+        setThenOpen: setQueueThenOpen,
         onAdd: queueAdd,
         onToggleActive: queueToggleActive,
         onPatch: patchQueueItem,

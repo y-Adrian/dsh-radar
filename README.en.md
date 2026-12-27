@@ -18,7 +18,7 @@ Storefront screenshots are declared in `screenshots.json` at the repo root (`ass
 - **Desktop notifications** — while the tab is hidden, new waiting requests and finished runs raise a system notification (after permission); clicking it jumps back to the session.
 - **Alert settings** — the 🔔 menu holds chime toggles, the stall threshold, and a quiet section: Do not disturb (mutes desktop alerts and sounds), muted workspaces, and a priority threshold (All / P1–2 / P1 only). Multiple events in one pass merge into one system notification; the tab title shows the pending count (`⚠N`).
 - **Stalled detection** — a running session with no new events for 15 minutes gets a "stalled?" tag; the threshold is configurable (10/15/30 min) from the 🔔 menu.
-- **Task queue** — the collapsible "⚡ Task queue" section takes prompts; Start runs them one by one in priority order (P1 first, then FIFO), either in a new session or in the chosen one. Each row can change priority, retry or remove; a run that needs approval or an answer waits as "Waiting for you" until you handle it.
+- **Task queue** — the collapsible "⚡ Task queue" section takes prompts; Start runs them one by one in priority order (P1 first, then FIFO), either in a new session or in the chosen one. Each row can change priority, retry or remove; a run that needs approval or an answer waits as "Waiting for you" until you handle it. Open "Relay steps" to chain follow-ups: one per line, each is sent back to the same session automatically when the previous step finishes (rows show "Relay x/y"); if a send fails, Retry sends the failed step again rather than repeating a finished one.
 - **Keyboard** — `/` focuses search, `j`/`k` (or arrows) move the selection, `Enter` opens the session, `Alt+←/→` switches columns; the approval menu traps Tab and closes on Esc.
 - **Workspace filter** — header chips group sessions by working-directory basename; clicking one narrows the queue and the choice is remembered locally.
 - **Snooze** — ⏸ hides a card for 30 minutes; "restore snoozed" brings them all back. Hidden cards don't consume quota and return on their own.
@@ -53,7 +53,7 @@ The panel title also reads `dsh-radar`. It shows every session in one cross-sess
 
 1. **Read the queue** — sessions are grouped into Doing / Needs you / Done. Search, workspace filters and priorities sit at the top; cards carry a summary, an outline index, token usage and a recent-message timeline.
 2. **Act in place** — approvals, plan reviews and questions appear under "Needs you"; approve, reject or answer without opening the session. Use "Open" when you need the full conversation.
-3. **Run prompts in bulk** — expand "⚡ Task queue", write a prompt, pick a priority and target session (empty creates a new session), then press Start to run them in P1 → P5 order.
+3. **Run prompts in bulk** — expand "⚡ Task queue", write a prompt, pick a priority and target session (empty creates a new session), then press Start to run them in P1 → P5 order. For multi-step work, open "Relay steps" and put one follow-up prompt per line; each next line goes to the same session when the current step finishes.
 4. **Clean up** — use the header to batch actions, snooze a session for 30 minutes, hide or clear "Done" cards, and export the filtered queue.
 
 See the [plugin site](https://y-adrian.github.io/dsh-radar/) for the full feature tour and screenshots.

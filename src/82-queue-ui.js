@@ -1,8 +1,9 @@
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }
 
     function QueuePanel(props) {
-      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
+      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, thenText, setThenText, thenOpen, setThenOpen, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
       const sorted = sortQueueItems(queue)
+      const thenCount = parseChainSteps(thenText).length
       const finishedCount = sorted.filter(item => item.status === 'done').length
       const activeItem = sorted.find(item => item.status === 'running' || item.status === 'waiting')
       const queuedCount = sorted.filter(item => item.status === 'queued').length
@@ -59,6 +60,23 @@
               placeholder: t('queuePlaceholder'),
               onChange: event => setText(event.target.value),
             }),
+            h('button', {
+              style: S.queueThenToggle,
+              'aria-expanded': thenOpen === true,
+              onClick: () => setThenOpen(!thenOpen),
+            }, `${thenOpen === true ? '▾' : '▸'} ${t('queueThenToggle')}${thenCount > 0 ? ` · ${thenCount}` : ''}`),
+            thenOpen === true
+              ? h('div', { style: S.queueThenBox },
+                h('div', { style: S.queueHintText }, t('queueThenHint')),
+                h('textarea', {
+                  style: S.queueThenText,
+                  value: thenText,
+                  rows: 3,
+                  placeholder: t('queueThenPlaceholder'),
+                  onChange: event => setThenText(event.target.value),
+                }),
+              )
+              : null,
             h('div', { style: S.queueFormRow },
               h('button', {
                 style: { ...S.queueButton, ...S.queueButtonPrimary, opacity: text.trim() === '' ? 0.5 : 1 },
@@ -68,7 +86,9 @@
               finishedCount > 0 ? h('button', { style: S.queueButton, onClick: onClear }, t('queueClear')) : null,
             ),
             sorted.length === 0 ? h('div', { style: S.queueHintText }, t('queueEmpty')) : null,
-            sorted.map(item => h('div', { key: item.id, style: S.queueRow, 'data-queue-item': item.status },
+            sorted.map(item => {
+              const chain = queueChainOf(item)
+              return h('div', { key: item.id, style: S.queueRow, 'data-queue-item': item.status },
               h('select', {
                 style: S.queuePrioritySelect,
                 value: String(item.priority),
@@ -76,6 +96,13 @@
                 onChange: event => onPatch(item.id, { priority: Number(event.target.value) }),
               }, [1, 2, 3, 4, 5].map(p => h('option', { key: p, value: String(p) }, `P${p}`))),
               h('span', { style: { ...S.queueStatusChip, color: QUEUE_STATUS_COLOR[item.status] || 'var(--dsw-alias-label-secondary)' } }, statusLabelOf(item.status)),
+              chain.total > 1
+                ? h('span', {
+                  style: S.queueChainChip,
+                  'data-queue-step': `${chain.step}/${chain.total}`,
+                  title: t('queueChainTitle').replace('{step}', String(chain.step)).replace('{total}', String(chain.total)),
+                }, t('queueChain').replace('{step}', String(chain.step)).replace('{total}', String(chain.total)))
+                : null,
               h('span', { style: S.queuePrompt, title: item.prompt }, item.prompt),
               item.status === 'failed' && item.error !== '' ? h('span', { style: S.queueError, title: item.error }, item.error) : null,
               item.sessionId !== '' && item.status !== 'queued' && item.status !== 'failed'
@@ -90,7 +117,8 @@
               item.status !== 'running' && item.status !== 'waiting'
                 ? h('button', { style: S.queueButton, onClick: () => onRemove(item.id) }, t('queueRemove'))
                 : null,
-            )),
+              )
+            }),
             active === true && sorted.some(item => item.status === 'waiting')
               ? h('div', { style: S.queueHintText }, t('queueWaitingHint'))
               : null,
@@ -98,4 +126,3 @@
           : null,
       )
     }
-

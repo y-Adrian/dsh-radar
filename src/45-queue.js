@@ -3,7 +3,20 @@
     const QUEUE_KEY = 'dsh-radar:queue'
     const QUEUE_ACTIVE_KEY = 'dsh-radar:queue-active'
     const MAX_QUEUE_ITEMS = 40
+    const MAX_QUEUE_FOLLOW_UPS = 50
     const QUEUE_STATUSES = ['queued', 'running', 'waiting', 'done', 'failed']
+    function parseChainSteps(text) {
+      if (typeof text !== 'string') return []
+      return text.split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line !== '')
+        .slice(0, MAX_QUEUE_FOLLOW_UPS)
+    }
+    function queueChainOf(item) {
+      const followUps = Array.isArray(item.followUps) ? item.followUps : []
+      const step = typeof item.step === 'number' && Number.isFinite(item.step) && item.step >= 0 ? Math.floor(item.step) : 0
+      return { step: step + 1, total: step + 1 + followUps.length }
+    }
     function readQueue() {
       try {
         const raw = window.localStorage.getItem(QUEUE_KEY)
@@ -27,6 +40,13 @@
             endedAt: typeof item.endedAt === 'number' ? item.endedAt : 0,
             seenRunning: item.seenRunning === true,
             error: typeof item.error === 'string' ? item.error : '',
+            followUps: Array.isArray(item.followUps)
+              ? item.followUps
+                .filter(step => typeof step === 'string' && step.trim() !== '')
+                .map(step => step.trim())
+                .slice(0, MAX_QUEUE_FOLLOW_UPS)
+              : [],
+            step: typeof item.step === 'number' && Number.isInteger(item.step) && item.step >= 0 ? item.step : 0,
           })
         }
         return items.slice(0, MAX_QUEUE_ITEMS)
@@ -66,7 +86,13 @@
       }
       return best
     }
-    function makeQueueItem(prompt, sessionId, cwd) {
+    function makeQueueItem(prompt, sessionId, cwd, followUps) {
+      const chain = Array.isArray(followUps)
+        ? followUps
+          .filter(step => typeof step === 'string' && step.trim() !== '')
+          .map(step => step.trim())
+          .slice(0, MAX_QUEUE_FOLLOW_UPS)
+        : []
       return {
         id: `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         prompt,
@@ -79,5 +105,7 @@
         endedAt: 0,
         seenRunning: false,
         error: '',
+        followUps: chain,
+        step: 0,
       }
     }

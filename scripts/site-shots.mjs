@@ -118,7 +118,7 @@ window.__ready = (async () => {
   }
   const queue = [
     { id: 'q-1', prompt: T('调研竞品功能矩阵，给出三条优化建议', 'Research the feature matrix of similar plugins and suggest three improvements'), sessionId: '', cwd: '/work/market', priority: 1, status: 'queued', createdAt: now - 90000, startedAt: 0, endedAt: 0, seenRunning: false, error: '' },
-    { id: 'q-2', prompt: T('给网站补英文版介绍与英文截图', 'Add the English introduction and English screenshots to the website'), sessionId: '', cwd: '', priority: 3, status: 'queued', createdAt: now - 60000, startedAt: 0, endedAt: 0, seenRunning: false, error: '' },
+    { id: 'q-2', prompt: T('给网站补英文版介绍与英文截图', 'Add the English introduction and English screenshots to the website'), sessionId: '', cwd: '', priority: 3, status: 'queued', createdAt: now - 60000, startedAt: 0, endedAt: 0, seenRunning: false, error: '', followUps: [T('按审查意见修改并补充测试', 'Apply review feedback and add tests'), T('更新 CHANGELOG 与官网截图', 'Update the CHANGELOG and website screenshots')], step: 0 },
     { id: 'q-3', prompt: T('修复登录页 375px 断点下的按钮换行', 'Fix button wrapping at the 375px breakpoint on the login page'), sessionId: 'B', cwd: '', priority: 5, status: 'done', createdAt: now - 3600000, startedAt: now - 3500000, endedAt: now - 3000000, seenRunning: true, error: '' },
   ]
   window.localStorage.clear()

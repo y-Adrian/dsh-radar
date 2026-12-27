@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.11'
+    const RADAR_VERSION = '0.5.12'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
 
     const SIDEBAR_TAB_ID = 'radar'
@@ -123,6 +123,11 @@ window.__ModuleLoader__.load({
         queueOpen: '打开',
         queuePriority: '优先级',
         queueWaitingHint: '该会话正在等待你处理，队列已暂停推进；处理完会自动继续。',
+        queueThenToggle: '接力步骤',
+        queueThenHint: '每行一个后续提示词：当前步骤结束后，自动把下一行发回同一会话继续执行。',
+        queueThenPlaceholder: '每行一个后续步骤，例如：\n根据结果补充测试\n最后更新文档',
+        queueChain: '接力 {step}/{total}',
+        queueChainTitle: '接力第 {step} 步，共 {total} 步；完成后自动发送下一步',
         notifyMergedTitle: '{n} 项待你处理 · dsh-radar',
         alertsQuiet: '勿扰与静音',
         alertsDnd: '勿扰模式（暂不弹系统通知与提示音）',
@@ -348,6 +353,11 @@ window.__ModuleLoader__.load({
         queueOpen: 'Open',
         queuePriority: 'Priority',
         queueWaitingHint: 'This session needs you; the queue is paused and will resume once you respond.',
+        queueThenToggle: 'Relay steps',
+        queueThenHint: 'One follow-up prompt per line: when the current step finishes, the next line is sent back to the same session automatically.',
+        queueThenPlaceholder: 'One follow-up step per line, e.g.\nAdd tests for the result\nUpdate the docs',
+        queueChain: 'Relay {step}/{total}',
+        queueChainTitle: 'Relay step {step} of {total}; the next step is sent automatically when this one finishes',
         notifyMergedTitle: '{n} items need you · dsh-radar',
         alertsQuiet: 'Quiet mode',
         alertsDnd: 'Do not disturb (no desktop alerts or sounds)',
@@ -1286,7 +1296,20 @@ function formatRunTime(ms) {
     const QUEUE_KEY = 'dsh-radar:queue'
     const QUEUE_ACTIVE_KEY = 'dsh-radar:queue-active'
     const MAX_QUEUE_ITEMS = 40
+    const MAX_QUEUE_FOLLOW_UPS = 50
     const QUEUE_STATUSES = ['queued', 'running', 'waiting', 'done', 'failed']
+    function parseChainSteps(text) {
+      if (typeof text !== 'string') return []
+      return text.split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line !== '')
+        .slice(0, MAX_QUEUE_FOLLOW_UPS)
+    }
+    function queueChainOf(item) {
+      const followUps = Array.isArray(item.followUps) ? item.followUps : []
+      const step = typeof item.step === 'number' && Number.isFinite(item.step) && item.step >= 0 ? Math.floor(item.step) : 0
+      return { step: step + 1, total: step + 1 + followUps.length }
+    }
     function readQueue() {
       try {
         const raw = window.localStorage.getItem(QUEUE_KEY)
@@ -1310,6 +1333,13 @@ function formatRunTime(ms) {
             endedAt: typeof item.endedAt === 'number' ? item.endedAt : 0,
             seenRunning: item.seenRunning === true,
             error: typeof item.error === 'string' ? item.error : '',
+            followUps: Array.isArray(item.followUps)
+              ? item.followUps
+                .filter(step => typeof step === 'string' && step.trim() !== '')
+                .map(step => step.trim())
+                .slice(0, MAX_QUEUE_FOLLOW_UPS)
+              : [],
+            step: typeof item.step === 'number' && Number.isInteger(item.step) && item.step >= 0 ? item.step : 0,
           })
         }
         return items.slice(0, MAX_QUEUE_ITEMS)
@@ -1349,7 +1379,13 @@ function formatRunTime(ms) {
       }
       return best
     }
-    function makeQueueItem(prompt, sessionId, cwd) {
+    function makeQueueItem(prompt, sessionId, cwd, followUps) {
+      const chain = Array.isArray(followUps)
+        ? followUps
+          .filter(step => typeof step === 'string' && step.trim() !== '')
+          .map(step => step.trim())
+          .slice(0, MAX_QUEUE_FOLLOW_UPS)
+        : []
       return {
         id: `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         prompt,
@@ -1362,6 +1398,8 @@ function formatRunTime(ms) {
         endedAt: 0,
         seenRunning: false,
         error: '',
+        followUps: chain,
+        step: 0,
       }
     }
 
@@ -2306,6 +2344,31 @@ function formatRunTime(ms) {
         border: '1px solid var(--dsw-alias-border-secondary)',
         borderRadius: '6px',
       },
+      queueThenToggle: {
+        border: 'none',
+        background: 'transparent',
+        padding: '2px 0',
+        marginTop: '2px',
+        fontSize: '11.5px',
+        fontWeight: 600,
+        color: '#4150B8',
+        cursor: 'pointer',
+      },
+      queueThenBox: { marginTop: '2px' },
+      queueThenText: {
+        width: '100%',
+        boxSizing: 'border-box',
+        resize: 'vertical',
+        fontFamily: 'inherit',
+        fontSize: '12px',
+        lineHeight: 1.5,
+        padding: '5px 8px',
+        margin: '4px 0',
+        color: 'var(--dsw-alias-label-primary)',
+        background: 'var(--dsw-alias-bg-base)',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '6px',
+      },
       queueFormRow: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' },
       queueSelect: {
         flex: '0 1 150px',
@@ -2335,6 +2398,17 @@ function formatRunTime(ms) {
         padding: '1px 6px',
         borderRadius: '999px',
         whiteSpace: 'nowrap',
+      },
+      queueChainChip: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '1px 6px',
+        borderRadius: '999px',
+        whiteSpace: 'nowrap',
+        color: '#4150B8',
+        background: 'rgba(65, 80, 184, 0.10)',
+        border: '1px solid rgba(65, 80, 184, 0.25)',
       },
       queuePrompt: {
         flex: 1,
@@ -3453,6 +3527,8 @@ function formatRunTime(ms) {
       const [queueText, setQueueText] = useState('')
       const [queueTarget, setQueueTarget] = useState('')
       const [queueCwd, setQueueCwd] = useState('')
+      const [queueThenText, setQueueThenText] = useState('')
+      const [queueThenOpen, setQueueThenOpen] = useState(false)
       const [queueTick, setQueueTick] = useState(0)
       const queueRef = useRef(queue)
       queueRef.current = queue
@@ -4147,8 +4223,9 @@ function formatRunTime(ms) {
       const queueAdd = () => {
         const prompt = queueText.trim()
         if (prompt === '') return
-        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim())].slice(0, MAX_QUEUE_ITEMS))
+        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim(), parseChainSteps(queueThenText))].slice(0, MAX_QUEUE_ITEMS))
         setQueueText('')
+        setQueueThenText('')
       }
       const queueToggleActive = () => {
         const next = queueActive !== true
@@ -4158,6 +4235,40 @@ function formatRunTime(ms) {
       }
       const queueRemoveItem = id => patchQueue(queueRef.current.filter(item => item.id !== id))
       const queueClearFinished = () => patchQueue(queueRef.current.filter(item => item.status !== 'done'))
+      const advanceQueueAfterRun = activeItem => {
+        const followUps = Array.isArray(activeItem.followUps) ? activeItem.followUps : []
+        if (followUps.length === 0) {
+          patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          return
+        }
+        if (queueBusyRef.current === true) return
+        const nextPrompt = followUps[0]
+        const rest = followUps.slice(1)
+        const nextStep = (typeof activeItem.step === 'number' && activeItem.step >= 0 ? activeItem.step : 0) + 1
+        // Move the cursor before sending, so a failed send is retried with the
+        // next step rather than re-running the step that already finished.
+        patchQueueItem(activeItem.id, { prompt: nextPrompt, followUps: rest, step: nextStep })
+        queueBusyRef.current = true
+        ;(async () => {
+          try {
+            const response = await fetch(QUEUE_ROUTE, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ prompt: nextPrompt, sessionId: activeItem.sessionId }),
+            })
+            const data = await response.json().catch(() => ({}))
+            if (response.ok !== true) {
+              throw new Error(typeof data.error === 'string' && data.error !== '' ? data.error : `HTTP ${response.status}`)
+            }
+            patchQueueItem(activeItem.id, { status: 'running', startedAt: Date.now(), seenRunning: false, error: '' })
+          } catch (error) {
+            patchQueueItem(activeItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+          } finally {
+            queueBusyRef.current = false
+            setQueueTick(n => n + 1)
+          }
+        })()
+      }
 
       // Tick once a second only while the queue is running, so the driver can
       // notice a prompt that finished or a session that started waiting.
@@ -4216,7 +4327,7 @@ function formatRunTime(ms) {
             if (activeItem.seenRunning !== true) patchQueueItem(activeItem.id, { seenRunning: true })
             return undefined
           }
-          if (activeItem.seenRunning === true || Date.now() - (activeItem.startedAt || 0) > 6000) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          if (activeItem.seenRunning === true || Date.now() - (activeItem.startedAt || 0) > 6000) advanceQueueAfterRun(activeItem)
           return undefined
         }
         if (activeItem.status === 'waiting') {
@@ -4225,7 +4336,7 @@ function formatRunTime(ms) {
             patchQueueItem(activeItem.id, { status: 'running', seenRunning: true })
             return undefined
           }
-          if (st !== undefined) patchQueueItem(activeItem.id, { status: 'done', endedAt: Date.now() })
+          if (st !== undefined) advanceQueueAfterRun(activeItem)
         }
         return undefined
       }, [queue, queueActive, statuses, sessions, queueTick])
@@ -4374,6 +4485,10 @@ function formatRunTime(ms) {
         setTarget: setQueueTarget,
         cwd: queueCwd,
         setCwd: setQueueCwd,
+        thenText: queueThenText,
+        setThenText: setQueueThenText,
+        thenOpen: queueThenOpen,
+        setThenOpen: setQueueThenOpen,
         onAdd: queueAdd,
         onToggleActive: queueToggleActive,
         onPatch: patchQueueItem,
@@ -4392,8 +4507,9 @@ function formatRunTime(ms) {
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }
 
     function QueuePanel(props) {
-      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
+      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, thenText, setThenText, thenOpen, setThenOpen, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
       const sorted = sortQueueItems(queue)
+      const thenCount = parseChainSteps(thenText).length
       const finishedCount = sorted.filter(item => item.status === 'done').length
       const activeItem = sorted.find(item => item.status === 'running' || item.status === 'waiting')
       const queuedCount = sorted.filter(item => item.status === 'queued').length
@@ -4450,6 +4566,23 @@ function formatRunTime(ms) {
               placeholder: t('queuePlaceholder'),
               onChange: event => setText(event.target.value),
             }),
+            h('button', {
+              style: S.queueThenToggle,
+              'aria-expanded': thenOpen === true,
+              onClick: () => setThenOpen(!thenOpen),
+            }, `${thenOpen === true ? '▾' : '▸'} ${t('queueThenToggle')}${thenCount > 0 ? ` · ${thenCount}` : ''}`),
+            thenOpen === true
+              ? h('div', { style: S.queueThenBox },
+                h('div', { style: S.queueHintText }, t('queueThenHint')),
+                h('textarea', {
+                  style: S.queueThenText,
+                  value: thenText,
+                  rows: 3,
+                  placeholder: t('queueThenPlaceholder'),
+                  onChange: event => setThenText(event.target.value),
+                }),
+              )
+              : null,
             h('div', { style: S.queueFormRow },
               h('button', {
                 style: { ...S.queueButton, ...S.queueButtonPrimary, opacity: text.trim() === '' ? 0.5 : 1 },
@@ -4459,7 +4592,9 @@ function formatRunTime(ms) {
               finishedCount > 0 ? h('button', { style: S.queueButton, onClick: onClear }, t('queueClear')) : null,
             ),
             sorted.length === 0 ? h('div', { style: S.queueHintText }, t('queueEmpty')) : null,
-            sorted.map(item => h('div', { key: item.id, style: S.queueRow, 'data-queue-item': item.status },
+            sorted.map(item => {
+              const chain = queueChainOf(item)
+              return h('div', { key: item.id, style: S.queueRow, 'data-queue-item': item.status },
               h('select', {
                 style: S.queuePrioritySelect,
                 value: String(item.priority),
@@ -4467,6 +4602,13 @@ function formatRunTime(ms) {
                 onChange: event => onPatch(item.id, { priority: Number(event.target.value) }),
               }, [1, 2, 3, 4, 5].map(p => h('option', { key: p, value: String(p) }, `P${p}`))),
               h('span', { style: { ...S.queueStatusChip, color: QUEUE_STATUS_COLOR[item.status] || 'var(--dsw-alias-label-secondary)' } }, statusLabelOf(item.status)),
+              chain.total > 1
+                ? h('span', {
+                  style: S.queueChainChip,
+                  'data-queue-step': `${chain.step}/${chain.total}`,
+                  title: t('queueChainTitle').replace('{step}', String(chain.step)).replace('{total}', String(chain.total)),
+                }, t('queueChain').replace('{step}', String(chain.step)).replace('{total}', String(chain.total)))
+                : null,
               h('span', { style: S.queuePrompt, title: item.prompt }, item.prompt),
               item.status === 'failed' && item.error !== '' ? h('span', { style: S.queueError, title: item.error }, item.error) : null,
               item.sessionId !== '' && item.status !== 'queued' && item.status !== 'failed'
@@ -4481,7 +4623,8 @@ function formatRunTime(ms) {
               item.status !== 'running' && item.status !== 'waiting'
                 ? h('button', { style: S.queueButton, onClick: () => onRemove(item.id) }, t('queueRemove'))
                 : null,
-            )),
+              )
+            }),
             active === true && sorted.some(item => item.status === 'waiting')
               ? h('div', { style: S.queueHintText }, t('queueWaitingHint'))
               : null,
