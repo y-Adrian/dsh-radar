@@ -38,7 +38,7 @@
   .skip { position: absolute; left: -999px; top: 8px; background: var(--panel); padding: 6px 12px; border-radius: 8px; }
   .skip:focus { left: 8px; z-index: 10; }
 
-  .topbar { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 5; }
+  .topbar { border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
   .topbar-in { max-width: 1040px; margin: 0 auto; padding: 10px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
   .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -0.01em; color: var(--fg); text-decoration: none; }
   .brand img { width: 28px; height: 28px; border-radius: 8px; display: block; }
@@ -111,16 +111,11 @@
 
   /* ---------- motion: Apple-style section snap + scroll reveals ---------- */
   .progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; z-index: 30; pointer-events: none; opacity: .95; }
-  .reveal { opacity: 0; transform: translateY(26px) scale(.985); transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); transition-delay: var(--reveal-delay, 0ms); will-change: opacity, transform; }
+  .reveal { opacity: 0; transform: translateY(22px); transition: opacity .55s cubic-bezier(.22,.61,.36,1), transform .55s cubic-bezier(.22,.61,.36,1); transition-delay: var(--reveal-delay, 0ms); }
   .reveal.in { opacity: 1; transform: none; }
-  @supports (animation-timeline: view()) {
-    .scroll-shot { animation: shotIn linear both; animation-timeline: view(); animation-range: entry 0% cover 28%; }
-    @keyframes shotIn { from { opacity: .4; transform: translateY(36px) scale(.95); } to { opacity: 1; transform: none; } }
-  }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .reveal { opacity: 1; transform: none; transition: none; }
-    .scroll-shot { animation: none; }
     .progress { display: none; }
   }
 
@@ -159,7 +154,7 @@
       <h1>一张调度台，<br />看住所有会话</h1>
       <p class="lead">同时开着好几个会话，雷达把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
       <div class="badges">
-        <span class="badge">v0.5.9</span>
+        <span class="badge">v0.5.10</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
@@ -181,7 +176,7 @@
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="调度台总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
-      <figcaption>调度台总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.9）。</figcaption>
+      <figcaption>调度台总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.10）。</figcaption>
     </figure>
   </section>
 
@@ -261,7 +256,7 @@
     <h2>界面截图</h2>
     <p class="sub">中文界面实拍，由插件真实代码渲染生成（<code>scripts/site-shots.mjs</code>）。英文界面有对应的英文截图。</p>
     <div class="shots">
-      <figure class="shot scroll-shot">
+      <figure class="shot">
         <div class="frame"><img src="./screenshots/zh-queue.png" width="760" height="1240" alt="中文界面的任务队列展开：输入提示词、选择目标会话或新建会话，列表里显示 P1、P3、P5 三条队列项与开始按钮。" /></div>
         <figcaption>任务队列（v0.5.5）：输入提示词、选择目标会话或新建，按优先级依次自动执行。</figcaption>
       </figure>
@@ -284,7 +279,7 @@ dsh plugin update dsh-radar-board
 
 # 卸载
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.9</code> 锁定版本。</p>
+        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.10</code> 锁定版本。</p>
       </div>
       <div>
         <ol class="steps">
@@ -302,10 +297,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
+      <li><span class="ver">0.5.10</span><span class="txt"><strong>滚动流畅度优化</strong>：区块吸附改为带缓入缓出的 rAF 滑动、滚轮/触摸一碰即停不抢滚动；去掉合成层负担（<code>will-change</code>、大图的滚动联动缩放、吸顶栏毛玻璃），进场动画更轻更柔和。</span></li>
       <li><span class="ver">0.5.9</span><span class="txt"><strong>官网动效</strong>：滚动时新板块的顶部自动滑到吸顶栏正下方（苹果官网式的区块吸附）；卡片、列表与 FAQ 进入视口时依次浮现，顶部新增阅读进度条；支持 <code>prefers-reduced-motion</code> 关闭动画。</span></li>
       <li><span class="ver">0.5.8</span><span class="txt"><strong>反馈渠道</strong>：新增中英双语 Bug / 功能建议 Issue 表单（含版本与环境必填项）；调度台底部新增「报告 Bug · 功能建议」链接并自动预填当前插件版本；官网新增反馈入口。</span></li>
       <li><span class="ver">0.5.7</span><span class="txt"><strong>官网展示下载量</strong>：首屏徽标实时读取 npm 官方接口，显示本月与累计下载次数（点击直达 npm）。</span></li>
-      <li><span class="ver">0.5.6</span><span class="txt"><strong>官网双语化</strong>：中文 / English 一键切换，两套介绍与两套界面截图；<code>site:check</code> 随 CI 校验，新版本必须同步更新本页。</span></li>
     </ul>
   </section>
 
@@ -364,7 +359,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <h1>Every session,<br />one dispatch board</h1>
       <p class="lead">Running several sessions at once? Radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
       <div class="badges">
-        <span class="badge">v0.5.9</span>
+        <span class="badge">v0.5.10</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
@@ -386,7 +381,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="Session board overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
-      <figcaption>The board at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.9).</figcaption>
+      <figcaption>The board at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.10).</figcaption>
     </figure>
   </section>
 
@@ -466,7 +461,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>Screenshots</h2>
     <p class="sub">Real captures of the English UI, rendered from the actual plugin code (<code>scripts/site-shots.mjs</code>); the Chinese UI has matching Chinese captures.</p>
     <div class="shots">
-      <figure class="shot scroll-shot">
+      <figure class="shot">
         <div class="frame"><img src="./screenshots/en-queue.png" width="760" height="1240" alt="English task queue expanded: prompt box, target session picker and three queue items at priorities P1, P3 and P5 next to a Start button." /></div>
         <figcaption>The task queue (v0.5.5): type a prompt, pick a target or start a new session, run by priority.</figcaption>
       </figure>
@@ -489,7 +484,7 @@ dsh plugin update dsh-radar-board
 
 # uninstall
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The package is <code>dsh-radar-board</code>; pin a version with <code>dsh-radar-board@0.5.9</code> if you like.</p>
+        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The package is <code>dsh-radar-board</code>; pin a version with <code>dsh-radar-board@0.5.10</code> if you like.</p>
       </div>
       <div>
         <ol class="steps">
@@ -507,10 +502,10 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
+      <li><span class="ver">0.5.10</span><span class="txt"><strong>Smoother scrolling</strong>: section settle is now an eased rAF glide that yields the moment you touch the wheel or screen; lighter motion with no <code>will-change</code> layers, no scroll-linked scaling of large screenshots and no blurred sticky bar.</span></li>
       <li><span class="ver">0.5.9</span><span class="txt"><strong>Website motion</strong>: a new section glides so its top sits right under the sticky bar (Apple-style section settle); cards, list rows and FAQs reveal in sequence as they enter the viewport, with a reading-progress line at the top; honours <code>prefers-reduced-motion</code>.</span></li>
       <li><span class="ver">0.5.8</span><span class="txt"><strong>Feedback channels</strong>: bilingual Bug and Feature request issue forms (version and environment required); the board footer links to both and prefills the current plugin version; a feedback section on this site.</span></li>
       <li><span class="ver">0.5.7</span><span class="txt"><strong>Download counts on the site</strong>: the hero badge reads npm's official API for this month and all-time downloads (click through to npm).</span></li>
-      <li><span class="ver">0.5.6</span><span class="txt"><strong>Bilingual website</strong>: one-click 中文 / English switch with two introductions and two screenshot sets; a <code>site:check</code> in CI keeps this page in step with every release.</span></li>
     </ul>
   </section>
 
@@ -634,18 +629,15 @@ dsh plugin remove dsh-radar-board</code></pre>
     } catch (e) {}
   })();
 
-  // ---------- motion: scroll progress bar, reveal-on-enter, section snap ----------
+  // ---------- motion: scroll progress bar, reveal-on-enter, rAF section settle ----------
   (function () {
     var reduce = false;
     try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
     var bar = document.querySelector('.progress');
     var topbar = document.querySelector('.topbar');
-    function headOffset() {
-      var h = topbar ? topbar.getBoundingClientRect().height : 54;
-      return h + 4;
-    }
+    function headHeight() { return topbar ? topbar.getBoundingClientRect().height : 54; }
     function setTopbarVar() {
-      try { document.documentElement.style.setProperty('--topbar-h', (topbar ? topbar.getBoundingClientRect().height : 54) + 'px'); } catch (e) {}
+      try { document.documentElement.style.setProperty('--topbar-h', headHeight() + 'px'); } catch (e) {}
     }
     setTopbarVar();
     window.addEventListener('resize', setTopbarVar);
@@ -660,7 +652,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       return out;
     }
 
-    // thin reading-progress line at the very top
+    // thin reading-progress line at the very top (transform only)
     var raf = 0;
     function paintBar() {
       raf = 0;
@@ -677,14 +669,16 @@ dsh plugin remove dsh-radar-board</code></pre>
 
     if (reduce) return;
 
-    // reveal cards / list rows / blocks as they enter the viewport (staggered)
+    // reveal-on-enter: a handful of grouped blocks (cards, list rows, FAQs, shots).
+    // Opacity/transform only, no will-change layers, no scroll-linked image scaling.
     try {
-      var revealSel = '.hero > div:first-child > *, .block > h2, .block > .sub, .feature, .updates li, .faq details, .two-col > div, .lang-foot, .shots .shot:not(.scroll-shot)';
+      var revealSel = '.feature, .updates li, .faq details, .two-col > div, .lang-foot, .shots .shot';
       var nodes = document.querySelectorAll(revealSel);
       for (var i = 0; i < nodes.length; i++) {
         nodes[i].classList.add('reveal');
-        nodes[i].style.setProperty('--reveal-delay', ((i % 3) * 70) + 'ms');
+        nodes[i].style.setProperty('--reveal-delay', ((i % 3) * 60) + 'ms');
       }
+      var list = document.querySelectorAll('.reveal');
       if ('IntersectionObserver' in window) {
         var io = new IntersectionObserver(function (entries) {
           for (var e = 0; e < entries.length; e++) {
@@ -693,59 +687,91 @@ dsh plugin remove dsh-radar-board</code></pre>
               io.unobserve(entries[e].target);
             }
           }
-        }, { threshold: 0.06, rootMargin: '0px 0px -5% 0px' });
-        var list = document.querySelectorAll('.reveal');
+        }, { threshold: 0.05, rootMargin: '0px 0px -4% 0px' });
         for (var k = 0; k < list.length; k++) io.observe(list[k]);
       } else {
-        var list2 = document.querySelectorAll('.reveal');
-        for (var k2 = 0; k2 < list2.length; k2++) list2[k2].classList.add('in');
+        for (var k2 = 0; k2 < list.length; k2++) list[k2].classList.add('in');
       }
     } catch (e) {}
 
-    // Apple-style section settle: when the user pauses with a section's top near the
-    // sticky bar, glide so that the section's top sits exactly under the bar.
-    var snapping = false;
+    // Apple-style section settle: after the user's scroll rests with a section top near
+    // the sticky bar, glide it exactly under the bar with an ease-in-out rAF animation
+    // (softer than the browser's short smooth scroll). Any new user input cancels it.
+    var gliding = false;
+    var glideRaf = 0;
     var idleTimer = 0;
-    var snapTimer = 0;
-    var NEAR = 140;
+    var NEAR = 96;
 
     function nearestSectionTop() {
       var y = window.pageYOffset;
-      var off = headOffset();
+      var off = headHeight() + 4;
       var els = sections();
       var best = null, bestD = 1e9;
       for (var i = 0; i < els.length; i++) {
         var r = els[i].getBoundingClientRect();
         var target = r.top + y - off;
-        if (target < 1) continue;                 // hero: leave the top of the page alone
+        if (target < 1) continue;
         var d = Math.abs(target - y);
         if (d < NEAR && d < bestD) { bestD = d; best = target; }
       }
       return best;
     }
 
-    function releaseSnap() { snapping = false; }
+    var savedBehavior = null;
+    function restoreBehavior() {
+      if (savedBehavior !== null) {
+        document.documentElement.style.scrollBehavior = savedBehavior;
+        savedBehavior = null;
+      }
+    }
+    function stopGlide() {
+      if (glideRaf) { window.cancelAnimationFrame(glideRaf); glideRaf = 0; }
+      gliding = false;
+      restoreBehavior();
+    }
+
+    function glideTo(target) {
+      var start = window.pageYOffset;
+      var dist = target - start;
+      if (Math.abs(dist) < 3) return;
+      var dur = Math.max(220, Math.min(420, 220 + Math.abs(dist) * 1.6));
+      var t0 = 0;
+      gliding = true;
+      // per-frame scrollTo must be instant even though the stylesheet says smooth
+      savedBehavior = document.documentElement.style.scrollBehavior;
+      document.documentElement.style.scrollBehavior = 'auto';
+      function step(now) {
+        if (!gliding) return;
+        if (!t0) t0 = now;
+        var p = Math.min(1, (now - t0) / dur);
+        var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        window.scrollTo(0, Math.round(start + dist * e));
+        if (p < 1) glideRaf = window.requestAnimationFrame(step);
+        else { gliding = false; glideRaf = 0; restoreBehavior(); }
+      }
+      glideRaf = window.requestAnimationFrame(step);
+    }
 
     function settle() {
       idleTimer = 0;
-      if (snapping) return;
+      if (gliding) return;
       var t = nearestSectionTop();
       if (t === null) return;
-      if (Math.abs(t - window.pageYOffset) <= 1.5) return;
-      snapping = true;
-      try { window.scrollTo({ top: t, behavior: 'smooth' }); }
-      catch (e) { window.scrollTo(0, t); snapping = false; return; }
-      if (snapTimer) window.clearTimeout(snapTimer);
-      snapTimer = window.setTimeout(releaseSnap, 900);
+      glideTo(t);
     }
 
+    ['wheel', 'touchstart', 'keydown'].forEach(function (evt) {
+      window.addEventListener(evt, stopGlide, { passive: true });
+    });
+
+    if ('onscrollend' in window) {
+      window.addEventListener('scrollend', function () { if (!gliding) settle(); });
+    }
     window.addEventListener('scroll', function () {
-      if (snapping) return;
+      if (gliding) return;
       if (idleTimer) window.clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(settle, 160);
+      idleTimer = window.setTimeout(settle, 240);
     }, { passive: true });
-    window.addEventListener('scrollend', releaseSnap);
-    window.addEventListener('resize', function () { if (idleTimer) window.clearTimeout(idleTimer); });
   })();
 })();
 </script>

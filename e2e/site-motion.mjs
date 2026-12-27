@@ -39,26 +39,29 @@ for (const lang of ['zh', 'en']) {
       secs,
       revealCount: document.querySelectorAll('.reveal').length,
       inCount: document.querySelectorAll('.reveal.in').length,
+      willChange: Array.from(document.querySelectorAll('.reveal')).filter(e => getComputedStyle(e).willChange !== 'auto').length,
     }
   })
   ok(info.revealCount > 30, `${lang}: reveal nodes added (${info.revealCount})`)
-  ok(info.inCount > 0, `${lang}: above-the-fold reveals activated (${info.inCount})`)
+  ok(info.willChange === 0, `${lang}: no will-change layers left on reveal nodes (${info.willChange})`)
   const off = info.head + 4
   const featuresId = lang === 'zh' ? 'features-zh' : 'features-en'
   const t = info.secs.find(s => s.id === featuresId).top - off
 
   await page.evaluate(y => window.scrollTo(0, y), t - 60)
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(1000)
   let y = await page.evaluate(() => window.pageYOffset)
   ok(Math.abs(y - t) <= 2, `${lang}: settles to the section top from 60px before (y=${y.toFixed(1)} target=${t.toFixed(1)})`)
+  const inAfter = await page.evaluate(() => document.querySelectorAll('.reveal.in').length)
+  ok(inAfter > 0, `${lang}: feature cards revealed once scrolled into view (${inAfter})`)
 
   await page.evaluate(y => window.scrollTo(0, y + 70), t)
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(1000)
   y = await page.evaluate(() => window.pageYOffset)
   ok(Math.abs(y - t) <= 2, `${lang}: settles back from 70px past the boundary (y=${y.toFixed(1)})`)
 
   await page.evaluate(y => window.scrollTo(0, y), t + 500)
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(1000)
   y = await page.evaluate(() => window.pageYOffset)
   ok(Math.abs(y - (t + 500)) <= 2, `${lang}: no snap deep inside a section (y=${y.toFixed(1)})`)
 
@@ -68,7 +71,7 @@ for (const lang of ['zh', 'en']) {
   const installId = lang === 'zh' ? 'install-zh' : 'install-en'
   const lt = info.secs.find(s => s.id === installId).top - off
   await page.evaluate(y => window.scrollTo(0, y), lt - 50)
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(1000)
   y = await page.evaluate(() => window.pageYOffset)
   ok(Math.abs(y - lt) <= 2, `${lang}: ${installId} settles to its top (y=${y.toFixed(1)} target=${lt.toFixed(1)})`)
   await page.close()

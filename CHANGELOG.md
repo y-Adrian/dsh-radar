@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.10
+
+- **滚动流畅度自检与修复**：去掉 84 个 `.reveal` 节点上的 `will-change`（合成层爆炸）、两张 1520px 大图的 `animation-timeline: view()` 缩放动画（大图重栅格化）以及吸顶栏的 `backdrop-filter` 毛玻璃（改纯色底）；进场元素由 84 减到 52（功能卡 / 更新条目 / FAQ / 安装两栏 / 页脚 / 截图），过渡 550ms + 60ms 错峰，更柔和。
+- **区块吸附重写**：不再用浏览器 `scrollTo({behavior:'smooth'})`，改为自研 rAF `easeInOutCubic` 滑动（220–420ms，与距离相关）；触发条件收紧为静置 240ms 或 `scrollend` 且距板块顶部 < 96px；滚轮 / 触摸 / 键盘输入立即取消滑动（`stopGlide`），不与用户抢滚动。
+- `e2e/site-motion.mjs` 增加「滚入视口后卡片浮现」断言；`scripts/site-check.mjs` 增加禁止 `will-change:`、`animation-timeline` 回归及要求 `glideTo`/`stopGlide` 存在的静态校验。
+
 ## 0.5.9
 
 - **官网动效（苹果官网式区块吸附）**：`docs/index.html` 新增滚动脚本——当用户停下滚动且某个板块的顶部接近吸顶栏（`NEAR = 110px`）时，平滑滚动使该板块顶部刚好停在吸顶栏下方（`--topbar-h` 动态写入 `scroll-margin-top`，锚点跳转与吸附对齐）；中部阅读不会被打断，`prefers-reduced-motion` 下完全关闭。

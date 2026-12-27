@@ -83,8 +83,10 @@ ok(!client.includes('__RADAR_VERSION__'), 'client.js still contains the __RADAR_
 ok(html.includes('class="progress"'), 'missing scroll progress bar')
 ok(html.includes('prefers-reduced-motion: reduce'), 'missing prefers-reduced-motion handling')
 ok(html.includes('IntersectionObserver'), 'missing reveal IntersectionObserver')
-ok(html.includes('function settle()') && html.includes("behavior: 'smooth'"), 'missing section settle scroll')
-ok((html.match(/scroll-shot/g) || []).length >= 2, 'missing scroll-linked shot figures')
+ok(html.includes('function settle()') && html.includes('function glideTo('), 'missing section settle glide')
+ok(html.includes('function stopGlide()') || html.includes('stopGlide'), 'missing user-input cancellation of the glide')
+ok(!html.includes('will-change:'), 'motion CSS should not put will-change on many nodes')
+ok(!html.includes('animation-timeline'), 'scroll-linked image animation was removed for smoothness')
 
 // 5. Don't let stale npm names or local-machine paths creep into the public page.
 ok(!html.includes('/Users/'), 'docs/index.html contains a local absolute path')
