@@ -1,7 +1,7 @@
 // Renders the bilingual website screenshots from the real client bundle.
-// Five states per language (Chinese + English): the board overview, the task
-// queue, the reminder centre menu, the multi-agent command view and the spend
-// guard. Writes
+// Six states per language (Chinese + English): the board overview, the task
+// queue, the reminder centre menu, the multi-agent command view, the spend
+// guard and cross-session answers. Writes
 // docs/screenshots/<lang>-{shot}.png.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -124,7 +124,7 @@ window.__ready = (async () => {
   const commandTeam = {
     workspace: '/work/dsh-radar',
     teamId: 'radar-0514',
-    name: T('发布 0.5.15 · 多代理指挥台', 'Release 0.5.15 · Multi-agent command view'),
+    name: T('发布 0.5.16 · 多代理指挥台', 'Release 0.5.16 · Multi-agent command view'),
     description: T('交付多代理指挥台并完成发布', 'Ship the multi-agent command view and release it'),
     captainSessionId: 'C',
     phase: 'running',
@@ -138,7 +138,7 @@ window.__ready = (async () => {
       { id: 't1', subject: T('确认指挥台交互与文案', 'Confirm command view interactions and copy'), status: 'completed', assignee: 'worker', dependencies: [], kind: 'implementation', updatedAt: now - 600000 },
       { id: 't2', subject: T('实现团队瓶颈与子代理谱系', 'Implement team bottleneck and subagent lineage'), status: 'in_progress', assignee: 'worker', dependencies: ['t1'], kind: 'implementation', updatedAt: now - 120000 },
       { id: 't3', subject: T('复核样式、英文文案与回归测试', 'Review styles, English copy and regression tests'), status: 'pending', assignee: 'reviewer', dependencies: ['t2'], kind: 'review', updatedAt: now - 90000 },
-      { id: 't4', subject: T('更新官网并发布 0.5.15', 'Update the website and release 0.5.15'), status: 'pending', assignee: 'ops', dependencies: ['t3'], kind: 'integration', updatedAt: now - 60000 },
+      { id: 't4', subject: T('更新官网并发布 0.5.16', 'Update the website and release 0.5.16'), status: 'pending', assignee: 'ops', dependencies: ['t3'], kind: 'integration', updatedAt: now - 60000 },
     ],
     captainInbox: [{ id: 'msg-1' }],
   }
@@ -155,7 +155,7 @@ window.__ready = (async () => {
     sessions: [
       { id: 'A', summary: T('调研 DAG 调度器：对比 Airflow 与 Dagster 的失败重试策略，并整理出适合会话调度的方案。', 'Survey DAG schedulers: compare failure retry policies in Airflow and Dagster and summarise what fits session scheduling.'), firstPrompt: T('调研 DAG 调度器…', 'Survey DAG schedulers…'), messageCount: 8, turnCount: 8, updatedAt: now - 120000, outlineCount: 8, usage: { input: 182000, output: 41000, cacheRead: 120000, cacheWrite: 12000, total: 223000, costUsd: 0.84, priced: 3, unpriced: 0 } },
       { id: 'B', summary: T('复现 375px 宽度下的按钮换行问题，并补一条回归用例。', 'Reproduce the button wrapping at 375px width and add a regression test.'), firstPrompt: T('复现 375px 宽度下的按钮换行问题…', 'Reproduce the button wrapping at 375px…'), messageCount: 3, turnCount: 3, updatedAt: now - (costShot ? 660000 : 300000), outlineCount: 3, usage: { input: 41000, output: 9000, cacheRead: 20000, cacheWrite: 3000, total: 50000, costUsd: 0.21, priced: 2, unpriced: 0 } },
-      { id: 'C', summary: T('npm pack 自检通过，发布 v0.5.15：等待 Bash 批准执行 git push。', 'npm pack self-check passed; publishing v0.5.15: waiting for Bash approval to run git push.'), firstPrompt: T('npm pack 自检后推送 v0.5.15…', 'Push v0.5.15 after the npm pack self-check…'), messageCount: 13, turnCount: 13, updatedAt: now - 60000, outlineCount: 13, usage: { input: 302000, output: 88000, cacheRead: 251000, cacheWrite: 18000, total: 390000, costUsd: 2.34, priced: 3, unpriced: 1 } },
+      { id: 'C', summary: T('npm pack 自检通过，发布 v0.5.16：等待 Bash 批准执行 git push。', 'npm pack self-check passed; publishing v0.5.16: waiting for Bash approval to run git push.'), firstPrompt: T('npm pack 自检后推送 v0.5.16…', 'Push v0.5.16 after the npm pack self-check…'), messageCount: 13, turnCount: 13, updatedAt: now - 60000, outlineCount: 13, usage: { input: 302000, output: 88000, cacheRead: 251000, cacheWrite: 18000, total: 390000, costUsd: 2.34, priced: 3, unpriced: 1 } },
       { id: 'D', summary: T('校对安装步骤与截图链接，尚无未读。', 'Proofread install steps and screenshot links; no unread items yet.'), firstPrompt: T('校对 README 的安装步骤与截图链接…', 'Proofread the README install steps and screenshot links…'), messageCount: 6, turnCount: 6, updatedAt: now - 3600000, outlineCount: 6, usage: { input: 88000, output: 15000, cacheRead: 64000, cacheWrite: 5000, total: 103000, costUsd: 0.38, priced: 2, unpriced: 0 } },
     ],
   }
@@ -168,7 +168,8 @@ window.__ready = (async () => {
   window.localStorage.setItem('dsh-radar:finished', JSON.stringify({ D: now - 3000000 }))
   if (window.__shot === 'queue') window.localStorage.setItem('dsh-radar:queue', JSON.stringify(queue))
   if (window.__shot === 'command') window.localStorage.setItem('dsh-radar:command-open', '1')
-  if (costShot) window.localStorage.setItem('dsh-radar:command-open', '0')
+  if (costShot || window.__shot === 'ask') window.localStorage.setItem('dsh-radar:command-open', '0')
+  if (window.__shot === 'ask') window.localStorage.setItem('dsh-radar:ask-open', '1')
   if (costShot) {
     window.localStorage.setItem('dsh-radar:alert-prefs', JSON.stringify({
       dnd: false,
@@ -212,6 +213,32 @@ window.__ready = (async () => {
         : workspaces
       return { ok: true, status: 200, json: async () => ({ day, workspaces: visible, generatedAt: now }) }
     }
+    if (target.indexOf('/plugins/dsh-radar/ask') !== -1) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          status: 'ok',
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          retrieval: 'sessionSearch',
+          scanned: 2,
+          answer: T(
+            '竞品调研已经对比了 Airflow 与 Dagster 的失败重试策略，正在整理适合会话调度的方案 [1]；登录页修复已复现 375px 宽度下的按钮换行，并补了一条回归用例 [2]。',
+            'The scheduler survey has compared failure retry policies in Airflow and Dagster and is shaping a plan for session scheduling [1]; the login-page fix has reproduced the 375px button wrapping and added a regression test [2].'
+          ),
+          sources: [
+            {
+              n: 1, sessionId: 'A', title: T('竞品调研', 'Competitor research'), cwd: '/work/market', updatedAt: now - 120000,
+              excerpts: [{ role: 'assistant', turn: 8, text: T('调研 DAG 调度器：对比 Airflow 与 Dagster 的失败重试策略，并整理出适合会话调度的方案。', 'Survey DAG schedulers: compare failure retry policies in Airflow and Dagster and summarise what fits session scheduling.') }],
+            },
+            {
+              n: 2, sessionId: 'B', title: T('修复登录页样式', 'Fix login page layout'), cwd: '/work/web', updatedAt: now - 300000,
+              excerpts: [{ role: 'assistant', turn: 3, text: T('复现 375px 宽度下的按钮换行问题，并补一条回归用例。', 'Reproduce the button wrapping at 375px width and add a regression test.') }],
+            },
+          ],
+        }),
+      }
+    }
     if (target.indexOf('/webhook') !== -1) return { ok: true, status: 200, json: async () => ({ ok: true }) }
     if (target.indexOf('/plugins/dsh-agent-teams/state') !== -1) return { ok: true, status: 200, json: async () => ({ teams: [commandTeam] }) }
     if (target.indexOf('/plugins/dsh-radar/lineage') !== -1) return { ok: true, status: 200, json: async () => ({ sessions: commandLineage }) }
@@ -228,6 +255,7 @@ window.__ready = (async () => {
   if (window.__shot === 'queue') pane.style.height = '1240px'
   if (window.__shot === 'command') pane.style.height = '1560px'
   if (window.__shot === 'cost') pane.style.height = '980px'
+  if (window.__shot === 'ask') pane.style.height = '1340px'
   const root = createRoot(pane)
   root.render(React.createElement(main.component, { t, useSessions, useSessionStatus, openSession: function () {}, sessionId: 'A' }))
   await new Promise(resolve => setTimeout(resolve, 900))
@@ -242,10 +270,10 @@ const channel = process.env.CI ? undefined : 'chrome'
 const browser = await chromium.launch({ channel })
 try {
   for (const lang of ['zh', 'en']) {
-    for (const shot of ['overview', 'queue', 'reminders', 'command', 'cost']) {
+    for (const shot of ['overview', 'queue', 'reminders', 'command', 'cost', 'ask']) {
       const htmlPath = path.join(tmp, `${lang}-${shot}.html`)
       fs.writeFileSync(htmlPath, pageHtml(lang))
-      const height = shot === 'queue' ? 1240 : shot === 'command' ? 1560 : shot === 'cost' ? 980 : 900
+      const height = shot === 'queue' ? 1240 : shot === 'command' ? 1560 : shot === 'cost' ? 980 : shot === 'ask' ? 1340 : 900
       const page = await browser.newPage({ viewport: { width: 760, height }, deviceScaleFactor: 2 })
       page.on('pageerror', error => console.error(`[${lang}/${shot}] pageerror: ${error}`))
       await page.goto(pathToFileURL(htmlPath).href + '?shot=' + shot)
@@ -259,6 +287,14 @@ try {
           if (!button) throw new Error('alerts button not found')
           button.click()
         })
+        await page.waitForTimeout(250)
+      }
+      if (shot === 'ask') {
+        await page.fill('[data-ask-input]', lang === 'zh'
+          ? '竞品调研和登录页修复各自进展到哪了？'
+          : 'Where do competitor research and the login-page fix stand?')
+        await page.click('[data-ask-submit]')
+        await page.waitForSelector('[data-ask-result]', { timeout: 10000 })
         await page.waitForTimeout(250)
       }
       const pane = await page.$('#pane')

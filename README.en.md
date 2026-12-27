@@ -33,9 +33,11 @@ Storefront screenshots are declared in `screenshots.json` at the repo root (`ass
 - **Queue export** — copy the filtered queue as a Markdown checklist.
 - **Search syntax** — `@workspace`, `status:running|approval|question|plan|done|stalled`, `p:1-5`, combined with free text.
 - **Cross-session content search** — free words are also matched against every session's prompts and answers (host-cached corpus, up to 80 sessions, 3 snippet hits per session) with highlighted snippets that jump to the session; `@workspace` / `status:` / `p:` filters stay out of the content query.
+- **Cross-session answers** — the "Ask all sessions" section at the top of the panel takes a natural-language question, first probes DSH's `sessionSearch` index (falling back to locally folded recent sessions when the index is unavailable), ranks prompt / answer excerpts and sends a bounded set of them to the current DSH default model for a grounded answer with `[n]` citations. Citations and the source cards below (title, workspace, turn and excerpt) jump back to the original session. Missing sources, no default model, model timeouts or failures are reported explicitly while retrieved sources are kept; nothing is ever written to any session.
 - **Cross-session memory** — once you open dsh-radar in any session, switching to a session without it opens it in that session's right sidebar too; closing it turns the choice off so new sessions stay clean, until you open it again from the `dsh-radar` header button or the Sidebar guide page (stored in `localStorage['dsh-radar:board-on']`).
 - **Completion chime** — a softer tone plays when a run finishes unread; the 🔔 menu can mute it.
 - **Privacy** — the list only shows the first prompt, last answer, turn count and token usage of each session. Timelines are fetched on demand (last 12 summaries) and folded locally by `sessionQuery`. Cost estimates read only the local price book and local session usage; budgets and burn thresholds stay in local `localStorage`. Except when you configure and enable a Webhook, the plugin only requests same-origin routes on the local DSH host (relative `/plugins/dsh-radar/...` paths) plus the local AgentTeams plugin's own read-only state route (`/plugins/dsh-agent-teams/state?summary=1`), and connects to no third-party service — that is the Network capability the market's static scan reports. With a Webhook enabled, the host posts to the bot URL you configured; the payload contains only reminder event titles, session titles or digest counts (no conversation body) and never your API key; URLs are never logged. Your messaging provider's own terms apply.
+- **Cross-session answers** — only when you ask a question are the question and the bounded matching session excerpts sent to the current DSH default model through DSH's existing model channel; if there are no sources or no model the request is not sent, and logs never record the question text.
 
 ## Install
 
@@ -60,6 +62,7 @@ The panel title also reads `dsh-radar`. It shows every session in one cross-sess
 2. **Act in place** — approvals, plan reviews and questions appear under "Needs you"; approve, reject or answer without opening the session. Use "Open" when you need the full conversation.
 3. **Run prompts in bulk** — expand "⚡ Task queue", write a prompt, pick a priority and target session (empty creates a new session), then press Start to run them in P1 → P5 order. For multi-step work, open "Relay steps" and put one follow-up prompt per line; each next line goes to the same session when the current step finishes.
 4. **Clean up** — use the header to batch actions, snooze a session for 30 minutes, hide or clear "Done" cards, and export the filtered queue.
+5. **Cross-session questions** — expand "Ask all sessions" at the top of the panel and ask a natural-language question (for example "What did the last research conclude?"), then press Enter or click "Ask". While waiting, "Asking…" appears with a Cancel button. Citations `[n]` and the source cards below open the matching session; missing sources or an unavailable model are explained in place.
 
 See the [plugin site](https://y-adrian.github.io/dsh-radar/) for the full feature tour and screenshots.
 
@@ -76,7 +79,7 @@ Found a bug or have an idea? Open an issue — English or Chinese is fine:
 
 📄 <https://y-adrian.github.io/dsh-radar/> — bilingual (switch in the top bar, or `?lang=zh` / `?lang=en`), with a separate introduction and screenshot set in each language:
 
-- `docs/index.html` is a single static page (no build, no external fonts or scripts); `docs/screenshots/{zh,en}-{overview,queue,reminders,command,cost}.png` are the ten captures (overview, task queue, reminder centre, multi-agent command view and spend guard in both languages);
+- `docs/index.html` is a single static page (no build, no external fonts or scripts); `docs/screenshots/{zh,en}-{overview,queue,reminders,command,cost,ask}.png` are the twelve captures (overview, task queue, reminder centre, multi-agent command view, spend guard and cross-session answers in both languages);
 - `npm run shots` regenerates the screenshots by rendering the real `client.js` with Playwright (`scripts/site-shots.mjs`); the hero badge shows live npm downloads (this month + all time) from npm's official API — the page's only external request, dashes on failure;
 - each release updates both panels and the "What's new" list; `npm run site:check` (also run by CI) enforces page version = `package.json` = `CHANGELOG` and that both panels and all screenshots exist. See [the publish flow](docs/publish.md).
 - The older hand-drawn `docs/demo.gif` and `assets/screenshot-*.png` remain for the dsh-market storefront.

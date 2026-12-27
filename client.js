@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.15'
+    const RADAR_VERSION = '0.5.16'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
 
     const SIDEBAR_TAB_ID = 'radar'
@@ -389,6 +389,28 @@ window.__ModuleLoader__.load({
         teamHalted: '已暂停',
         teamCurrentTask: '当前：',
         teamOpenMember: '打开成员会话',
+        askTitle: '问所有会话',
+        askSummary: '用自然语言跨会话提问，由默认模型总结并给出处',
+        askToggle: '折叠跨会话提问',
+        askToggleShow: '展开跨会话提问',
+        askPlaceholder: '比如：我们之前是怎么决定缓存策略的？',
+        askSubmit: '提问',
+        askAsking: '检索并总结…',
+        askCancel: '取消',
+        askHint: '问题与命中的会话片段会发送给 DSH 的默认模型用于总结；不会写入任何会话。',
+        askShortcut: 'Enter 提问，Shift+Enter 换行。',
+        askNoSources: '没有找到相关的会话片段。换个说法，或补上项目名、函数名等关键词试试。',
+        askErrTooLong: '问题太长了，请精简到 1200 字以内。',
+        askErrModelUnavailable: 'DSH 没有配置可用的默认模型，暂时无法生成回答；下面仍展示检索到的出处。',
+        askErrModelTimeout: '默认模型响应超时，下面仍展示检索到的出处。',
+        askErrModelFailed: '默认模型没能生成回答，请稍后重试；下面仍展示检索到的出处。',
+        askErrUnavailable: '跨会话检索暂不可用（sessionQuery 未就绪）。',
+        askErrFailed: '提问失败，请稍后重试。',
+        askEmptyQuestion: '请输入一个问题。',
+        askResultMeta: '基于 {n} 个会话片段',
+        askSourcesTitle: '出处 · {n} 个会话',
+        askTurn: '第 {n} 轮',
+        askOpenSource: '打开会话 {id}',
       },
       en: {
         title: 'dsh-radar',
@@ -721,6 +743,28 @@ window.__ModuleLoader__.load({
         teamHalted: 'Halted',
         teamCurrentTask: 'Now: ',
         teamOpenMember: 'Open member session',
+        askTitle: 'Ask all sessions',
+        askSummary: 'Ask across sessions in natural language; the default model answers with sources',
+        askToggle: 'Collapse cross-session questions',
+        askToggleShow: 'Expand cross-session questions',
+        askPlaceholder: 'e.g. How did we decide on the cache strategy?',
+        askSubmit: 'Ask',
+        askAsking: 'Searching & summarizing…',
+        askCancel: 'Cancel',
+        askHint: 'Your question and matched session excerpts are sent to the default model in DSH for summarization; nothing is written to any session.',
+        askShortcut: 'Enter to ask, Shift+Enter for a new line.',
+        askNoSources: 'No matching session excerpts. Try different wording or add a project, function, or feature name.',
+        askErrTooLong: 'That question is too long; keep it under 1,200 characters.',
+        askErrModelUnavailable: 'No default chat model is configured in DSH, so an answer cannot be generated; the retrieved sources are shown below.',
+        askErrModelTimeout: 'The default model timed out; the retrieved sources are shown below.',
+        askErrModelFailed: 'The default model could not produce an answer; try again later. The retrieved sources are below.',
+        askErrUnavailable: 'Cross-session retrieval is unavailable (sessionQuery is not ready).',
+        askErrFailed: 'The question failed; try again later.',
+        askEmptyQuestion: 'Enter a question.',
+        askResultMeta: 'Based on excerpts from {n} sessions',
+        askSourcesTitle: 'Sources · {n} sessions',
+        askTurn: 'Turn {n}',
+        askOpenSource: 'Open session {id}',
       },
     }
 
@@ -3186,6 +3230,172 @@ function formatRunTime(ms) {
         borderRadius: '999px',
         border: '1px solid transparent',
         whiteSpace: 'nowrap',
+      },
+      askSection: {
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '10px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        padding: '6px 10px',
+        marginBottom: '8px',
+      },
+      askHead: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', minWidth: 0 },
+      askToggle: {
+        border: 'none',
+        background: 'transparent',
+        padding: '2px 0',
+        fontFamily: 'inherit',
+        fontSize: '12.5px',
+        fontWeight: 600,
+        color: 'var(--dsw-alias-label-primary)',
+        cursor: 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+      },
+      askSummary: { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', lineHeight: 1.5 },
+      askBody: { marginTop: '5px', display: 'flex', flexDirection: 'column', gap: '6px' },
+      askRow: { display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: '6px' },
+      askInput: {
+        flex: '1 1 220px',
+        minWidth: 0,
+        minHeight: '42px',
+        resize: 'vertical',
+        boxSizing: 'border-box',
+        fontFamily: 'inherit',
+        fontSize: '12px',
+        lineHeight: 1.5,
+        padding: '6px 8px',
+        color: 'var(--dsw-alias-label-primary)',
+        background: 'var(--dsw-alias-bg-base)',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '6px',
+      },
+      askSubmit: {
+        flex: '0 0 auto',
+        padding: '5px 10px',
+        borderRadius: '6px',
+        border: '1px solid #4150B8',
+        background: '#4150B8',
+        color: '#fff',
+        fontSize: '11.5px',
+        fontWeight: 600,
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+      },
+      askSubmitDisabled: { opacity: 0.55, cursor: 'default' },
+      askCancel: {
+        flex: '0 0 auto',
+        padding: '5px 10px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: '11.5px',
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+      },
+      askHint: { fontSize: '10.5px', color: 'var(--dsw-alias-label-tertiary)', lineHeight: 1.45 },
+      askStatus: { fontSize: '11.5px', color: 'var(--dsw-alias-label-secondary)', lineHeight: 1.5 },
+      askError: { fontSize: '11.5px', lineHeight: 1.5, color: 'var(--dsw-alias-state-error-primary)', wordBreak: 'break-word' },
+      askEmpty: { fontSize: '11.5px', lineHeight: 1.5, color: 'var(--dsw-alias-label-secondary)', padding: '3px 0' },
+      askResult: {
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '8px',
+        background: 'var(--dsw-alias-bg-base)',
+        padding: '7px 9px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '5px',
+        minWidth: 0,
+      },
+      askResultMeta: {
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '5px',
+        fontSize: '10.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      askAnswer: {
+        fontSize: '12.5px',
+        lineHeight: 1.65,
+        color: 'var(--dsw-alias-label-primary)',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      },
+      askCite: {
+        display: 'inline',
+        padding: '0 2px',
+        margin: '0 1px',
+        border: 'none',
+        borderRadius: '4px',
+        background: 'rgba(65, 80, 184, 0.10)',
+        color: '#4150B8',
+        fontFamily: 'inherit',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        lineHeight: 1.35,
+        cursor: 'pointer',
+        verticalAlign: 'baseline',
+      },
+      askSources: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 },
+      askSourcesTitle: { fontSize: '11px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)' },
+      askSource: {
+        borderTop: '1px solid var(--dsw-alias-border-secondary)',
+        paddingTop: '5px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '3px',
+        minWidth: 0,
+      },
+      askSourceHead: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '5px', minWidth: 0 },
+      askSourceIndex: {
+        fontFamily: 'var(--dsw-font-mono, ui-monospace, monospace)',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        color: '#4150B8',
+      },
+      askSourceTitle: {
+        fontSize: '11.5px',
+        fontWeight: 600,
+        color: 'var(--dsw-alias-label-primary)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        minWidth: 0,
+        maxWidth: '100%',
+      },
+      askSourceMeta: {
+        fontSize: '10.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        minWidth: 0,
+        maxWidth: '100%',
+      },
+      askSourceOpen: {
+        marginLeft: 'auto',
+        flex: '0 0 auto',
+        border: 'none',
+        background: 'transparent',
+        padding: 0,
+        fontSize: '10.5px',
+        color: '#4150B8',
+        fontWeight: 600,
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+      },
+      askExcerpt: {
+        fontSize: '11.5px',
+        lineHeight: 1.5,
+        color: 'var(--dsw-alias-label-secondary)',
+        wordBreak: 'break-word',
+      },
+      askExcerptMeta: {
+        fontSize: '10px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        marginRight: '5px',
       },
     }
 
@@ -5709,11 +5919,12 @@ function formatRunTime(ms) {
         updatedAt: command.updatedAt,
         openRow,
       })
+      const askSection = h(AskPanel, { t, openRow })
 
       return h('div', {
         style: S.page,
       }, header, bar, guardBar, h('div', { style: S.scroll, ref: scrollRef },
-        h('div', { style: zoom === 1 ? null : { zoom } }, commandSection, queueSection, contentBlock, listSection)), footer)
+        h('div', { style: zoom === 1 ? null : { zoom } }, askSection, commandSection, queueSection, contentBlock, listSection)), footer)
     }
 
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }
@@ -6439,6 +6650,264 @@ function formatRunTime(ms) {
             teamsError ? h('div', { style: S.commandError }, `${t('commandTeamsError')} · ${teamsError}`) : null,
             lineageError ? h('div', { style: S.commandError }, `${t('commandLineageError')} · ${lineageError}`) : null,
             roots.map(root => h(CommandNodeView, { key: root.id, node: root, t, statuses, openRow: props.openRow, root: true, depth: 0 })),
+          )
+          : null,
+      )
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Cross-session Q&A                                                */
+    /* ---------------------------------------------------------------- */
+
+    const ASK_ROUTE = '/plugins/dsh-radar/ask'
+    const ASK_OPEN_KEY = 'dsh-radar:ask-open'
+
+    function loadAskOpen() {
+      try { return window.localStorage.getItem(ASK_OPEN_KEY) === '1' } catch { return false }
+    }
+
+    function storeAskOpen(open) {
+      try { window.localStorage.setItem(ASK_OPEN_KEY, open ? '1' : '0') } catch { /* optional */ }
+    }
+
+    /** Map the host's stable error codes to localized, actionable copy. */
+    function askErrorText(t, code) {
+      if (code === 'question_required') return t('askEmptyQuestion')
+      if (code === 'question_too_long') return t('askErrTooLong')
+      if (code === 'model_unavailable') return t('askErrModelUnavailable')
+      if (code === 'model_timeout') return t('askErrModelTimeout')
+      if (code === 'model_failed') return t('askErrModelFailed')
+      if (code === 'session_query_unavailable') return t('askErrUnavailable')
+      return t('askErrFailed')
+    }
+
+    function askSourceNumber(source, index) {
+      return source !== null && typeof source === 'object' && typeof source.n === 'number' && Number.isFinite(source.n) ? source.n : index + 1
+    }
+
+    function askSourceList(result) {
+      if (result === null || typeof result !== 'object' || !Array.isArray(result.sources)) return []
+      return result.sources.filter(source => source !== null && typeof source === 'object' && typeof source.sessionId === 'string' && source.sessionId !== '')
+    }
+
+    /**
+     * Split answer text on [n] markers. Markers that resolve to a returned
+     * session become buttons back to that session; everything else stays text.
+     */
+    function askAnswerNodes(answer, sources, t, openRow) {
+      const byNumber = new Map()
+      sources.forEach((source, index) => {
+        const number = askSourceNumber(source, index)
+        if (!byNumber.has(number)) byNumber.set(number, source)
+      })
+      const text = typeof answer === 'string' ? answer : ''
+      const nodes = []
+      const pattern = /\[(\d+)\]/g
+      let last = 0
+      let match
+      let key = 0
+      while ((match = pattern.exec(text)) !== null) {
+        if (match.index > last) {
+          nodes.push(h('span', { key: `ask-text:${key++}` }, text.slice(last, match.index)))
+        }
+        const source = byNumber.get(Number(match[1]))
+        if (source !== undefined) {
+          const sessionId = source.sessionId
+          const label = t('askOpenSource').replace('{id}', shortSessionId(sessionId))
+          nodes.push(h('button', {
+            key: `ask-cite:${key++}`,
+            type: 'button',
+            style: S.askCite,
+            title: label,
+            'aria-label': label,
+            'data-ask-citation': match[1],
+            onClick: () => { if (typeof openRow === 'function') openRow(sessionId) },
+          }, `[${match[1]}]`))
+        } else {
+          nodes.push(h('span', { key: `ask-text:${key++}` }, match[0]))
+        }
+        last = pattern.lastIndex
+      }
+      if (last < text.length) nodes.push(h('span', { key: `ask-text:${key++}` }, text.slice(last)))
+      return nodes
+    }
+
+    function AskSourceCard(props) {
+      const { source, index, t, openRow } = props
+      const number = askSourceNumber(source, index)
+      const title = typeof source.title === 'string' && source.title.trim() !== '' ? source.title.trim() : shortSessionId(source.sessionId)
+      const cwd = typeof source.cwd === 'string' && source.cwd !== '' ? shortPath(source.cwd) : ''
+      const excerpts = Array.isArray(source.excerpts) ? source.excerpts.filter(excerpt => excerpt !== null && typeof excerpt === 'object') : []
+      const openLabel = t('open')
+      return h('div', { style: S.askSource, 'data-ask-source': String(number) },
+        h('div', { style: S.askSourceHead },
+          h('span', { style: S.askSourceIndex }, `[${number}]`),
+          h('span', { style: S.askSourceTitle, title }, title),
+          cwd !== '' ? h('span', { style: S.askSourceMeta, title: source.cwd }, cwd) : null,
+          h('button', {
+            type: 'button',
+            style: S.askSourceOpen,
+            onClick: () => { if (typeof openRow === 'function') openRow(source.sessionId) },
+            title: t('askOpenSource').replace('{id}', shortSessionId(source.sessionId)),
+            'data-ask-open-source': source.sessionId,
+          }, openLabel),
+        ),
+        excerpts.map((excerpt, at) => {
+          const role = excerpt.role === 'user' ? t('contentSearchRoleUser') : t('contentSearchRoleAssistant')
+          const turn = typeof excerpt.turn === 'number' && Number.isFinite(excerpt.turn) ? ` · ${t('askTurn').replace('{n}', String(excerpt.turn))}` : ''
+          return h('div', { key: `ask-excerpt:${at}`, style: S.askExcerpt, 'data-ask-excerpt': String(at) },
+            h('span', { style: S.askExcerptMeta }, `${role}${turn}`),
+            h('span', null, typeof excerpt.text === 'string' ? excerpt.text : ''),
+          )
+        }),
+      )
+    }
+
+    function AskPanel(props) {
+      const { t, openRow } = props
+      const [open, setOpen] = useState(loadAskOpen)
+      const [question, setQuestion] = useState('')
+      const [asking, setAsking] = useState(false)
+      const [result, setResult] = useState(null)
+      const [error, setError] = useState('')
+      const abortRef = useRef(null)
+      const aliveRef = useRef(true)
+
+      useEffect(() => {
+        aliveRef.current = true
+        return () => {
+          aliveRef.current = false
+          const controller = abortRef.current
+          abortRef.current = null
+          try { if (controller !== null) controller.abort() } catch { /* optional */ }
+        }
+      }, [])
+
+      const toggle = () => {
+        const next = !open
+        setOpen(next)
+        storeAskOpen(next)
+      }
+
+      const cancelAsk = () => {
+        const controller = abortRef.current
+        abortRef.current = null
+        try { if (controller !== null) controller.abort() } catch { /* optional */ }
+        if (aliveRef.current) setAsking(false)
+      }
+
+      const askQuestion = async () => {
+        const trimmed = question.trim()
+        if (trimmed === '' || asking) return
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        setAsking(true)
+        setError('')
+        setResult(null)
+        try {
+          const options = {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ question: trimmed }),
+          }
+          if (controller !== null) options.signal = controller.signal
+          const response = await fetch(ASK_ROUTE, options)
+          let data = null
+          try { data = await response.json() } catch { data = null }
+          if (!aliveRef.current) return
+          if (controller !== null && controller.signal.aborted) return
+          if (!response.ok) {
+            const code = data !== null && typeof data.code === 'string' ? data.code : ''
+            const partial = askSourceList(data)
+            if (partial.length > 0) setResult({ status: 'error', answer: '', sources: partial })
+            setError(askErrorText(t, code))
+            return
+          }
+          setResult(data !== null && typeof data === 'object' ? data : { status: 'no_sources', answer: '', sources: [] })
+        } catch (failure) {
+          if (!aliveRef.current) return
+          if (controller !== null && controller.signal.aborted) return
+          setError(t('askErrFailed'))
+        } finally {
+          if (aliveRef.current && abortRef.current === controller) {
+            abortRef.current = null
+            setAsking(false)
+          }
+        }
+      }
+
+      const onKeyDown = event => {
+        if (event.key !== 'Enter' || event.shiftKey) return
+        if (event.isComposing || (event.nativeEvent !== undefined && event.nativeEvent !== null && event.nativeEvent.isComposing)) return
+        event.preventDefault()
+        if (!asking && question.trim() !== '') void askQuestion()
+      }
+
+      const sources = askSourceList(result)
+      const answer = result !== null && typeof result.answer === 'string' ? result.answer : ''
+      const hasAnswer = result !== null && result.status === 'ok' && answer.trim() !== ''
+      const noSources = result !== null && result.status === 'no_sources' && error === ''
+
+      return h('div', { style: S.askSection, 'data-ask-panel': '1', 'aria-busy': asking },
+        h('div', { style: S.askHead },
+          h('button', {
+            type: 'button',
+            style: S.askToggle,
+            onClick: toggle,
+            'aria-expanded': open,
+            title: open ? t('askToggle') : t('askToggleShow'),
+            'data-ask-toggle': '1',
+          },
+            h('span', null, open ? '▾' : '▸'),
+            h('span', null, `💬 ${t('askTitle')}`),
+          ),
+          h('span', { style: S.askSummary }, t('askSummary')),
+        ),
+        open
+          ? h('div', { style: S.askBody },
+            h('div', { style: S.askRow },
+              h('textarea', {
+                style: S.askInput,
+                rows: 2,
+                maxLength: 1200,
+                placeholder: t('askPlaceholder'),
+                'aria-label': t('askTitle'),
+                value: question,
+                disabled: asking,
+                onChange: event => setQuestion(event.target.value),
+                onKeyDown,
+                'data-ask-input': '1',
+              }),
+              h('button', {
+                type: 'button',
+                style: asking || question.trim() === '' ? { ...S.askSubmit, ...S.askSubmitDisabled } : S.askSubmit,
+                disabled: asking || question.trim() === '',
+                onClick: () => { void askQuestion() },
+                'data-ask-submit': '1',
+              }, asking ? t('askAsking') : t('askSubmit')),
+              asking
+                ? h('button', { type: 'button', style: S.askCancel, onClick: cancelAsk, 'data-ask-cancel': '1' }, t('askCancel'))
+                : null,
+            ),
+            h('div', { style: S.askHint }, `${t('askHint')} ${t('askShortcut')}`),
+            error !== '' ? h('div', { style: S.askError, role: 'alert', 'data-ask-error': '1' }, error) : null,
+            noSources ? h('div', { style: S.askEmpty, 'data-ask-empty': '1' }, t('askNoSources')) : null,
+            hasAnswer
+              ? h('div', { style: S.askResult, 'data-ask-result': 'ok' },
+                h('div', { style: S.askResultMeta },
+                  h('span', null, t('askResultMeta').replace('{n}', String(sources.length))),
+                  result.provider && result.model ? h('span', null, `· ${result.provider}/${result.model}`) : null,
+                ),
+                h('div', { style: S.askAnswer, 'data-ask-answer': '1' }, askAnswerNodes(answer, sources, t, openRow)),
+              )
+              : null,
+            sources.length > 0
+              ? h('div', { style: S.askSources, 'data-ask-sources': '1' },
+                h('div', { style: S.askSourcesTitle }, t('askSourcesTitle').replace('{n}', String(sources.length))),
+                sources.map((source, index) => h(AskSourceCard, { key: `ask-source:${index}`, source, index, t, openRow })),
+              )
+              : null,
           )
           : null,
       )

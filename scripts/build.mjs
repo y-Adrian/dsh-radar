@@ -29,6 +29,7 @@ const ORDER = [
   '80-board.js',
   '82-queue-ui.js',
   '83-command.js',
+  '84-ask.js',
   '85-icon.js',
   '86-sound.js',
   '87-reminders.js',

@@ -1440,9 +1440,10 @@
         updatedAt: command.updatedAt,
         openRow,
       })
+      const askSection = h(AskPanel, { t, openRow })
 
       return h('div', {
         style: S.page,
       }, header, bar, guardBar, h('div', { style: S.scroll, ref: scrollRef },
-        h('div', { style: zoom === 1 ? null : { zoom } }, commandSection, queueSection, contentBlock, listSection)), footer)
+        h('div', { style: zoom === 1 ? null : { zoom } }, askSection, commandSection, queueSection, contentBlock, listSection)), footer)
     }

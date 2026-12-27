@@ -31,6 +31,7 @@
 - **任务队列**：面板顶部「⚡ 任务队列」可输入提示词加入队列，点开始后按 P1→P5 优先级（同优先级按加入顺序）依次自动新建会话执行，也可指定已有会话或工作区；单条可改优先级、重试、移除。遇到需要批准/回答的会话会停在「等待你处理」，处理完继续。展开「接力步骤」可为一项任务接力：每行写一个后续提示词，当前步结束后自动把下一步发回同一会话（行内显示「接力 x/y」）；发送失败时重试的是失败的那一步。
 - **搜索语法**：搜索框支持 `@工作区`、`status:running|approval|question|plan|done|stalled`、`p:1-5`，可与自由词组合。
 - **跨会话正文搜索**：自由词还会在所有会话的用户提问与助手回答全文里检索（Host 侧缓存语料，最多 80 个会话、每个 3 条命中片段），结果带高亮片段，点击直达会话；`@工作区`/`status:`/`p:` 过滤符不进入正文查询。
+- **跨会话回答**：面板顶部「问所有会话」（跨会话回答）可用自然语言提问，先用 DSH 会话索引（`sessionSearch`）找候选会话，索引不可用时回退到本地折叠的最近会话，按提问 / 回答摘录排序后把有限片段交给当前 DSH 默认模型生成带 `[n]` 引用的回答；引用可点击跳回原会话，下方附来源卡片（标题、工作区、轮次与摘录）。没有匹配来源、未配置默认模型、模型超时或失败时都有明确提示并保留已检索到的来源；不会向任何会话写入内容。
 - **批量操作**：头部「选择」进入批量模式，勾选卡片后可一次暂缓或批量调整优先级。
 - **已完成归档**：头部「已完成 (n)」隐藏/显示完成卡片，「清空已完成」移除标记让卡片回到真实状态。
 - **导出队列**：头部「导出队列」把当前筛选结果复制成 Markdown 清单（状态/标题/工作区/优先级/摘要）。
@@ -51,12 +52,13 @@
   花费估算只读取本机价目表与会话用量，不上传任何费用数据；预算、烧钱阈值保存在本机 `localStorage`。
   除你主动配置并启用 Webhook 之外，插件只请求本机 DSH 的同源路由（相对路径 `/plugins/dsh-radar/...`）以及本机 AgentTeams 插件自己的只读状态路由（`/plugins/dsh-agent-teams/state?summary=1`），不连接任何第三方服务；
   插件市场静态扫描标出的 Network 能力就来自这些同源 fetch。启用 Webhook 后，Host 会把你配置的机器人地址作为目标，发送的仅是提醒事件标题 / 会话标题或摘要计数（不含会话正文），不发送 API key，也不记录 URL；具体隐私说明以你使用的企业微信 / 飞书 / 钉钉服务条款为准。
+  仅在你主动使用「问所有会话」时，问题与命中的有限会话摘录才会发送给当前 DSH 默认模型，由 DSH 既有的模型通道处理；来源不足或模型不可用时不发送，日志不记录提问内容。
 
 ## 在线主页
 
 📄 <https://y-adrian.github.io/dsh-radar/> — 中英文双语（右上角切换，`?lang=zh` / `?lang=en` 也行），两种语言各配一套介绍与界面截图：
 
-- `docs/index.html` 单文件静态页（无构建、无外部字体/脚本），`docs/screenshots/{zh,en}-{overview,queue,reminders,command,cost}.png` 十张实拍截图（总览、任务队列、提醒中心、多代理指挥视图、花费守门各中英文一张）；
+- `docs/index.html` 单文件静态页（无构建、无外部字体/脚本），`docs/screenshots/{zh,en}-{overview,queue,reminders,command,cost,ask}.png` 十二张实拍截图（总览、任务队列、提醒中心、多代理指挥视图、花费守门、跨会话回答各中英文一张）；
 - 截图由 `npm run shots` 用 Playwright 渲染真实 `client.js` 生成（`scripts/site-shots.mjs`，中英各一套界面）；首屏徽标实时显示 npm 本月与累计下载量（npm 官方接口，页面唯一的外部请求，失败显示 `—`）；
 - 新功能发布时同步更新页面两处面板和 `最近更新`；`npm run site:check`（CI 也跑）会校验页面版本 = `package.json` = `CHANGELOG`、两套面板/截图齐全，忘改会失败。流程见 [`docs/publish.md`](docs/publish.md)。
 - 站点源：GitHub Pages → Source **main** / `/docs`。旧手绘 `docs/demo.gif` 与 `assets/screenshot-*.png` 仍供 dsh-market 商店详情页使用。
@@ -93,6 +95,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 2. **就地处理**：待批准、待计划审阅、待回答的请求会出现在「待你处理」里，可以直接批准、拒绝或回答；需要完整上下文时点「打开会话」。
 3. **批量执行**：展开顶部「⚡ 任务队列」，写提示词、选优先级和目标会话（留空则新建会话），点「开始」依次执行；需要多步接力时展开「接力步骤」，每行写一个后续提示词，当前步完成后会自动发给同一会话。
 4. **整理与归档**：头部可以批量操作、暂缓单个会话 30 分钟、隐藏或清空「已完成」，也可以导出当前筛选后的队列。
+5. **跨会话提问**：展开顶部「问所有会话」，用自然语言问一个跨会话的问题（例如「上次调研得出了什么结论？」），按 Enter 或点「提问」；等待时显示「查询中…」，可随时取消。答案里的 `[n]` 引用和下方来源卡片都可点击跳到对应会话，模型不可用或没有命中时会直接说明原因。
 
 完整的界面说明见[插件介绍页](https://y-adrian.github.io/dsh-radar/)。
 
@@ -110,6 +113,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
   - `GET /plugins/dsh-radar/lineage`：只读返回带父子关系的精简会话列表（`{ id, parentSession, origin, delegationDepth, cwd, createdAt, updatedAt }`，不包含标题、正文或事件），带 ETag 协商缓存；客户端用它把子代理折进谱系树。
   - `POST /plugins/dsh-radar/webhook`：接收 `{ url, text }`，校验 URL 属于企业微信 / 飞书 / Lark / 钉钉官方机器人域名（https、默认端口、无内嵌凭据），由 Host 在服务端转发并按渠道构造文本载荷（UTF-8 安全截断到 1800 字节），带超时与上游错误映射；日志不记录 URL 或其密钥。
   - `GET /plugins/dsh-radar/spend`（也接受 `POST { ids }`）：把请求里的会话 id 与当天新建的会话合并去重（最多 200 个），从持有缓存的 `foldSession` 汇总 `{ day, workspaces, generatedAt }`；每个工作区包含今日 `usd / total / sessions / unpriced`，`day` 使用本机日历日，响应带 ETag 协商缓存（`no-store` 兜底）。
+  - `POST /plugins/dsh-radar/ask`：接收 `{ question, ids? }`（问题最多 1200 字），先用 `sessionSearch` 全局检索提问与回答，索引不可用时回退到 `listSessions` + 本地折叠；排序截取最多 5 个来源、每个 2 条摘录后，通过 `llm` 与 `agentDefaultModel` 让当前 DSH 默认模型生成带编号引用的回答，返回 `{ status, answer, provider, model, sources, retrieval, scanned }`。无来源或模型不可用时仍保留 `sources`，模型流带 60 秒超时；该路由只读，不写入会话，日志不记录问题内容。
 - 客户端（`client.js`，由 `src/` 拼接构建）以 slots 方式挂载：`main` 面板、右侧边栏标签页、
   会话头部入口、两个 `shell.overlay`（批准菜单与提醒弹窗）。
 - 刷新：推送驱动。会话列表的 `updatedAt` / `running` 一变（每次持久活动、运行开始/结束），
@@ -134,6 +138,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 | `dsh-radar:daily-ledger` | 每日完成计数（最后 14 天），供每日摘要统计昨日完成数 |
 | `dsh-radar:digest-day` | 已成功送达每日摘要的本地日期（`YYYY-MM-DD`），用于同日去重 |
 | `dsh-radar:command-open` | 指挥视图展开/收起状态（默认展开） |
+| `dsh-radar:ask-open` | 跨会话回答区展开/收起状态（默认收起） |
 
 ## 反馈与贡献
 
@@ -147,7 +152,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 ## 测试与发布自检
 
 ```sh
-npm test            # 39 个测试文件：宿主路由、队列、正文搜索、提醒、跨窗提醒中心、Webhook 自检、多代理指挥视图、花费守门等
+npm test            # 40 个测试文件：宿主路由、队列、正文搜索、提醒、跨窗提醒中心、Webhook 自检、多代理指挥视图、花费守门、跨会话回答等
 npm run site:check  # 校验 docs/index.html 双语内容/截图/版本与发布一致
 npm run shots       # 重新生成 docs/screenshots/{zh,en}-*.png（需要 Playwright Chrome）
 npm run pack:check  # 只打包不落盘，检查必需文件齐全、src/测试未泄漏

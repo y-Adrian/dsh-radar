@@ -6,7 +6,12 @@ import os from 'node:os'
 import path from 'node:path'
 
 const root = new URL('../', import.meta.url).pathname
-const required = ['package.json', 'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'CHANGELOG.md']
+const shotNames = ['zh-overview', 'zh-queue', 'zh-reminders', 'zh-command', 'zh-cost', 'zh-ask', 'en-overview', 'en-queue', 'en-reminders', 'en-command', 'en-cost', 'en-ask']
+const required = [
+  'package.json', 'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'README.md', 'CHANGELOG.md',
+  'docs/index.html',
+  ...shotNames.map(name => `docs/screenshots/${name}.png`),
+]
 const forbidden = ['src/', 'test/', 'scripts/', 'node_modules/', 'package-lock.json']
 
 const cacheDir = path.join(os.tmpdir(), `npm-pack-check-${process.pid}`)
@@ -39,7 +44,7 @@ for (const bad of forbidden) {
 if (files.length < 10 || files.length > 40) problems.push(`unexpected file count ${files.length}`)
 const totalKb = Math.round((payload[0]?.size ?? 0) / 1024)
 // The tarball bundles docs screenshots and assets (all binary), which now
-// exceed 4 MB with ten captures. Keep a generous ceiling so refreshed
+// exceed 5 MB with twelve captures. Keep a generous ceiling so refreshed
 // screenshots fit while still catching accidental bloat.
 if (totalKb > 6144) problems.push(`tarball too large: ${totalKb}kB`)
 if (problems.length > 0) {
