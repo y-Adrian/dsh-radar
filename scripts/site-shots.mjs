@@ -1,6 +1,6 @@
 // Renders the bilingual website screenshots from the real client bundle.
-// Two states per language (Chinese + English): the board overview and the
-// task queue. Writes docs/screenshots/<lang>-{1,2}.png (560 CSS px wide @2x).
+// Three states per language (Chinese + English): the board overview, the
+// task queue, and the reminder centre menu. Writes docs/screenshots/<lang>-{shot}.png.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -124,8 +124,24 @@ window.__ready = (async () => {
   window.localStorage.clear()
   window.localStorage.setItem('dsh-radar:finished', JSON.stringify({ D: now - 3000000 }))
   if (window.__shot === 'queue') window.localStorage.setItem('dsh-radar:queue', JSON.stringify(queue))
+  if (window.__shot === 'reminders') {
+    window.Notification = class {
+      static permission = 'granted'
+      constructor () {}
+    }
+    window.localStorage.setItem('dsh-radar:alert-prefs', JSON.stringify({
+      dnd: false,
+      muted: {},
+      maxPriority: 5,
+      focusNotify: true,
+      webhookUrl: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=radar-demo',
+      webhookEnabled: true,
+      digest: true,
+    }))
+  }
   window.fetch = async url => {
     const target = String(url)
+    if (target.indexOf('/webhook') !== -1) return { ok: true, status: 200, json: async () => ({ ok: true }) }
     if (target.indexOf('/sessions') !== -1) return { ok: true, status: 200, json: async () => persisted }
     if (target.indexOf('/toolcall') !== -1) return {
       ok: true, status: 200,
@@ -151,7 +167,7 @@ const channel = process.env.CI ? undefined : 'chrome'
 const browser = await chromium.launch({ channel })
 try {
   for (const lang of ['zh', 'en']) {
-    for (const shot of ['overview', 'queue']) {
+    for (const shot of ['overview', 'queue', 'reminders']) {
       const htmlPath = path.join(tmp, `${lang}-${shot}.html`)
       fs.writeFileSync(htmlPath, pageHtml(lang))
       const page = await browser.newPage({ viewport: { width: 760, height: shot === 'queue' ? 1240 : 900 }, deviceScaleFactor: 2 })
@@ -160,6 +176,15 @@ try {
       await page.waitForFunction(() => window.__ready !== undefined, undefined, { timeout: 15000 })
       const result = await page.evaluate(() => window.__ready)
       await page.waitForTimeout(400)
+      if (shot === 'reminders') {
+        await page.evaluate(() => {
+          const labels = ['提醒', 'Alerts']
+          const button = [...document.querySelectorAll('button')].find(node => labels.includes(node.getAttribute('aria-label')))
+          if (!button) throw new Error('alerts button not found')
+          button.click()
+        })
+        await page.waitForTimeout(250)
+      }
       const pane = await page.$('#pane')
       await pane.screenshot({ path: path.join(outDir, `${lang}-${shot}.png`) })
       console.log('wrote', `docs/screenshots/${lang}-${shot}.png`, result)

@@ -48,10 +48,11 @@ for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
   for (const v of versions.slice(0, 4)) ok(part.includes(v), `${name} panel's "What's new" does not list ${v}`)
   ok(part.includes('screenshots/' + name + '-overview.png'), `${name} panel lacks its own overview screenshot`)
   ok(part.includes('screenshots/' + name + '-queue.png'), `${name} panel lacks its own queue screenshot`)
+  ok(part.includes('screenshots/' + name + '-reminders.png'), `${name} panel lacks its own reminder-centre screenshot`)
 }
 
 // 4. Every referenced screenshot exists and each language has its own files.
-for (const name of ['zh-overview', 'zh-queue', 'en-overview', 'en-queue']) {
+for (const name of ['zh-overview', 'zh-queue', 'zh-reminders', 'en-overview', 'en-queue', 'en-reminders']) {
   const file = path.join(root, 'docs/screenshots', name + '.png')
   ok(fs.existsSync(file), `docs/screenshots/${name}.png is missing`)
   ok(fs.statSync(file).size > 20000, `docs/screenshots/${name}.png looks too small to be a real screenshot`)
@@ -98,4 +99,4 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e)
   process.exit(1)
 }
-console.log(`site check ok (v${version}, zh ${zhWords} CJK chars, en ${enWords}, 4 screenshots)`)
+console.log(`site check ok (v${version}, zh ${zhWords} CJK chars, en ${enWords}, 6 screenshots)`)

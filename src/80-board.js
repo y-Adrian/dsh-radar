@@ -30,6 +30,10 @@
       const [armed, setArmed] = useState(false)
       const [selectedId, setSelectedId] = useState('')
       const [alertPrefs, setAlertPrefs] = useState(readAlertPrefs)
+      const [notifyPermission, setNotifyPermission] = useState(notificationPermissionOf)
+      const [webhookDraft, setWebhookDraft] = useState(() => readAlertPrefs().webhookUrl)
+      const [webhookTesting, setWebhookTesting] = useState(false)
+      const [webhookResult, setWebhookResult] = useState(null)
       const [queue, setQueue] = useState(readQueue)
       const [queueActive, setQueueActive] = useState(loadQueueActive)
       const [queueOpen, setQueueOpen] = useState(() => readQueue().length > 0)
@@ -57,6 +61,7 @@
         if (sessions === undefined || sessions.phase !== 'ready') return
         const next = { ...finishedRef.current }
         let changed = false
+        const completed = []
         const running = new Map()
         const unread = new Map()
         for (const id of sessions.ids) {
@@ -75,6 +80,7 @@
           } else if (wasRunning && next[id] === undefined) {
             next[id] = Date.now()
             changed = true
+            completed.push(id)
           }
         }
         for (const id of Object.keys(next)) {
@@ -88,6 +94,7 @@
         finishedRef.current = next
         setFinished(next)
         storeFinished(next)
+        if (completed.length > 0) recordDailyDone(completed.length)
       }, [sessions, statuses])
 
       // Expire snoozes on a slow clock; a hidden card must come back on its own.
@@ -134,6 +141,59 @@
       const saveAlertPrefs = next => {
         setAlertPrefs(next)
         writeAlertPrefs(next)
+      }
+      const saveWebhookDraft = () => {
+        const url = webhookDraft.trim()
+        if (url !== '' && webhookProviderOf(url) === '') {
+          setWebhookResult({ kind: 'fail', detail: t('alertsWebhookUnrecognized'), auto: false })
+          return
+        }
+        setWebhookDraft(url)
+        saveAlertPrefs({
+          ...alertPrefs,
+          webhookUrl: url,
+          webhookEnabled: url === '' ? false : alertPrefs.webhookEnabled === true,
+        })
+        setWebhookResult({ kind: 'saved', detail: '', auto: false })
+      }
+      const toggleWebhookEnabled = () => {
+        if (alertPrefs.webhookEnabled === true) {
+          saveAlertPrefs({ ...alertPrefs, webhookEnabled: false })
+          return
+        }
+        const url = (webhookDraft.trim() || alertPrefs.webhookUrl).trim()
+        if (url === '') {
+          setWebhookResult({ kind: 'fail', detail: t('alertsWebhookEmpty'), auto: false })
+          return
+        }
+        if (webhookProviderOf(url) === '') {
+          setWebhookResult({ kind: 'fail', detail: t('alertsWebhookUnrecognized'), auto: false })
+          return
+        }
+        setWebhookDraft(url)
+        saveAlertPrefs({ ...alertPrefs, webhookUrl: url, webhookEnabled: true })
+        setWebhookResult(null)
+      }
+      const testWebhook = async () => {
+        const url = webhookDraft.trim() || alertPrefs.webhookUrl
+        if (url === '') {
+          setWebhookResult({ kind: 'fail', detail: t('alertsWebhookEmpty'), auto: false })
+          return
+        }
+        if (webhookProviderOf(url) === '') {
+          setWebhookResult({ kind: 'fail', detail: t('alertsWebhookUnrecognized'), auto: false })
+          return
+        }
+        setWebhookTesting(true)
+        setWebhookResult(null)
+        const result = await postAlertWebhook(url, t('webhookTestText'))
+        setWebhookTesting(false)
+        if (result.ok) setWebhookResult({ kind: 'ok', detail: '', auto: false })
+        else setWebhookResult({ kind: 'fail', detail: result.error, auto: false })
+      }
+      const enableNotifications = async () => {
+        const permission = await requestNotificationPermission()
+        setNotifyPermission(permission)
       }
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
@@ -192,15 +252,17 @@
       }, [searchText, sessions])
 
 
-      // Desktop reminder: while the tab is hidden, raise a system notification
-      // when a background Session starts waiting for you or just finished.
+      // Cross-window reminder: raise desktop notifications and/or one combined
+      // Webhook push when a Session starts waiting for you or just finished.
+      // State tracking always runs; delivery depends on permission/preferences.
       const notifyPrevRef = useRef({})
+      const notifyFirstPassRef = useRef(true)
+      const digestAttemptRef = useRef('')
       useEffect(() => {
-        if (typeof Notification !== 'function' || typeof document === 'undefined' || document.hidden === false) return undefined
-        if (Notification.permission !== 'granted') return undefined
         const prev = notifyPrevRef.current
         const next = {}
-        const firstPass = Object.keys(prev).length === 0
+        const firstPass = notifyFirstPassRef.current
+        notifyFirstPassRef.current = false
         const prefs = alertPrefs
         const notes = []
         for (const row of rows) {
@@ -217,23 +279,81 @@
         }
         notifyPrevRef.current = next
         if (notes.length === 0) return undefined
-        try {
-          if (notes.length === 1) {
-            const only = notes[0]
-            const note = new Notification(only.title, { body: only.body, tag: `dsh-radar:${only.id}` })
-            note.onclick = () => openRow(only.id)
-            return undefined
-          }
-          const merged = new Notification(t('notifyMergedTitle').replace('{n}', String(notes.length)), {
-            body: notes.map(item => `${item.title}: ${item.body}`).join('\n'),
-            tag: 'dsh-radar:batch',
+        const canDesktop = notificationPermissionOf() === 'granted' &&
+          (prefs.focusNotify === true || alertWindowHidden())
+        if (canDesktop) {
+          try {
+            if (notes.length === 1) {
+              const only = notes[0]
+              const note = new Notification(only.title, { body: only.body, tag: `dsh-radar:${only.id}` })
+              note.onclick = () => openRow(only.id)
+            } else {
+              const merged = new Notification(t('notifyMergedTitle').replace('{n}', String(notes.length)), {
+                body: notes.map(item => `${item.title}: ${item.body}`).join('\n'),
+                tag: 'dsh-radar:batch',
+              })
+              merged.onclick = () => openRow(notes[0].id)
+            }
+          } catch { /* notifications can be unavailable */ }
+        }
+        const webhookUrl = typeof prefs.webhookUrl === 'string' ? prefs.webhookUrl.trim() : ''
+        if (prefs.webhookEnabled === true && webhookUrl !== '' && webhookProviderOf(webhookUrl) !== '') {
+          const text = `dsh-radar\n${notes.map(item => `${item.title}: ${item.body}`).join('\n')}`
+          void postAlertWebhook(webhookUrl, text).then(result => {
+            if (result.ok) setWebhookResult({ kind: 'ok', detail: '', auto: true })
+            else setWebhookResult({ kind: 'fail', detail: result.error, auto: true })
           })
-          merged.onclick = () => openRow(notes[0].id)
-        } catch { /* notifications can be unavailable */ }
+        }
         return undefined
       }, [rows, alertPrefs])
 
-      // The tab title carries the pending count so a collapsed window still shows it.
+      // Daily digest: once per local day, deliver yesterday's completion ledger
+      // and today's pending count through desktop notification and/or Webhook.
+      useEffect(() => {
+        if (alertPrefs.digest !== true || alertPrefs.dnd === true) return undefined
+        const today = alertDayKey(new Date(now))
+        if (digestAttemptRef.current === today || digestDeliveredOn(today)) return undefined
+        const canDesktop = notificationPermissionOf() === 'granted'
+        const webhookUrl = typeof alertPrefs.webhookUrl === 'string' ? alertPrefs.webhookUrl.trim() : ''
+        const canWebhook = alertPrefs.webhookEnabled === true && webhookUrl !== '' && webhookProviderOf(webhookUrl) !== ''
+        if (!canDesktop && !canWebhook) return undefined
+        if (!claimDigestDay(today)) return undefined
+        digestAttemptRef.current = today
+        const done = yesterdayDoneCount(now, finishedRef.current)
+        const waiting = pendingIn(baseRows)
+        const title = t('digestTitle')
+        const body = t('digestBody')
+          .replace('{done}', String(done))
+          .replace('{waiting}', String(waiting))
+        let desktopDelivered = false
+        if (canDesktop) {
+          try {
+            new Notification(title, { body, tag: 'dsh-radar:digest' })
+            desktopDelivered = true
+          } catch { /* notifications can be unavailable */ }
+        }
+        if (desktopDelivered) {
+          markDigestDelivered(today)
+          setNow(Date.now())
+        }
+        if (canWebhook) {
+          void postAlertWebhook(webhookUrl, `${title}\n${body}`).then(result => {
+            if (result.ok) {
+              markDigestDelivered(today)
+              setNow(Date.now())
+            } else {
+              setWebhookResult({ kind: 'fail', detail: result.error, auto: true })
+            }
+            releaseDigestDay(today)
+          })
+        } else {
+          releaseDigestDay(today)
+        }
+        return undefined
+      }, [now, alertPrefs, baseRows, finished, notifyPermission])
+
+      // The tab title and optional app badge carry the pending count so a
+      // collapsed window or Dock still shows that something needs attention.
       useEffect(() => {
         if (typeof document === 'undefined' || typeof document.title !== 'string') return undefined
         const count = pendingIn(baseRows)
@@ -244,6 +364,12 @@
           if (typeof document.title === 'string') document.title = document.title.replace(/^⚠\d+ · /, '')
         }
       }, [baseRows])
+      useEffect(() => {
+        syncAppBadge(pendingIn(baseRows))
+      }, [baseRows])
+      useEffect(() => () => {
+        syncAppBadge(0)
+      }, [])
 
       const toggle = id => setExpanded(previous => ({ ...previous, [id]: previous[id] !== true }))
       const clearFinished = () => {
@@ -287,6 +413,9 @@
         }
         document.addEventListener('mousedown', close)
         return () => document.removeEventListener('mousedown', close)
+      }, [alertsOpen])
+      useEffect(() => {
+        if (alertsOpen === true) setNotifyPermission(notificationPermissionOf())
       }, [alertsOpen])
       const [kanban, setKanban] = useState(loadKanban)
       const [collapsedMap, setCollapsedMap] = useState(loadCollapsed)
@@ -332,6 +461,41 @@
         saveZoom(clamped)
       }
 
+      const webhookProvider = webhookProviderOf(webhookDraft)
+      let webhookStatusText = ''
+      let webhookStatusStyle = S.alertsHint
+      if (webhookResult !== null) {
+        if (webhookResult.kind === 'saved') {
+          webhookStatusText = t('alertsWebhookSaved')
+        } else if (webhookResult.kind === 'ok') {
+          webhookStatusText = t(webhookResult.auto === true ? 'alertsWebhookAutoOk' : 'alertsWebhookOk')
+          webhookStatusStyle = S.alertsStatusOk
+        } else {
+          webhookStatusText = t('alertsWebhookFail').replace('{error}', webhookResult.detail || '')
+          webhookStatusStyle = S.alertsStatusFail
+        }
+      }
+      const notifyStatusKey = notifyPermission === 'granted'
+        ? 'notifyPermGranted'
+        : notifyPermission === 'denied'
+          ? 'notifyPermDenied'
+          : notifyPermission === 'unsupported'
+            ? 'notifyPermUnsupported'
+            : 'notifyPermDefault'
+      const digestToday = alertDayKey(new Date(now))
+      const digestDone = yesterdayDoneCount(now, finishedRef.current)
+      const digestWaiting = pendingIn(baseRows)
+      const digestSent = digestDeliveredOn(digestToday)
+      const digestHasChannel = notifyPermission === 'granted' ||
+        (alertPrefs.webhookEnabled === true && webhookProviderOf(alertPrefs.webhookUrl) !== '')
+      const digestStatus = alertPrefs.digest !== true
+        ? ''
+        : digestSent
+          ? t('alertsDigestSent')
+          : digestHasChannel
+            ? t('alertsDigestPending')
+            : t('alertsDigestNoChannel')
+
       const header = h('div', { style: S.head },
         h('h2', { style: S.title }, t('title')),
         h('span', { style: S.spacer }),
@@ -345,6 +509,79 @@
           }, '🔔'),
           alertsOpen === true ? h('div', { style: S.alertsMenu },
           h('div', { style: S.alertsTitle }, t('alertsTitle')),
+          h('div', { style: S.alertsTitle }, t('alertsPush')),
+          h('div', { style: S.alertsInline },
+            h('span', { style: S.alertsLabel }, t('alertsNotifyTitle')),
+            h('span', { style: notifyPermission === 'granted' ? S.alertsStatusOk : S.alertsHint }, t(notifyStatusKey)),
+          ),
+          notifyPermission === 'granted' || notifyPermission === 'unsupported' ? null : h('div', { style: S.alertsActions },
+            h('button', {
+              style: { ...S.alertsButton, ...S.alertsButtonPrimary },
+              onClick: enableNotifications,
+            }, t(notifyPermission === 'denied' ? 'notifyRetry' : 'notifyEnable')),
+          ),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => saveAlertPrefs({ ...alertPrefs, focusNotify: alertPrefs.focusNotify !== true }),
+          },
+            h('span', { style: S.alertsMark }, alertPrefs.focusNotify === true ? '✓' : '—'),
+            h('span', { style: alertPrefs.focusNotify === true ? null : S.alertsRowOff }, t('alertsFocusNotify')),
+          ),
+          h('div', { style: S.alertsHint }, t('alertsBadgeHint')),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsWebhookTitle')),
+          h('button', {
+            style: S.alertsRow,
+            onClick: toggleWebhookEnabled,
+          },
+            h('span', { style: S.alertsMark }, alertPrefs.webhookEnabled === true ? '✓' : '—'),
+            h('span', { style: alertPrefs.webhookEnabled === true ? null : S.alertsRowOff }, t('alertsWebhookEnable')),
+          ),
+          h('input', {
+            style: S.alertsInput,
+            type: 'url',
+            value: webhookDraft,
+            placeholder: t('alertsWebhookPlaceholder'),
+            'aria-label': t('alertsWebhookTitle'),
+            onChange: event => {
+              setWebhookDraft(event.target.value)
+              if (webhookResult !== null) setWebhookResult(null)
+            },
+          }),
+          webhookDraft.trim() === '' ? null : h('div', { style: S.alertsHint },
+            webhookProvider === ''
+              ? t('alertsWebhookUnrecognized')
+              : t('alertsWebhookDetected').replace('{provider}', t(webhookProviderLabelKey(webhookProvider))),
+          ),
+          h('div', { style: S.alertsActions },
+            h('button', {
+              style: S.alertsButton,
+              onClick: saveWebhookDraft,
+            }, t('alertsWebhookSave')),
+            h('button', {
+              style: { ...S.alertsButton, ...S.alertsButtonPrimary },
+              disabled: webhookTesting === true,
+              onClick: testWebhook,
+            }, t(webhookTesting === true ? 'alertsWebhookTesting' : 'alertsWebhookTest')),
+          ),
+          h('div', { style: S.alertsHint }, t('alertsWebhookAutoHint')),
+          webhookStatusText === '' ? null : h('div', { style: webhookStatusStyle }, webhookStatusText),
+          h('div', { style: S.alertsDivider }),
+          h('div', { style: S.alertsTitle }, t('alertsDigestTitle')),
+          h('button', {
+            style: S.alertsRow,
+            onClick: () => saveAlertPrefs({ ...alertPrefs, digest: alertPrefs.digest !== true }),
+          },
+            h('span', { style: S.alertsMark }, alertPrefs.digest === true ? '✓' : '—'),
+            h('span', { style: alertPrefs.digest === true ? null : S.alertsRowOff }, t('alertsDigestToggle')),
+          ),
+          h('div', { style: S.alertsHint },
+            t('alertsDigestPreview')
+              .replace('{done}', String(digestDone))
+              .replace('{waiting}', String(digestWaiting)),
+          ),
+          digestStatus === '' ? null : h('div', { style: S.alertsHint }, digestStatus),
+          h('div', { style: S.alertsDivider }),
           h('button', {
             style: S.alertsRow,
             onClick: () => {

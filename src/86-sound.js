@@ -128,7 +128,15 @@
       { value: 1, labelKey: 'alertsPrioTop1' },
     ]
     function readAlertPrefs() {
-      const fallback = { dnd: false, muted: {}, maxPriority: 5 }
+      const fallback = {
+        dnd: false,
+        muted: {},
+        maxPriority: 5,
+        focusNotify: false,
+        webhookUrl: '',
+        webhookEnabled: false,
+        digest: false,
+      }
       try {
         const raw = window.localStorage.getItem(ALERT_PREFS_KEY)
         if (typeof raw !== 'string') return fallback
@@ -140,6 +148,10 @@
           maxPriority: typeof parsed.maxPriority === 'number' && parsed.maxPriority >= 1 && parsed.maxPriority <= 5
             ? parsed.maxPriority
             : 5,
+          focusNotify: parsed.focusNotify === true,
+          webhookUrl: typeof parsed.webhookUrl === 'string' ? parsed.webhookUrl.trim() : '',
+          webhookEnabled: parsed.webhookEnabled === true,
+          digest: parsed.digest === true,
         }
       } catch {
         return fallback

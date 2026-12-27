@@ -22,7 +22,10 @@
 - **用量与时间线**：卡片右上显示 token 用量；展开后可见最近 12 条消息时间线（相对时间、单行摘要）。
 - **桌面通知**：页面不在前台时，新待处理请求与任务完成会发系统通知（需授权），点击通知跳回会话。
 - **卡住提醒**：运行中超过 15 分钟没有新事件的会话，卡片标出「卡住?」；阈值可在标题栏 🔔 菜单里改为 10/15/30 分钟。
-- **提醒设置**：标题栏 🔔 菜单可开关提示音、卡住阈值，以及**勿扰模式**（暂停系统通知与提示音）、**静音工作区**、**只提醒高优先级**（全部 / P1–2 / 仅 P1）；同一轮多个事件合并为一条系统通知；标签页标题显示待处理数（`⚠N`）。
+- **提醒设置**：标题栏 🔔 菜单可开关提示音、卡住阈值，以及**勿扰模式**（暂停系统通知、Webhook 推送与提示音）、**静音工作区**、**只提醒高优先级**（全部 / P1–2 / 仅 P1）；同一轮多个事件合并为一条系统通知；标签页标题显示待处理数（`⚠N`）。
+- **跨窗提醒中心**：🔔 菜单里直接显示桌面通知权限状态（未开启 / 已允许 / 被浏览器拦截 / 当前环境不支持），可一键请求或重新请求权限；新增「窗口聚焦时也弹系统通知」开关；支持 Badging API 的应用角标（Dock / 任务栏，环境不支持时自动退回标题角标 `⚠N`）；点击系统通知跳回对应会话。
+- **Webhook 远程推送**：可配置企业微信、飞书 / Lark、钉钉官方机器人 Webhook（仅 https 默认端口，域名白名单识别），在面板里保存、启用、发送测试并看到送达或失败原因。会话完成或需要你处理时，把同一轮事件合并成一条群消息推送；勿扰、静音工作区、优先级阈值与桌面通知同样生效。Webhook 地址保存在本机 `localStorage`，实际发送由本机 Host 路由完成，不记录含密钥的 URL。
+- **每日摘要**：可选每天推送一次「昨日完成 / 当前待处理」摘要，可用桌面通知或 Webhook 送达；同一天只送一次，任一通道成功后记为「今日已推送」，无可用通道、勿扰或发送失败时不会误标，重新打开面板（或次日）会再尝试。每日完成数保存在本机 `localStorage`，旧版本已有的完成标记会一并计入。
 - **任务队列**：面板顶部「⚡ 任务队列」可输入提示词加入队列，点开始后按 P1→P5 优先级（同优先级按加入顺序）依次自动新建会话执行，也可指定已有会话或工作区；单条可改优先级、重试、移除。遇到需要批准/回答的会话会停在「等待你处理」，处理完继续。展开「接力步骤」可为一项任务接力：每行写一个后续提示词，当前步结束后自动把下一步发回同一会话（行内显示「接力 x/y」）；发送失败时重试的是失败的那一步。
 - **搜索语法**：搜索框支持 `@工作区`、`status:running|approval|question|plan|done|stalled`、`p:1-5`，可与自由词组合。
 - **跨会话正文搜索**：自由词还会在所有会话的用户提问与助手回答全文里检索（Host 侧缓存语料，最多 80 个会话、每个 3 条命中片段），结果带高亮片段，点击直达会话；`@工作区`/`status:`/`p:` 过滤符不进入正文查询。
@@ -43,14 +46,14 @@
   `localStorage['dsh-radar:notify-done'] = '0'` 可关闭。
 - **隐私**：列表只展示每条会话的首条提问、最后一条回答、轮数与 token 用量；
   消息时间线仅在卡片展开时按需拉取最近 12 条摘要，全部在本机由 `sessionQuery` 折叠产生。
-  插件只请求本机 DSH 的同源路由（相对路径 `/plugins/dsh-radar/...`），不连接任何第三方服务；
-  插件市场静态扫描标出的 Network 能力就来自这些同源 fetch。
+  除你主动配置并启用 Webhook 之外，插件只请求本机 DSH 的同源路由（相对路径 `/plugins/dsh-radar/...`），不连接任何第三方服务；
+  插件市场静态扫描标出的 Network 能力就来自这些同源 fetch。启用 Webhook 后，Host 会把你配置的机器人地址作为目标，发送的仅是提醒事件标题 / 会话标题或摘要计数（不含会话正文），不发送 API key，也不记录 URL；具体隐私说明以你使用的企业微信 / 飞书 / 钉钉服务条款为准。
 
 ## 在线主页
 
 📄 <https://y-adrian.github.io/dsh-radar/> — 中英文双语（右上角切换，`?lang=zh` / `?lang=en` 也行），两种语言各配一套介绍与界面截图：
 
-- `docs/index.html` 单文件静态页（无构建、无外部字体/脚本），`docs/screenshots/{zh,en}-{overview,queue}.png` 四张实拍截图；
+- `docs/index.html` 单文件静态页（无构建、无外部字体/脚本），`docs/screenshots/{zh,en}-{overview,queue,reminders}.png` 六张实拍截图（总览、任务队列、提醒中心各中英文一张）；
 - 截图由 `npm run shots` 用 Playwright 渲染真实 `client.js` 生成（`scripts/site-shots.mjs`，中英各一套界面）；首屏徽标实时显示 npm 本月与累计下载量（npm 官方接口，页面唯一的外部请求，失败显示 `—`）；
 - 新功能发布时同步更新页面两处面板和 `最近更新`；`npm run site:check`（CI 也跑）会校验页面版本 = `package.json` = `CHANGELOG`、两套面板/截图齐全，忘改会失败。流程见 [`docs/publish.md`](docs/publish.md)。
 - 站点源：GitHub Pages → Source **main** / `/docs`。旧手绘 `docs/demo.gif` 与 `assets/screenshot-*.png` 仍供 dsh-market 商店详情页使用。
@@ -92,7 +95,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 
 ## 工作方式
 
-- 宿主（`index.js`）注册三条需登录的路由：
+- 宿主（`index.js`）注册以下需登录的路由：
   - `POST /plugins/dsh-radar/sessions`：接收 `{ ids, known }`，用
     `sessionQuery.observeSession` 点读（按持久化 revision 缓存，冷会话未变更不读盘）折叠
     会话日志，返回摘要、首问、末答、消息/轮数、轮次提纲；`known` 里的 `updatedAt`
@@ -101,6 +104,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
     用于批准卡片的中文转译，参数值按隐私上限截断。
   - `GET /plugins/dsh-radar/outline?session=`：按需取某次会议的轮次提纲
     （列表回复只带 `outlineCount`），卡片第一次展开时才拉，取到后留在本地缓存。
+  - `POST /plugins/dsh-radar/webhook`：接收 `{ url, text }`，校验 URL 属于企业微信 / 飞书 / Lark / 钉钉官方机器人域名（https、默认端口、无内嵌凭据），由 Host 在服务端转发并按渠道构造文本载荷（UTF-8 安全截断到 1800 字节），带超时与上游错误映射；日志不记录 URL 或其密钥。
 - 客户端（`client.js`，由 `src/` 拼接构建）以 slots 方式挂载：`main` 面板、右侧边栏标签页、
   会话头部入口、两个 `shell.overlay`（批准菜单与提醒弹窗）。
 - 刷新：推送驱动。会话列表的 `updatedAt` / `running` 一变（每次持久活动、运行开始/结束），
@@ -121,7 +125,9 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 | `dsh-radar:snooze` | 搁置的会话与到期时间（30 分钟） |
 | `dsh-radar:workspace` | 当前选中的工作区过滤 |
 | `dsh-radar:notify-done` | 设为 `0` 关闭完成提示音 |
-| `dsh-radar:alert-prefs` | 提醒偏好 JSON：`{dnd, muted:{工作区:true}, maxPriority}` |
+| `dsh-radar:alert-prefs` | 提醒偏好 JSON：`{dnd, muted:{工作区:true}, maxPriority, focusNotify, webhookUrl, webhookEnabled, digest}`；`webhookUrl` 仅保存在本机 |
+| `dsh-radar:daily-ledger` | 每日完成计数（最后 14 天），供每日摘要统计昨日完成数 |
+| `dsh-radar:digest-day` | 已成功送达每日摘要的本地日期（`YYYY-MM-DD`），用于同日去重 |
 
 ## 反馈与贡献
 
@@ -135,7 +141,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 ## 测试与发布自检
 
 ```sh
-npm test            # 35 个测试文件：宿主路由、队列、正文搜索、提醒、性能开关等
+npm test            # 37 个测试文件：宿主路由、队列、正文搜索、提醒、跨窗提醒中心、Webhook 自检等
 npm run site:check  # 校验 docs/index.html 双语内容/截图/版本与发布一致
 npm run shots       # 重新生成 docs/screenshots/{zh,en}-*.png（需要 Playwright Chrome）
 npm run pack:check  # 只打包不落盘，检查必需文件齐全、src/测试未泄漏

@@ -31,6 +31,14 @@ const REPLY_PATH = '/plugins/dsh-radar/reply'
 /** Cross-session content search (prompts + answers in full text). */
 const SEARCH_PATH = '/plugins/dsh-radar/search'
 const QUEUE_PATH = '/plugins/dsh-radar/queue'
+const WEBHOOK_PATH = '/plugins/dsh-radar/webhook'
+const MAX_WEBHOOK_TEXT_BYTES = 1800
+const WEBHOOK_PROVIDER_BY_HOST = new Map([
+  ['qyapi.weixin.qq.com', 'wecom'],
+  ['open.feishu.cn', 'feishu'],
+  ['open.larksuite.com', 'feishu'],
+  ['oapi.dingtalk.com', 'dingtalk'],
+])
 const MAX_QUEUE_PROMPT_CHARS = 8000
 /** Longest free-text query the search route accepts. */
 const MAX_SEARCH_QUERY_CHARS = 400
@@ -112,6 +120,105 @@ async function readJsonRequest(req, maxBytes = 1_000_000) {
     throw new RequestBodyError('body must be an object', 400)
   }
   return value
+}
+
+/** Only official HTTPS bot endpoints on the default port are accepted. */
+export function webhookProviderFor(raw) {
+  try {
+    const text = typeof raw === 'string' ? raw.trim() : ''
+    if (text === '') return ''
+    const url = new URL(text)
+    if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '') return ''
+    return WEBHOOK_PROVIDER_BY_HOST.get(url.hostname.toLowerCase()) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/** Shorten by UTF-8 bytes without cutting a multi-byte code point in half. */
+export function truncateWebhookText(text, maxBytes = MAX_WEBHOOK_TEXT_BYTES) {
+  const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : MAX_WEBHOOK_TEXT_BYTES
+  let result = ''
+  let used = 0
+  for (const char of String(text ?? '')) {
+    const size = Buffer.byteLength(char, 'utf8')
+    if (used + size > limit) break
+    result += char
+    used += size
+  }
+  return result
+}
+
+/** Build the provider-specific text payload for a validated Webhook URL. */
+export function buildWebhookPayload(raw, text) {
+  const provider = webhookProviderFor(raw)
+  if (provider === '') return undefined
+  const content = truncateWebhookText(String(text ?? '').trim())
+  if (content === '') return undefined
+  const url = String(raw).trim()
+  if (provider === 'feishu') {
+    return { provider, url, body: { msg_type: 'text', content: { text: content } } }
+  }
+  return { provider, url, body: { msgtype: 'text', text: { content } } }
+}
+
+/**
+ * Forward one text message to a WeCom / Feishu / DingTalk group bot.
+ * Never returns or logs the Webhook URL (it carries the bot secret).
+ */
+export async function deliverWebhook(raw, text, options = {}) {
+  const target = buildWebhookPayload(raw, text)
+  if (target === undefined) return { ok: false, status: 400, error: 'unsupported webhook url' }
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch
+  if (typeof fetchImpl !== 'function') return { ok: false, status: 503, error: 'webhook delivery unavailable' }
+  const controller = typeof AbortController === 'function' ? new AbortController() : undefined
+  const timeoutMs = typeof options.timeoutMs === 'number' && options.timeoutMs > 0 ? options.timeoutMs : 8000
+  let timer
+  try {
+    if (controller !== undefined) timer = setTimeout(() => controller.abort(), timeoutMs)
+    const response = await fetchImpl(target.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(target.body),
+      signal: controller?.signal,
+    })
+    if (response === undefined || response === null || response.ok !== true) {
+      return { ok: false, status: 502, error: `upstream HTTP ${response?.status ?? 'error'}` }
+    }
+    let data
+    try {
+      data = await response.json()
+    } catch {
+      return { ok: false, status: 502, error: 'invalid upstream response' }
+    }
+    if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, status: 502, error: 'invalid upstream response' }
+    }
+    const keys = target.provider === 'feishu' ? ['code', 'StatusCode'] : ['errcode']
+    let seen = false
+    let failure = ''
+    for (const key of keys) {
+      if (!Object.prototype.hasOwnProperty.call(data, key)) continue
+      seen = true
+      const value = data[key]
+      if (typeof value !== 'number' || value !== 0) {
+        const candidates = [data.errmsg, data.msg, data.StatusMessage]
+        const message = candidates.find(item => typeof item === 'string' && item.trim() !== '')
+        failure = typeof message === 'string' ? message.trim().slice(0, 200) : `provider error ${key}`
+        break
+      }
+    }
+    if (!seen) return { ok: false, status: 502, error: 'invalid upstream response' }
+    if (failure !== '') return { ok: false, status: 502, error: failure }
+    return { ok: true, status: 200, error: '' }
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+      return { ok: false, status: 504, error: 'webhook timed out' }
+    }
+    return { ok: false, status: 502, error: 'webhook delivery failed' }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
 }
 
 function matchesEntityTagList(header, tag) {
@@ -880,8 +987,47 @@ export function apply(ctx) {
     },
   }
 
+  const webhookRoute = {
+    kind: 'exact',
+    path: WEBHOOK_PATH,
+    async handler(req, res) {
+      const respond = (status, payload) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify(payload))
+      }
+      if (req.method !== 'POST') {
+        respond(405, { error: 'method not allowed' })
+        return
+      }
+      let body
+      try {
+        body = await readJsonRequest(req, 32_000)
+      } catch (error) {
+        respond(error instanceof RequestBodyError ? error.status : 400, { error: 'invalid request body' })
+        return
+      }
+      const url = typeof body.url === 'string' ? body.url.trim() : ''
+      const text = typeof body.text === 'string' ? body.text.trim() : ''
+      if (url === '' || text === '') {
+        respond(400, { error: 'url and text are required' })
+        return
+      }
+      if (webhookProviderFor(url) === '') {
+        respond(400, { error: 'unsupported webhook url' })
+        return
+      }
+      const result = await deliverWebhook(url, text)
+      if (result.ok) {
+        respond(200, { ok: true })
+        return
+      }
+      ctx.logger?.warn?.(`radar: webhook delivery failed (${result.status})`)
+      respond(result.status, { error: result.error })
+    },
+  }
+
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(queueRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(queueRoute), routes.register(webhookRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }
