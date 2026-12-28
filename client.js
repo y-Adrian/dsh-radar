@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.16'
+    const RADAR_VERSION = '0.5.17'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
 
     const SIDEBAR_TAB_ID = 'radar'
@@ -6064,6 +6064,8 @@ function formatRunTime(ms) {
     const COMMAND_LINEAGE_ROUTE = '/plugins/dsh-radar/lineage'
     /** AgentTeams' own read-only cross-workspace console endpoint. */
     const COMMAND_TEAMS_ROUTE = '/plugins/dsh-agent-teams/state?summary=1'
+    /** Radar host fallback for DSH hosts where AgentTeams' state route fails. */
+    const COMMAND_TEAMS_FALLBACK_ROUTE = '/plugins/dsh-radar/teams'
     const COMMAND_POLL_MS = 8_000
     const COMMAND_OPEN_KEY = 'dsh-radar:command-open'
     const COMMAND_ACTIVITY_STYLE = {
@@ -6408,10 +6410,14 @@ function formatRunTime(ms) {
         if (typeof fetch !== 'function') return
         if (typeof document !== 'undefined' && document.hidden === true) return
         const seq = ++seqRef.current
-        const [teamReply, lineageReply] = await Promise.all([
+        let [teamReply, lineageReply] = await Promise.all([
           commandFetchJson(COMMAND_TEAMS_ROUTE, fetch),
           commandFetchJson(COMMAND_LINEAGE_ROUTE, fetch),
         ])
+        if (!teamReply.ok && !teamReply.absent) {
+          const fallback = await commandFetchJson(COMMAND_TEAMS_FALLBACK_ROUTE, fetch)
+          if (fallback.ok) teamReply = fallback
+        }
         if (!aliveRef.current || seq !== seqRef.current) return
         const next = { updatedAt: Date.now() }
         if (teamReply.ok) {

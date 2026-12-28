@@ -15,7 +15,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -35,6 +35,8 @@ const REPLY_PATH = '/plugins/dsh-radar/reply'
 const SEARCH_PATH = '/plugins/dsh-radar/search'
 /** Compact parent/child links for subagent session trees. */
 const LINEAGE_PATH = '/plugins/dsh-radar/lineage'
+/** Read-only AgentTeams snapshot fallback for hosts whose own state route fails. */
+const TEAMS_PATH = '/plugins/dsh-radar/teams'
 const QUEUE_PATH = '/plugins/dsh-radar/queue'
 const WEBHOOK_PATH = '/plugins/dsh-radar/webhook'
 const SPEND_PATH = '/plugins/dsh-radar/spend'
@@ -619,6 +621,211 @@ export function collectLineage(records) {
     })
   }
   return lineage
+}
+
+/**
+ * Resolve a workspace's main directory across DSH hosts. DSH 0.4 removed
+ * `Workspace.path` and moved directories into the environment store; older
+ * hosts still expose the path directly. AgentTeams 0.1.32–0.1.34 only knows
+ * the old shape, which makes its /state route throw and the WebServer turn
+ * that into an empty HTTP 400.
+ */
+export function teamWorkspaceRoot(registry, workspace) {
+  if (workspace === null || typeof workspace !== 'object') return ''
+  if (typeof workspace.path === 'string' && workspace.path !== '') return workspace.path
+  const environments = registry?.environments
+  const id = workspace.defaultEnvironmentId
+  if (typeof id === 'string' && id !== ''
+    && environments !== null && environments !== undefined
+    && typeof environments.mainDirectory === 'function') {
+    try {
+      const root = environments.mainDirectory(id)
+      if (typeof root === 'string') return root
+    } catch {
+      return ''
+    }
+  }
+  return ''
+}
+
+/** Mirror AgentTeams' mailbox key folding; only unread counts leave the host. */
+function teamMailboxKey(name) {
+  const text = String(name)
+  const cleaned = text.normalize('NFC').trim().toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+  const digest = () => createHash('sha256').update(text).digest('hex').slice(0, 8)
+  if (cleaned === '') return `k-${digest()}`
+  const points = [...cleaned]
+  return points.length > 48 ? `${points.slice(0, 48).join('')}-${digest()}` : cleaned
+}
+
+async function readTeamUnreadCount(stateRoot, teamId, agentKey) {
+  const file = join(stateRoot, teamId, 'inbox', `${teamMailboxKey(agentKey)}.jsonl`)
+  let raw
+  try {
+    raw = await readFile(file, 'utf8')
+  } catch (error) {
+    if (error?.code === 'ENOENT') return 0
+    throw error
+  }
+  let count = 0
+  for (let line of raw.split('\n')) {
+    if (line.charCodeAt(0) === 0xfeff) line = line.slice(1)
+    if (line.trim() === '') continue
+    let message
+    try {
+      message = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (message === null || typeof message !== 'object'
+      || typeof message.id !== 'string' || typeof message.from !== 'string'
+      || typeof message.content !== 'string') continue
+    if (message.readAt === undefined && message.discardedAt === undefined) count += 1
+  }
+  return count
+}
+
+function teamMemberActivity(agents, member) {
+  if (agents !== null && agents !== undefined && typeof agents.get === 'function') {
+    let live
+    try {
+      live = agents.get(member.id)
+    } catch {
+      live = undefined
+    }
+    if (live === null || live === undefined) return 'idle'
+    if (live.status === 'running') return 'working'
+    if (live.status === 'idle' || live.status === 'ready') return 'idle'
+    return 'unknown'
+  }
+  if (member.status === 'working') return 'working'
+  if (member.status === 'idle') return 'idle'
+  return 'unknown'
+}
+
+async function assembleRadarTeamSnapshot(stateRoot, workspaceName, state, agents, logger) {
+  const tasks = []
+  for (const task of state.tasks) {
+    if (task === null || typeof task !== 'object' || typeof task.id !== 'string' || task.id === '') continue
+    if (typeof task.status !== 'string') continue
+    tasks.push({
+      id: task.id,
+      subject: typeof task.subject === 'string' ? task.subject : '',
+      status: task.status,
+      assignee: typeof task.assignee === 'string' ? task.assignee : '',
+      dependencies: Array.isArray(task.dependencies) ? task.dependencies.filter(id => typeof id === 'string') : [],
+      ...(typeof task.kind === 'string' ? { kind: task.kind } : {}),
+      updatedAt: typeof task.updatedAt === 'number' && Number.isFinite(task.updatedAt) ? task.updatedAt : 0,
+    })
+  }
+  const roster = state.members.filter(member => member !== null && typeof member === 'object'
+    && typeof member.id === 'string' && typeof member.name === 'string' && member.status !== 'removed')
+  const members = []
+  let memberUnread = 0
+  for (const member of roster) {
+    const owned = tasks.filter(task => task.assignee === member.name)
+    const done = owned.filter(task => task.status === 'completed').length
+    const current = tasks.find(task => task.status === 'in_progress' && task.assignee === member.name)
+    let unread = 0
+    try {
+      unread = await readTeamUnreadCount(stateRoot, state.id, member.name)
+    } catch (error) {
+      logger?.warn?.(`radar: team mailbox read failed for ${member.name}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    memberUnread += unread
+    members.push({
+      id: member.id,
+      name: member.name,
+      role: typeof member.role === 'string' ? member.role : '',
+      status: typeof member.status === 'string' ? member.status : 'idle',
+      activity: teamMemberActivity(agents, member),
+      progress: owned.length === 0 ? 0 : Math.round((done / owned.length) * 100),
+      done,
+      total: owned.length,
+      currentTask: current === undefined ? '' : current.id,
+      unread,
+    })
+  }
+  let captainUnread = 0
+  try {
+    captainUnread = await readTeamUnreadCount(stateRoot, state.id, 'captain')
+  } catch (error) {
+    logger?.warn?.(`radar: team captain mailbox read failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  return {
+    workspace: workspaceName,
+    teamId: state.id,
+    name: state.name,
+    ...(typeof state.description === 'string' ? { description: state.description } : {}),
+    captainSessionId: state.captainSessionId,
+    phase: state.phase === 'staged' ? 'staged' : 'running',
+    ...(state.phase === 'staged' ? { planReviewState: typeof state.planReviewState === 'string' ? state.planReviewState : 'awaiting_review' } : {}),
+    ...(state.halted === true ? { halted: true } : {}),
+    members,
+    tasks,
+    messageCount: memberUnread + captainUnread,
+    // The command view only needs the unread count; never return mailbox text.
+    captainInbox: Array.from({ length: captainUnread }, () => ({})),
+  }
+}
+
+/**
+ * Compatibility reader for AgentTeams' durable team state. Used only when
+ * AgentTeams' own /state route is unavailable or fails, so the command view
+ * keeps working on DSH hosts that changed the Workspace API.
+ */
+export async function collectRadarTeams(ctx) {
+  let registry
+  try {
+    registry = ctx?.get?.('workspaceRegistry') ?? ctx?.get?.('workspace')
+  } catch {
+    registry = undefined
+  }
+  if (registry === null || registry === undefined || typeof registry.list !== 'function') return []
+  const workspaces = registry.list()
+  let agents
+  try {
+    agents = ctx?.get?.('agents')
+  } catch {
+    agents = undefined
+  }
+  const snapshots = []
+  const seenRoots = new Set()
+  for (const workspace of Array.isArray(workspaces) ? workspaces : []) {
+    const root = teamWorkspaceRoot(registry, workspace)
+    if (root === '') continue
+    const stateRoot = join(root, '.agent-teams')
+    if (seenRoots.has(stateRoot)) continue
+    seenRoots.add(stateRoot)
+    let entries
+    try {
+      entries = await readdir(stateRoot, { withFileTypes: true })
+    } catch (error) {
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') continue
+      ctx?.logger?.warn?.(`radar: team state directory unreadable at ${root}: ${error instanceof Error ? error.message : String(error)}`)
+      continue
+    }
+    const workspaceName = typeof workspace.title === 'string' ? workspace.title : ''
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      try {
+        const raw = await readFile(join(stateRoot, entry.name, 'team.json'), 'utf8')
+        const state = JSON.parse(raw)
+        if (state === null || typeof state !== 'object'
+          || state.id !== entry.name || typeof state.name !== 'string' || state.name === ''
+          || typeof state.captainSessionId !== 'string' || state.captainSessionId === ''
+          || !Array.isArray(state.members) || !Array.isArray(state.tasks)) continue
+        snapshots.push(await assembleRadarTeamSnapshot(stateRoot, workspaceName, state, agents, ctx?.logger))
+      } catch (error) {
+        if (error?.code === 'ENOENT') continue
+        ctx?.logger?.warn?.(`radar: skipped unreadable AgentTeams state "${entry.name}" in workspace "${workspaceName}"`)
+      }
+    }
+  }
+  snapshots.sort((a, b) => String(a.workspace).localeCompare(String(b.workspace)) || String(a.teamId).localeCompare(String(b.teamId)))
+  return snapshots
 }
 
 /**
@@ -1540,6 +1747,26 @@ export function apply(ctx) {
     },
   }
 
+  const teamsRoute = {
+    kind: 'exact',
+    path: TEAMS_PATH,
+    async handler(req, res) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'method not allowed' }))
+        return
+      }
+      try {
+        const teams = await collectRadarTeams(ctx)
+        writeJsonWithEtag(req, res, JSON.stringify({ teams }))
+      } catch (error) {
+        ctx.logger?.warn?.(`radar: teams route failed: ${error instanceof Error ? error.message : String(error)}`)
+        res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'internal' }))
+      }
+    },
+  }
+
   const askRoute = {
     kind: 'exact',
     path: ASK_PATH,
@@ -1805,7 +2032,7 @@ export function apply(ctx) {
   }
 
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(lineageRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(askRoute), routes.register(queueRoute), routes.register(webhookRoute), routes.register(spendRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(lineageRoute), routes.register(teamsRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(askRoute), routes.register(queueRoute), routes.register(webhookRoute), routes.register(spendRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.17
+
+- **AgentTeams 兼容修复**：DSH 0.4+ 移除了旧的 `workspace.path`，旧版 AgentTeams 的 `/plugins/dsh-agent-teams/state` 路由在拼状态目录时抛出 `TypeError`，被宿主转成空的 HTTP 400，指挥视图只显示「Could not read team status · HTTP 400」。现在 AgentTeams 自己的状态路由失败时，雷达会自动回退到本机只读兼容读取，指挥视图仍能显示团队、成员和任务，不再受 AgentTeams 旧 Workspace API 影响。
+- **Host 只读回退路由**：新增受登录保护的 `GET /plugins/dsh-radar/teams`（ETag 协商缓存），通过 `workspaceRegistry.environments.mainDirectory(defaultEnvironmentId)` 解析工作区目录（旧宿主仍回退 `workspace.path`），读取各工作区 `.agent-teams/<teamId>/team.json`，按与 AgentTeams 相同的快照结构投影成员活动、任务依赖、完成进度和未读数；邮箱只统计未读数量，不返回邮件正文。
+- **客户端降级策略**：指挥视图只在 AgentTeams 自身 `/state?summary=1` 返回非成功、非缺失错误时再请求雷达回退路由；回退也失败时保留原始错误，未安装 AgentTeams（404/405）时仍静默隐藏。不改变现有指挥视图的布局与交互。
+- **测试与文档**：新增 `test/teams-compat-test.mjs`（22 条断言：新旧 Workspace 目录解析、状态投影、未读邮件统计与正文不外泄、垃圾目录跳过、权限与 ETag）；`test/command-view-test.mjs` 增至 93 条断言，补充客户端回退成功与回退失败保留原错误的用例。共 41 个测试文件全部通过。同步更新中英文 README、官网功能卡片 / 更新记录 / 版本徽标与重新生成的十二张截图。
+
 ## 0.5.16
 
 - **跨会话回答**：面板顶部新增可折叠的「问所有会话」区（跨会话回答），可用自然语言跨会话提问。Host 新增只读路由 `POST /plugins/dsh-radar/ask`：优先通过 DSH 的 `sessionSearch` 检索提问与回答，索引不可用时回退到本地折叠的最近会话；按相关度截取最多 5 个来源、每个 2 条摘录，再通过 `llm` 与 `agentDefaultModel` 交给当前 DSH 默认模型生成带 `[n]` 引用的回答。路由带 60 秒超时与取消，不写入任何会话，日志不记录提问内容。

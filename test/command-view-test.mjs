@@ -167,6 +167,7 @@ const {
 } = internals
 
 const COMMAND_TEAMS_ROUTE = '/plugins/dsh-agent-teams/state?summary=1'
+const COMMAND_TEAMS_FALLBACK_ROUTE = '/plugins/dsh-radar/teams'
 const COMMAND_LINEAGE_ROUTE = '/plugins/dsh-radar/lineage'
 const response = (status, payload) => ({
   ok: status >= 200 && status < 300,
@@ -380,6 +381,7 @@ const mountCommand = () => {
   document.hidden = false
   fetchImpl = async url => {
     if (url === COMMAND_TEAMS_ROUTE) throw new Error('offline')
+    if (url === COMMAND_TEAMS_FALLBACK_ROUTE) return response(404, { error: 'missing fallback' })
     return response(200, { sessions: lineage })
   }
   const mounted = mountCommand()
@@ -405,6 +407,36 @@ const mountCommand = () => {
   await flush()
   const value = mounted.value()
   check('malformed payloads degrade to empty lists', value.teams.length === 0 && value.lineage.length === 0 && value.teamsError === '' && value.lineageError === '')
+  mounted.cleanup()
+}
+{
+  fetchCalls = []
+  document.hidden = false
+  fetchImpl = async url => {
+    if (url === COMMAND_TEAMS_ROUTE) return response(400, {})
+    if (url === COMMAND_TEAMS_FALLBACK_ROUTE) return response(200, { teams: [team1] })
+    return response(200, { sessions: lineage })
+  }
+  const mounted = mountCommand()
+  await flush()
+  const value = mounted.value()
+  check('failed AgentTeams state falls back to radar host reader', value.phase === 'ready' && value.teams.length === 1 && value.teams[0].teamId === 't1' && value.teamsError === '' && value.lineage.length === 7)
+  check('fallback request keeps same-origin credentials', fetchCalls.filter(call => call.url === COMMAND_TEAMS_FALLBACK_ROUTE).length === 1 && fetchCalls.find(call => call.url === COMMAND_TEAMS_FALLBACK_ROUTE).options.credentials === 'same-origin')
+  check('lineage still loads through the fallback', value.lineageError === '' && fetchCalls.some(call => call.url === COMMAND_LINEAGE_ROUTE))
+  mounted.cleanup()
+}
+{
+  fetchCalls = []
+  document.hidden = false
+  fetchImpl = async url => {
+    if (url === COMMAND_TEAMS_ROUTE) return response(400, {})
+    if (url === COMMAND_TEAMS_FALLBACK_ROUTE) return response(500, { error: 'boom' })
+    return response(200, { sessions: lineage })
+  }
+  const mounted = mountCommand()
+  await flush()
+  const value = mounted.value()
+  check('original AgentTeams error is kept when the fallback also fails', value.teams.length === 0 && value.teamsError === 'HTTP 400' && value.lineage.length === 7 && value.lineageError === '')
   mounted.cleanup()
 }
 

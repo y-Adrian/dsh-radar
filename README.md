@@ -27,7 +27,7 @@
 - **Webhook 远程推送**：可配置企业微信、飞书 / Lark、钉钉官方机器人 Webhook（仅 https 默认端口，域名白名单识别），在面板里保存、启用、发送测试并看到送达或失败原因。会话完成或需要你处理时，把同一轮事件合并成一条群消息推送；勿扰、静音工作区、优先级阈值与桌面通知同样生效。Webhook 地址保存在本机 `localStorage`，实际发送由本机 Host 路由完成，不记录含密钥的 URL。
 - **每日摘要**：可选每天推送一次「昨日完成 / 当前待处理」摘要，可用桌面通知或 Webhook 送达；同一天只送一次，任一通道成功后记为「今日已推送」，无可用通道、勿扰或发送失败时不会误标，重新打开面板（或次日）会再尝试。每日完成数保存在本机 `localStorage`，旧版本已有的完成标记会一并计入。
 - **花费守门**：Host 读取本机 DSH 价目表（默认 `~/.dsh/storages/dsh-context/price-book.v1.json`，可用 `DSH_RADAR_PRICE_BOOK` 覆盖，进程内缓存 5 分钟），按每次运行的输入、输出、缓存读取 / 写入 token 折算美元；未定价调用单独计数、不混入估算。每张任务卡显示本次花费（悬停可看逐项明细与部分未定价提示）；顶部「今日花费」按工作区汇总并展示当日预算，超预算标红；🔔 菜单可设各工作区日预算和单会话「烧钱?」阈值（默认 5 万 token；运行中且 10 分钟没有新活动、累计消耗达到阈值时提示）。预算不足、无价格等异常都不会中断看板。
-- **多代理指挥视图**：面板顶部合并展示 AgentTeams 的团队、成员、任务与依赖关系，并自动标出当前阻塞瓶颈（如「卡在复核任务，在等待 @worker 的实现任务」）、成员当前任务与待你批准状态；当前任务被依赖卡住的成员会被标上「等待依赖」标签。同时按持久化的父子会话关系把子代理折进谱系树。点击队长、成员、子代理或普通会话节点即可打开对应会话；AgentTeams 未安装或单路接口失败时静默降级，不影响看板其余功能。
+- **多代理指挥视图**：面板顶部合并展示 AgentTeams 的团队、成员、任务与依赖关系，并自动标出当前阻塞瓶颈（如「卡在复核任务，在等待 @worker 的实现任务」）、成员当前任务与待你批准状态；当前任务被依赖卡住的成员会被标上「等待依赖」标签。同时按持久化的父子会话关系把子代理折进谱系树。点击队长、成员、子代理或普通会话节点即可打开对应会话；AgentTeams 未安装或单路接口失败时静默降级，不影响看板其余功能。在 DSH 0.4+ 上若 AgentTeams 自己的状态路由报错（旧版本读取了已移除的 `workspace.path`），雷达会回退到本机只读兼容读取 `.agent-teams` 的团队状态，指挥视图仍可正常显示。
 - **任务队列**：面板顶部「⚡ 任务队列」可输入提示词加入队列，点开始后按 P1→P5 优先级（同优先级按加入顺序）依次自动新建会话执行，也可指定已有会话或工作区；单条可改优先级、重试、移除。遇到需要批准/回答的会话会停在「等待你处理」，处理完继续。展开「接力步骤」可为一项任务接力：每行写一个后续提示词，当前步结束后自动把下一步发回同一会话（行内显示「接力 x/y」）；发送失败时重试的是失败的那一步。
 - **搜索语法**：搜索框支持 `@工作区`、`status:running|approval|question|plan|done|stalled`、`p:1-5`，可与自由词组合。
 - **跨会话正文搜索**：自由词还会在所有会话的用户提问与助手回答全文里检索（Host 侧缓存语料，最多 80 个会话、每个 3 条命中片段），结果带高亮片段，点击直达会话；`@工作区`/`status:`/`p:` 过滤符不进入正文查询。
@@ -51,6 +51,7 @@
   消息时间线仅在卡片展开时按需拉取最近 12 条摘要，全部在本机由 `sessionQuery` 折叠产生。
   花费估算只读取本机价目表与会话用量，不上传任何费用数据；预算、烧钱阈值保存在本机 `localStorage`。
   除你主动配置并启用 Webhook 之外，插件只请求本机 DSH 的同源路由（相对路径 `/plugins/dsh-radar/...`）以及本机 AgentTeams 插件自己的只读状态路由（`/plugins/dsh-agent-teams/state?summary=1`），不连接任何第三方服务；
+  AgentTeams 状态路由失败时，本机 Host 会只读解析工作区下的 `.agent-teams` 状态目录生成同样的指挥视图快照；邮箱只统计未读数量，不把邮件正文返回给浏览器。
   插件市场静态扫描标出的 Network 能力就来自这些同源 fetch。启用 Webhook 后，Host 会把你配置的机器人地址作为目标，发送的仅是提醒事件标题 / 会话标题或摘要计数（不含会话正文），不发送 API key，也不记录 URL；具体隐私说明以你使用的企业微信 / 飞书 / 钉钉服务条款为准。
   仅在你主动使用「问所有会话」时，问题与命中的有限会话摘录才会发送给当前 DSH 默认模型，由 DSH 既有的模型通道处理；来源不足或模型不可用时不发送，日志不记录提问内容。
 
@@ -111,6 +112,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
   - `GET /plugins/dsh-radar/outline?session=`：按需取某次会议的轮次提纲
     （列表回复只带 `outlineCount`），卡片第一次展开时才拉，取到后留在本地缓存。
   - `GET /plugins/dsh-radar/lineage`：只读返回带父子关系的精简会话列表（`{ id, parentSession, origin, delegationDepth, cwd, createdAt, updatedAt }`，不包含标题、正文或事件），带 ETag 协商缓存；客户端用它把子代理折进谱系树。
+  - `GET /plugins/dsh-radar/teams`：AgentTeams 状态路由的兼容回退，读取各工作区 `.agent-teams/<teamId>/team.json` 并投影成与 AgentTeams 相同的团队快照（成员、任务依赖、未读计数；不返回邮件正文），带 ETag 协商缓存；仅在 AgentTeams 自身 `/state` 路由失败时由客户端调用，需要登录。
   - `POST /plugins/dsh-radar/webhook`：接收 `{ url, text }`，校验 URL 属于企业微信 / 飞书 / Lark / 钉钉官方机器人域名（https、默认端口、无内嵌凭据），由 Host 在服务端转发并按渠道构造文本载荷（UTF-8 安全截断到 1800 字节），带超时与上游错误映射；日志不记录 URL 或其密钥。
   - `GET /plugins/dsh-radar/spend`（也接受 `POST { ids }`）：把请求里的会话 id 与当天新建的会话合并去重（最多 200 个），从持有缓存的 `foldSession` 汇总 `{ day, workspaces, generatedAt }`；每个工作区包含今日 `usd / total / sessions / unpriced`，`day` 使用本机日历日，响应带 ETag 协商缓存（`no-store` 兜底）。
   - `POST /plugins/dsh-radar/ask`：接收 `{ question, ids? }`（问题最多 1200 字），先用 `sessionSearch` 全局检索提问与回答，索引不可用时回退到 `listSessions` + 本地折叠；排序截取最多 5 个来源、每个 2 条摘录后，通过 `llm` 与 `agentDefaultModel` 让当前 DSH 默认模型生成带编号引用的回答，返回 `{ status, answer, provider, model, sources, retrieval, scanned }`。无来源或模型不可用时仍保留 `sources`，模型流带 60 秒超时；该路由只读，不写入会话，日志不记录问题内容。
@@ -152,7 +154,7 @@ dsh plugin --profile desktop add /path/to/dsh-radar
 ## 测试与发布自检
 
 ```sh
-npm test            # 40 个测试文件：宿主路由、队列、正文搜索、提醒、跨窗提醒中心、Webhook 自检、多代理指挥视图、花费守门、跨会话回答等
+npm test            # 41 个测试文件：宿主路由、队列、正文搜索、提醒、跨窗提醒中心、Webhook 自检、多代理指挥视图、AgentTeams 兼容回退、花费守门、跨会话回答等
 npm run site:check  # 校验 docs/index.html 双语内容/截图/版本与发布一致
 npm run shots       # 重新生成 docs/screenshots/{zh,en}-*.png（需要 Playwright Chrome）
 npm run pack:check  # 只打包不落盘，检查必需文件齐全、src/测试未泄漏

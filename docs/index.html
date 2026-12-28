@@ -154,11 +154,11 @@
       <h1>dsh-radar，<br />看住所有会话</h1>
       <p class="lead">同时开着好几个会话，dsh-radar 把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
       <div class="badges">
-      <span class="badge">v0.5.16</span>
+      <span class="badge">v0.5.17</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">40 个测试文件 + Playwright e2e</span>
+        <span class="badge">41 个测试文件 + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm 本月与累计下载量（来自 npm 官方接口）">⬇ 本月下载 <b data-dl-month>—</b> · 累计 <b data-dl-total>—</b></a>
       </div>
       <div class="cta">
@@ -176,7 +176,7 @@
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="dsh-radar 总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
-      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.16）。</figcaption>
+      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.17）。</figcaption>
     </figure>
   </section>
 
@@ -217,7 +217,7 @@
       <div class="feature new">
         <div class="ic">🧭</div>
         <h3>多代理指挥视图<span class="new-pill">v0.5.14</span></h3>
-        <p>面板顶部新增指挥视图：自动读取 AgentTeams 的团队、成员、任务与阻塞瓶颈，一眼看出「卡在哪个任务、在等谁的哪一步」；当前任务被依赖卡住的成员带上「等待依赖」标签，子代理会话按父子关系折进统一谱系，点击队长、成员或子代理节点即可打开对应会话，缺插件或单路失败时静默降级。</p>
+        <p>面板顶部新增指挥视图：自动读取 AgentTeams 的团队、成员、任务与阻塞瓶颈，一眼看出「卡在哪个任务、在等谁的哪一步」；当前任务被依赖卡住的成员带上「等待依赖」标签，子代理会话按父子关系折进统一谱系，点击队长、成员或子代理节点即可打开对应会话，缺插件或单路失败时静默降级。v0.5.17 起，如果 AgentTeams 自己的状态路由在新版 DSH 上报错，指挥视图会自动改用本机只读兼容读取，团队、成员和任务仍正常显示。</p>
       </div>
       <div class="feature new">
         <div class="ic">📮</div>
@@ -308,7 +308,7 @@ dsh plugin update dsh-radar-board
 
 # 卸载
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.16</code> 锁定版本。</p>
+        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.17</code> 锁定版本。</p>
       </div>
       <div>
         <ol class="steps">
@@ -354,12 +354,12 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
+      <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams 兼容修复</strong>：DSH 0.4+ 移除了旧的 <code>workspace.path</code>，旧版 AgentTeams 的状态路由因此报错，指挥视图只显示「Could not read team status · HTTP 400」。现在 AgentTeams 路由失败时，雷达会自动回退到本机只读兼容读取工作区 <code>.agent-teams</code> 状态，按同样结构投影团队、成员活动、任务依赖和未读数（邮箱只计数、不返回正文）；未安装 AgentTeams 时仍静默降级。</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>跨会话回答</strong>：顶部新增问答区，先用 DSH 会话索引（不可用时回退本地折叠）跨会话检索，再让当前 DSH 默认模型基于命中的有限摘录生成带编号引用的回答；引用和来源卡片可点击跳回原会话，模型不可用、超时或没有命中时会说明原因并保留已检索到的来源。支持取消与输入法组合输入，回答只保存在页面内存中，不写入任何会话。</span></li>
       <li><span class="ver">0.5.15</span><span class="txt"><strong>花费守门</strong>：按本机 DSH 价目表把每次运行的输入 / 输出 / 缓存读写折算成美元，未定价调用单列不混入估算；任务卡显示本次花费，顶部按工作区汇总「今日花费」并支持日预算与超预算标红，🔔 菜单可设「烧钱?」阈值，悬停花费芯片查看逐项明细。</span></li>
       <li><span class="ver">0.5.14</span><span class="txt"><strong>多代理指挥视图</strong>：新增只读 <code>/lineage</code> 路由输出父子会话谱系；面板顶部合并展示 AgentTeams 团队、成员状态、任务依赖「受阻 / 等待谁的哪一步」与子代理树，点击节点打开对应会话；AgentTeams 未安装时静默降级。</span></li>
       <li><span class="ver">0.5.13</span><span class="txt"><strong>跨窗提醒中心</strong>：🔔 菜单实时显示桌面通知权限并可一键请求，新增「窗口聚焦时也弹系统通知」、Dock / 任务栏应用角标与点击通知跳回会话；<strong>Webhook 远程推送</strong>：支持企业微信 / 飞书 / 钉钉官方机器人，同轮事件合并成一条群消息，勿扰 / 静音 / 优先级规则同样生效，Host 服务端转发且不记录密钥；<strong>每日摘要</strong>：每天一次推送昨日完成与当前待处理，仅送达成功后记为今日已推送，失败或次日会重试。</span></li>
       <li><span class="ver">0.5.12</span><span class="txt"><strong>接力队列</strong>：任务队列新增「接力步骤」：每行一个后续提示词，当前步跑完后自动把下一行发回同一会话继续执行，行内显示「接力 x/y」；中间步骤发送失败时点「重试」只会重发失败的那一步，不会重跑已完成的步骤。</span></li>
-      <li><span class="ver">0.5.11</span><span class="txt"><strong>跨会话统一开关</strong>：在任一会话打开 dsh-radar 后，切到别的会话右侧栏也会自动出现；在某个会话把它关掉，新的会话就不会再自动打开，直到再次点会话头部的 dsh-radar 按钮或从右侧栏引导页打开。界面名称统一为 dsh-radar。</span></li>
     </ul>
   </section>
 
@@ -426,11 +426,11 @@ dsh plugin remove dsh-radar-board</code></pre>
       <h1>dsh-radar<br />Every session, one board</h1>
       <p class="lead">Running several sessions at once? dsh-radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
       <div class="badges">
-        <span class="badge">v0.5.16</span>
+        <span class="badge">v0.5.17</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">40 test files + Playwright e2e</span>
+        <span class="badge">41 test files + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm downloads this month and all time (npm official API)">⬇ <b data-dl-month>—</b> downloads this month · <b data-dl-total>—</b> all time</a>
       </div>
       <div class="cta">
@@ -448,7 +448,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="dsh-radar overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
-      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.16).</figcaption>
+      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.17).</figcaption>
     </figure>
   </section>
 
@@ -489,7 +489,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <div class="feature new">
         <div class="ic">🧭</div>
         <h3>Multi-agent command view<span class="new-pill">v0.5.14</span></h3>
-        <p>A command view at the top of the panel reads AgentTeams' teams, members, tasks and blocked bottleneck at a glance, showing which task is waiting on whose step; a member whose task is held up by a dependency gets a "Waiting on dependency" tag. Subagent sessions are folded into one parent/child lineage; click a captain, member or subagent node to open its session. It degrades silently when the plugin is absent or one source fails.</p>
+        <p>A command view at the top of the panel reads AgentTeams' teams, members, tasks and blocked bottleneck at a glance, showing which task is waiting on whose step; a member whose task is held up by a dependency gets a "Waiting on dependency" tag. Subagent sessions are folded into one parent/child lineage; click a captain, member or subagent node to open its session. It degrades silently when the plugin is absent or one source fails. Since v0.5.17, if AgentTeams' own state route fails on a newer DSH host, the command view automatically uses a local read-only compatibility reader so teams, members and tasks still appear.</p>
       </div>
       <div class="feature new">
         <div class="ic">📮</div>
@@ -580,7 +580,7 @@ dsh plugin update dsh-radar-board
 
 # uninstall
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.16</code> if you like.</p>
+        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.17</code> if you like.</p>
       </div>
       <div>
         <ol class="steps">
@@ -626,12 +626,12 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
+      <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams compatibility fix</strong>: DSH 0.4+ removed the old <code>workspace.path</code>, so AgentTeams' state route failed and the command view only showed "Could not read team status · HTTP 400". When that route fails, radar now falls back to a local read-only compatibility reader of the workspace's <code>.agent-teams</code> state, projecting teams, member activity, task dependencies and unread counts in the same shape (mailboxes contribute counts only, never message bodies). It still degrades silently when AgentTeams is not installed.</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>Cross-session answers</strong>: a new ask section at the top searches across sessions with DSH's session index (falling back to locally folded sessions when unavailable), then sends the bounded matching excerpts to the current DSH default model for a grounded answer with numbered citations. Citations and source cards jump back to the original session; missing sources, no default model, timeouts or failures explain why while keeping retrieved sources. IME composition and cancellation are handled, answers live only in page memory, and no session is written.</span></li>
       <li><span class="ver">0.5.15</span><span class="txt"><strong>Spend guard</strong>: converts each run's input / output / cache reads and writes to USD using a built-in price book, listing unpriced calls separately instead of folding them into the estimate. Cards show run cost, the top bar sums "Today's spend" by workspace with optional daily budgets and red over-budget chips; the 🔔 menu sets a "Burning?" threshold and hovering a cost chip reveals the itemised breakdown.</span></li>
       <li><span class="ver">0.5.14</span><span class="txt"><strong>Multi-agent command view</strong>: a read-only <code>/lineage</code> route exposes parent/child sessions; the top of the panel merges AgentTeams teams, member states, task dependency "blocked / waiting on whose step" and a subagent tree, with click-to-open on every node; it stays silent when AgentTeams is not installed.</span></li>
       <li><span class="ver">0.5.13</span><span class="txt"><strong>Cross-window reminder centre</strong>: the 🔔 menu shows live desktop-notification permission and can request it; adds "notify even while focused", Dock / taskbar app badges and click-to-session; <strong>Webhook push</strong>: WeCom / Feishu / DingTalk official bots, same-round events merged into one group message, with DND / mute / priority rules applied and Host-side forwarding that never logs the URL or key; <strong>Daily digest</strong>: once-a-day finished-yesterday and pending-now summary, marked sent today only on success and retried after failure or the next day.</span></li>
       <li><span class="ver">0.5.12</span><span class="txt"><strong>Relay queue</strong>: the task queue gains "Relay steps": one follow-up prompt per line, sent back to the same session automatically when the previous step finishes, with a "Relay x/y" chip on the row. If a middle step fails to send, Retry resends only that failed step, never a finished one.</span></li>
-      <li><span class="ver">0.5.11</span><span class="txt"><strong>One on/off memory across sessions</strong>: turn the board on in any session and it appears in other sessions' right sidebar too; close it once and new sessions stay clean until you open it again from the header button or the Sidebar guide page. UI labels now consistently read dsh-radar.</span></li>
     </ul>
   </section>
 
