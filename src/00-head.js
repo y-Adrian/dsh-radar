@@ -19,6 +19,11 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useEffect, useMemo, useRef, useState } = React
+    // Optional on purpose: unit-test shims only provide React. In the app this
+    // lets the alerts menu portal out of the right Sidebar's clipping layer.
+    let ReactDOM = null
+    try { ReactDOM = require('react-dom') } catch {}
+    const createPortal = ReactDOM !== null && typeof ReactDOM.createPortal === 'function' ? ReactDOM.createPortal : null
 
     const NS = 'radar.board'
     const PANEL_ID = 'radar'
@@ -27,6 +32,8 @@ window.__ModuleLoader__.load({
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
     const RADAR_VERSION = '__RADAR_VERSION__'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
+    // Email-first feedback channel: GitHub is not reliably reachable from mainland China.
+    const FEEDBACK_EMAIL = 'dsh_radar@163.com'
 
     const SIDEBAR_TAB_ID = 'radar'
     const SIDEBAR_TAB_KIND = 'radar'

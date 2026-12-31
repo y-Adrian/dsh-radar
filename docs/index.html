@@ -154,11 +154,11 @@
       <h1>dsh-radar，<br />看住所有会话</h1>
       <p class="lead">同时开着好几个会话，dsh-radar 把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
       <div class="badges">
-      <span class="badge">v0.5.17</span>
+      <span class="badge">v0.5.18</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">41 个测试文件 + Playwright e2e</span>
+        <span class="badge">43 个测试文件 + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm 本月与累计下载量（来自 npm 官方接口）">⬇ 本月下载 <b data-dl-month>—</b> · 累计 <b data-dl-total>—</b></a>
       </div>
       <div class="cta">
@@ -176,7 +176,7 @@
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="dsh-radar 总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
-      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.17）。</figcaption>
+      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.18）。</figcaption>
     </figure>
   </section>
 
@@ -239,6 +239,11 @@
         <h3>跨会话回答<span class="new-pill">v0.5.16</span></h3>
         <p>在顶部「问所有会话」直接用自然语言跨会话提问：先用 DSH 会话索引检索，索引不可用时回退到本地折叠的会话，再让当前 DSH 默认模型基于命中的有限摘录生成带 <code>[n]</code> 引用的回答；引用与来源卡片都能点击跳回原会话。没有命中、未配置默认模型、超时或失败时都会直接说明原因，并保留已检索到的来源。</p>
       </div>
+      <div class="feature new">
+        <div class="ic">✉️</div>
+        <h3>邮件反馈渠道<span class="new-pill">v0.5.18</span></h3>
+        <p>面板底部直接显示反馈邮箱 <code>dsh_radar@163.com</code>。点「报告 Bug · 功能建议」打开反馈弹窗，可切换问题 / 建议、填写内容与可选联系方式，并选择是否附带运行信息（仅版本、浏览器 / 系统和视口，不读取或上传会话内容）；一键用邮件发送或复制反馈内容。GitHub Issue 表单继续作为备用入口保留。</p>
+      </div>
       <div class="feature">
         <div class="ic">🗂</div>
         <h3>工作区过滤与台账导出</h3>
@@ -252,7 +257,7 @@
       <div class="feature new">
         <div class="ic">🛎️</div>
         <h3>跨窗提醒中心<span class="new-pill">v0.5.13</span></h3>
-        <p>🔔 菜单实时显示桌面通知权限状态（未开启 / 已允许 / 被浏览器拦截 / 不支持），可一键请求或重新请求；新增「窗口聚焦时也弹系统通知」开关，支持 Dock / 任务栏应用角标（不支持时退回标题角标 <code>⚠N</code>），点击通知跳回对应会话。</p>
+        <p>🔔 菜单实时显示桌面通知权限状态（未开启 / 已允许 / 被浏览器拦截 / 不支持），可一键请求或重新请求；新增「窗口聚焦时也弹系统通知」开关，支持 Dock / 任务栏应用角标（不支持时退回标题角标 <code>⚠N</code>），点击通知跳回对应会话。菜单会自动适配窄侧栏与视口边界，底部按钮不再被截断。</p>
       </div>
       <div class="feature new">
         <div class="ic">📡</div>
@@ -308,7 +313,7 @@ dsh plugin update dsh-radar-board
 
 # 卸载
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.17</code> 锁定版本。</p>
+        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.18</code> 锁定版本。</p>
       </div>
       <div>
         <ol class="steps">
@@ -354,6 +359,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
+      <li><span class="ver">0.5.18</span><span class="txt"><strong>邮件反馈渠道</strong>：面板底部直接显示 <code>dsh_radar@163.com</code>，反馈弹窗支持问题 / 建议切换、可选联系方式与运行信息（不含会话内容），可一键用邮件发送或复制内容；<strong>提醒菜单窄栏适配</strong>：🔔 菜单自动适配侧栏与视口边界，窄侧栏下不再截断底部按钮，空间不足时可向上翻转或内部滚动。中英文界面与文档同步更新。</span></li>
       <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams 兼容修复</strong>：DSH 0.4+ 移除了旧的 <code>workspace.path</code>，旧版 AgentTeams 的状态路由因此报错，指挥视图只显示「Could not read team status · HTTP 400」。现在 AgentTeams 路由失败时，雷达会自动回退到本机只读兼容读取工作区 <code>.agent-teams</code> 状态，按同样结构投影团队、成员活动、任务依赖和未读数（邮箱只计数、不返回正文）；未安装 AgentTeams 时仍静默降级。</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>跨会话回答</strong>：顶部新增问答区，先用 DSH 会话索引（不可用时回退本地折叠）跨会话检索，再让当前 DSH 默认模型基于命中的有限摘录生成带编号引用的回答；引用和来源卡片可点击跳回原会话，模型不可用、超时或没有命中时会说明原因并保留已检索到的来源。支持取消与输入法组合输入，回答只保存在页面内存中，不写入任何会话。</span></li>
       <li><span class="ver">0.5.15</span><span class="txt"><strong>花费守门</strong>：按本机 DSH 价目表把每次运行的输入 / 输出 / 缓存读写折算成美元，未定价调用单列不混入估算；任务卡显示本次花费，顶部按工作区汇总「今日花费」并支持日预算与超预算标红，🔔 菜单可设「烧钱?」阈值，悬停花费芯片查看逐项明细。</span></li>
@@ -397,13 +403,13 @@ dsh plugin remove dsh-radar-board</code></pre>
 
   <section class="block" id="feedback-zh">
     <h2>反馈与贡献</h2>
-    <p class="sub">遇到 bug、界面不好用，或者想要新功能——直接开一个 issue，中英文都欢迎。带上截图和版本号（面板左下角）能让我们更快定位。</p>
+    <p class="sub">遇到 bug、界面不好用，或者想要新功能——<strong>国内用户优先发邮件</strong>，不用登录 GitHub。反馈邮箱：<a href="mailto:dsh_radar@163.com"><strong>dsh_radar@163.com</strong></a>。中英文都欢迎；带上截图和版本号（面板左下角，或反馈弹窗里复制）能让我们更快定位。</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 报告 Bug</a>
-      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 功能建议</a>
-      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues" target="_blank" rel="noopener">查看所有 Issue</a>
+      <a class="btn primary" href="mailto:dsh_radar@163.com?subject=dsh-radar%20%E4%BD%BF%E7%94%A8%E5%8F%8D%E9%A6%88">📮 发邮件反馈</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 GitHub 报告 Bug</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 GitHub 功能建议</a>
     </div>
-    <p class="note">Issue 表单会自动要求填写插件版本、DSH 版本与系统环境，并预留截图/日志栏；dsh-radar 面板底部也有「报告 Bug · 功能建议」链接，点开会自动带上当前插件版本。</p>
+    <p class="note">dsh-radar 面板底部也直接显示反馈邮箱；点「报告 Bug · 功能建议」会打开反馈弹窗，可填写内容与可选联系方式，并选择是否附带运行信息（仅插件 / DSH 版本、浏览器语言、系统和视口，不会读取或上传任何会话内容），再一键用邮件发送或复制反馈内容。习惯 GitHub 的开发者仍可使用上方两个 Issue 表单，表单会要求填写插件版本、DSH 版本与系统环境，并预留截图 / 日志栏。</p>
   </section>
 
   <div class="lang-foot">
@@ -411,7 +417,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <a href="https://www.npmjs.com/package/dsh-radar-board">npm</a>
     <a href="https://github.com/y-Adrian/dsh-radar/blob/main/README.md">中文 README</a>
     <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">更新日志</a>
-    <a href="https://github.com/y-Adrian/dsh-radar/issues">反馈问题</a>
+    <a href="mailto:dsh_radar@163.com">反馈邮箱</a>
     <span class="spacer"></span>
     <span>MIT License · y-Adrian</span>
   </div>
@@ -426,11 +432,11 @@ dsh plugin remove dsh-radar-board</code></pre>
       <h1>dsh-radar<br />Every session, one board</h1>
       <p class="lead">Running several sessions at once? dsh-radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
       <div class="badges">
-        <span class="badge">v0.5.17</span>
+        <span class="badge">v0.5.18</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">41 test files + Playwright e2e</span>
+        <span class="badge">43 test files + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm downloads this month and all time (npm official API)">⬇ <b data-dl-month>—</b> downloads this month · <b data-dl-total>—</b> all time</a>
       </div>
       <div class="cta">
@@ -448,7 +454,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="dsh-radar overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
-      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.17).</figcaption>
+      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.18).</figcaption>
     </figure>
   </section>
 
@@ -511,6 +517,11 @@ dsh plugin remove dsh-radar-board</code></pre>
         <h3>Cross-session answers<span class="new-pill">v0.5.16</span></h3>
         <p>Ask a natural-language question across sessions from "Ask all sessions" at the top: DSH's session index is searched first (falling back to locally folded sessions when the index is unavailable), then the current DSH default model writes a grounded answer with <code>[n]</code> citations from the bounded matching excerpts. Citations and source cards open the original session; missing sources, no default model, timeouts or failures are explained in place while retrieved sources are kept.</p>
       </div>
+      <div class="feature new">
+        <div class="ic">✉️</div>
+        <h3>Email feedback<span class="new-pill">v0.5.18</span></h3>
+        <p>The board footer shows the feedback email <code>dsh_radar@163.com</code>. "Report a bug" and "Suggest a feature" open a bilingual feedback dialog where you can switch between bug and idea, write a message, optionally leave a contact, and choose whether to include diagnostics (versions, browser / OS and viewport only — no session content). Send it with your mail app in one click or copy the feedback; GitHub issue forms remain available as a secondary route.</p>
+      </div>
       <div class="feature">
         <div class="ic">🗂</div>
         <h3>Workspace filters and Markdown ledger</h3>
@@ -524,7 +535,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <div class="feature new">
         <div class="ic">🛎️</div>
         <h3>Cross-window reminder centre<span class="new-pill">v0.5.13</span></h3>
-        <p>The 🔔 menu shows the live desktop-notification permission state (not enabled / allowed / blocked by the browser / unsupported) with one click to request or re-request it. A "notify even while the window is focused" switch covers other tabs or apps, the Badging API sets a Dock / taskbar app badge (falling back to the <code>⚠N</code> title badge), and clicking a notification jumps back to its session.</p>
+        <p>The 🔔 menu shows the live desktop-notification permission state (not enabled / allowed / blocked by the browser / unsupported) with one click to request or re-request it. A "notify even while the window is focused" switch covers other tabs or apps, the Badging API sets a Dock / taskbar app badge (falling back to the <code>⚠N</code> title badge), and clicking a notification jumps back to its session. The menu also stays inside the sidebar and viewport, so its bottom buttons are no longer clipped in narrow sidebars.</p>
       </div>
       <div class="feature new">
         <div class="ic">📡</div>
@@ -580,7 +591,7 @@ dsh plugin update dsh-radar-board
 
 # uninstall
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.17</code> if you like.</p>
+        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.18</code> if you like.</p>
       </div>
       <div>
         <ol class="steps">
@@ -626,6 +637,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
+      <li><span class="ver">0.5.18</span><span class="txt"><strong>Email feedback</strong>: the board footer now shows <code>dsh_radar@163.com</code>, and the feedback dialog supports bug / idea switching, an optional contact and optional diagnostics (never session content), with one-click email or copy; <strong>narrow-sidebar reminder menu</strong>: the 🔔 menu now clamps to the sidebar and viewport, flips upward or scrolls internally when space is tight, and no longer clips its bottom buttons. Both Chinese and English UI and docs are updated.</span></li>
       <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams compatibility fix</strong>: DSH 0.4+ removed the old <code>workspace.path</code>, so AgentTeams' state route failed and the command view only showed "Could not read team status · HTTP 400". When that route fails, radar now falls back to a local read-only compatibility reader of the workspace's <code>.agent-teams</code> state, projecting teams, member activity, task dependencies and unread counts in the same shape (mailboxes contribute counts only, never message bodies). It still degrades silently when AgentTeams is not installed.</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>Cross-session answers</strong>: a new ask section at the top searches across sessions with DSH's session index (falling back to locally folded sessions when unavailable), then sends the bounded matching excerpts to the current DSH default model for a grounded answer with numbered citations. Citations and source cards jump back to the original session; missing sources, no default model, timeouts or failures explain why while keeping retrieved sources. IME composition and cancellation are handled, answers live only in page memory, and no session is written.</span></li>
       <li><span class="ver">0.5.15</span><span class="txt"><strong>Spend guard</strong>: converts each run's input / output / cache reads and writes to USD using a built-in price book, listing unpriced calls separately instead of folding them into the estimate. Cards show run cost, the top bar sums "Today's spend" by workspace with optional daily budgets and red over-budget chips; the 🔔 menu sets a "Burning?" threshold and hovering a cost chip reveals the itemised breakdown.</span></li>
@@ -669,13 +681,13 @@ dsh plugin remove dsh-radar-board</code></pre>
 
   <section class="block" id="feedback-en">
     <h2>Feedback &amp; contributing</h2>
-    <p class="sub">Found a bug, found something awkward, or want a new feature? Open an issue — English and Chinese are both welcome. A screenshot and the version number (bottom-left of the panel) help us track it down faster.</p>
+    <p class="sub">Found a bug, found something awkward, or want a new feature? <strong>Email is the primary route</strong> — no GitHub account needed. Feedback email: <a href="mailto:dsh_radar@163.com"><strong>dsh_radar@163.com</strong></a>. English and Chinese are both welcome; a screenshot and the version number (bottom-left of the panel, or copied from the feedback dialog) help us track it down faster.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 Report a bug</a>
-      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 Suggest a feature</a>
-      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues" target="_blank" rel="noopener">Browse all issues</a>
+      <a class="btn primary" href="mailto:dsh_radar@163.com?subject=dsh-radar%20feedback">📮 Email feedback</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 Report a bug on GitHub</a>
+      <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 Suggest a feature on GitHub</a>
     </div>
-    <p class="note">The issue forms ask for your plugin version, DSH version and environment, and leave room for screenshots and logs. The board footer also has "Report a bug · Suggest a feature" links that prefill the current plugin version.</p>
+    <p class="note">The dsh-radar board footer shows the feedback email directly. "Report a bug" and "Suggest a feature" open an in-plugin feedback dialog where you can write your message, optionally leave a contact, and choose whether to include diagnostics (only the plugin/DSH versions, browser language, OS/browser and viewport — no session content is ever read or uploaded), then send it with one click via email or copy the feedback. Developers who prefer GitHub can still use the two issue forms above; they ask for plugin version, DSH version and environment, and leave room for screenshots and logs.</p>
   </section>
 
   <div class="lang-foot">
@@ -683,7 +695,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <a href="https://www.npmjs.com/package/dsh-radar-board">npm</a>
     <a href="https://github.com/y-Adrian/dsh-radar/blob/main/README.en.md">English README</a>
     <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">Changelog</a>
-    <a href="https://github.com/y-Adrian/dsh-radar/issues">Issues</a>
+    <a href="mailto:dsh_radar@163.com">Feedback email</a>
     <span class="spacer"></span>
     <span>MIT License · y-Adrian</span>
   </div>

@@ -1,6 +1,6 @@
 {
   "name": "dsh-radar-board",
-  "version": "0.5.17",
+  "version": "0.5.18",
   "type": "module",
   "description": "Cross-session dispatch board: ready queue with priority, session summaries, outline index, and pending-approval alerts.",
   "exports": {
@@ -71,7 +71,8 @@
   },
   "homepage": "https://y-adrian.github.io/dsh-radar/",
   "bugs": {
-    "url": "https://github.com/y-Adrian/dsh-radar/issues"
+    "url": "https://github.com/y-Adrian/dsh-radar/issues",
+    "email": "dsh_radar@163.com"
   },
   "author": {
     "name": "adrian-tobar"

@@ -74,15 +74,22 @@ for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
 }
 
 // 4c. Feedback entry points: the website links to both issue forms and the board footer ships them.
+const FEEDBACK_EMAIL = 'dsh_radar@163.com'
 for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
   ok(part.includes('issues/new?template=bug_report.yml'), `${name} panel does not link the bug report form`)
   ok(part.includes('issues/new?template=feature_request.yml'), `${name} panel does not link the feature request form`)
+  ok(part.includes(`mailto:${FEEDBACK_EMAIL}`), `${name} panel does not link the feedback email`)
+  ok(part.includes(FEEDBACK_EMAIL), `${name} panel does not show the feedback email`)
 }
 for (const f of ['bug_report.yml', 'feature_request.yml', 'config.yml']) {
   ok(fs.existsSync(path.join(root, '.github/ISSUE_TEMPLATE', f)), `.github/ISSUE_TEMPLATE/${f} is missing`)
 }
 const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
 ok(client.includes('issues/new') && client.includes('template=bug_report.yml') && client.includes('template=feature_request.yml'), 'client.js lacks the footer feedback links')
+ok(client.includes(FEEDBACK_EMAIL) && client.includes('mailto:'), 'client.js lacks the feedback email channel')
+for (const f of ['docs/plugin-details.zh.md', 'docs/plugin-details.md']) {
+  ok(fs.readFileSync(path.join(root, f), 'utf8').includes(FEEDBACK_EMAIL), `${f} does not mention the feedback email`)
+}
 ok(!client.includes('__RADAR_VERSION__'), 'client.js still contains the __RADAR_VERSION__ placeholder')
 
 // 4d. Motion: progress bar, reveal observer, smooth section settle, reduced-motion fallback.

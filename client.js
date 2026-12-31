@@ -19,14 +19,21 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useEffect, useMemo, useRef, useState } = React
+    // Optional on purpose: unit-test shims only provide React. In the app this
+    // lets the alerts menu portal out of the right Sidebar's clipping layer.
+    let ReactDOM = null
+    try { ReactDOM = require('react-dom') } catch {}
+    const createPortal = ReactDOM !== null && typeof ReactDOM.createPortal === 'function' ? ReactDOM.createPortal : null
 
     const NS = 'radar.board'
     const PANEL_ID = 'radar'
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.17'
+    const RADAR_VERSION = '0.5.18'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
+    // Email-first feedback channel: GitHub is not reliably reachable from mainland China.
+    const FEEDBACK_EMAIL = 'dsh_radar@163.com'
 
     const SIDEBAR_TAB_ID = 'radar'
     const SIDEBAR_TAB_KIND = 'radar'
@@ -333,6 +340,38 @@ window.__ModuleLoader__.load({
         keysHint: '快捷键：j/k 选择，Enter 打开，/ 搜索，Esc 取消',
         feedbackBug: '报告 Bug',
         feedbackIdea: '功能建议',
+        feedbackTitle: '反馈与建议',
+        feedbackIntro: '把问题或建议发到下面的邮箱；也可以先填写内容，复制后通过微信、QQ 或其他渠道发送。',
+        feedbackKindBug: '问题反馈',
+        feedbackKindIdea: '功能建议',
+        feedbackDescriptionLabel: '反馈内容',
+        feedbackPlaceholderBug: '请描述遇到的问题、复现步骤和期望结果…',
+        feedbackPlaceholderIdea: '请描述希望增加或改进的功能，以及使用场景…',
+        feedbackContactLabel: '联系方式（可选）',
+        feedbackContactField: '联系方式',
+        feedbackContactPlaceholder: '邮箱 / 微信 / QQ，方便回复你',
+        feedbackDiagnostics: '附带运行信息',
+        feedbackDiagnosticsHint: '只附带插件版本、DSH 版本、浏览器 / 系统和视口信息，不会读取或上传任何会话内容。',
+        feedbackDiagPlugin: '插件版本',
+        feedbackDiagDsh: 'DSH 版本',
+        feedbackDiagLocale: '浏览器语言',
+        feedbackDiagPlatform: '浏览器 / 系统',
+        feedbackDiagViewport: '视口',
+        feedbackCopy: '复制反馈内容',
+        feedbackCopied: '已复制，可粘贴到邮件中',
+        feedbackCopyFailed: '复制失败，请手动选择文本复制',
+        feedbackCopyEmail: '复制邮箱',
+        feedbackEmailCopied: '已复制邮箱',
+        feedbackSendEmail: '用邮件发送',
+        feedbackEmailLabel: '反馈邮箱',
+        feedbackSubjectBug: 'dsh-radar 问题反馈 v{version}',
+        feedbackSubjectIdea: 'dsh-radar 功能建议 v{version}',
+        feedbackGithubHint: '国际用户或习惯 GitHub 的开发者也可以：',
+        feedbackGithubBug: 'GitHub Bug 表单',
+        feedbackGithubIdea: 'GitHub 建议表单',
+        feedbackClose: '关闭反馈',
+        feedbackEmptyHint: '先写下反馈内容，即可复制或发送邮件。',
+        feedbackMailHint: '点击“用邮件发送”会打开系统默认邮件客户端；若未配置邮件客户端，可复制反馈内容后发到上面的邮箱。',
         schedHint: '顺序按 CFS 虚拟运行时间：跑得越久越靠后，高优先级增长更慢，新建会话从最小 vruntime 起步；等待中的会话不累积虚拟时间。优先级色点左起最高、右至最低。',
         kanbanDoing: '进行中',
         kanbanReview: '待你处理',
@@ -687,6 +726,38 @@ window.__ModuleLoader__.load({
         keysHint: 'Keys: j/k select, Enter open, / search, Esc clear',
         feedbackBug: 'Report a bug',
         feedbackIdea: 'Suggest a feature',
+        feedbackTitle: 'Feedback & suggestions',
+        feedbackIntro: 'Email your bug report or idea to the address below, or write it here and copy it to send however you like.',
+        feedbackKindBug: 'Bug report',
+        feedbackKindIdea: 'Feature idea',
+        feedbackDescriptionLabel: 'Details',
+        feedbackPlaceholderBug: 'What went wrong? Include the steps to reproduce and what you expected…',
+        feedbackPlaceholderIdea: 'What would you like to add or improve, and what is your use case?',
+        feedbackContactLabel: 'Contact (optional)',
+        feedbackContactField: 'Contact',
+        feedbackContactPlaceholder: 'Email / WeChat / QQ, so we can follow up',
+        feedbackDiagnostics: 'Include diagnostics',
+        feedbackDiagnosticsHint: 'Only the plugin version, DSH version, browser/OS and viewport are included. No session content is ever read or uploaded.',
+        feedbackDiagPlugin: 'Plugin version',
+        feedbackDiagDsh: 'DSH version',
+        feedbackDiagLocale: 'Browser language',
+        feedbackDiagPlatform: 'Browser / OS',
+        feedbackDiagViewport: 'Viewport',
+        feedbackCopy: 'Copy feedback',
+        feedbackCopied: 'Copied — paste it into your email',
+        feedbackCopyFailed: 'Copy failed — please select and copy the text manually',
+        feedbackCopyEmail: 'Copy email',
+        feedbackEmailCopied: 'Email copied',
+        feedbackSendEmail: 'Send via email',
+        feedbackEmailLabel: 'Feedback email',
+        feedbackSubjectBug: 'dsh-radar bug report v{version}',
+        feedbackSubjectIdea: 'dsh-radar feature idea v{version}',
+        feedbackGithubHint: 'International users or GitHub contributors can also use:',
+        feedbackGithubBug: 'GitHub bug form',
+        feedbackGithubIdea: 'GitHub idea form',
+        feedbackClose: 'Close feedback',
+        feedbackEmptyHint: 'Write your feedback first, then copy it or send it by email.',
+        feedbackMailHint: '“Send via email” opens your default mail app. If none is configured, copy the feedback and send it to the address above.',
         schedHint: 'Ordered by CFS virtual run time: the longer it ran the later it sorts, higher priority accrues slower, and a new session starts at the smallest vruntime; waiting sessions accrue nothing. Priority dots read highest (left) to lowest (right).',
         kanbanDoing: 'Doing',
         kanbanReview: 'Needs you',
@@ -1341,6 +1412,54 @@ function formatRunTime(ms) {
       } catch {}
     }
 
+    const ALERTS_MENU_GAP = 8
+    const ALERTS_MENU_OFFSET = 6
+    const ALERTS_MENU_MAX_WIDTH = 320
+    const ALERTS_MENU_MAX_HEIGHT = 680
+
+    /**
+     * Place the alerts menu in viewport coordinates. The right Sidebar can be
+     * narrower than a desktop window, so a 100vw-based width still lets a fixed
+     * 320px panel hang off the pane and get clipped. Clamp to the radar pane
+     * horizontally and to whichever side of the bell has more room vertically.
+     */
+    function alertsMenuLayout(anchor, pane, viewportWidth, viewportHeight) {
+      const vw = typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1280
+      const vh = typeof viewportHeight === 'number' && Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 720
+      const numberOf = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
+      const rect = anchor !== null && typeof anchor === 'object' ? anchor : {}
+      const box = pane !== null && typeof pane === 'object' ? pane : {}
+      const hasPane = typeof box.left === 'number' && Number.isFinite(box.left) &&
+        typeof box.right === 'number' && Number.isFinite(box.right) && box.right > box.left
+      let paneLeft = 0
+      let paneRight = vw
+      if (hasPane) {
+        const left = Math.max(0, Math.min(vw, box.left))
+        const right = Math.max(0, Math.min(vw, box.right))
+        if (right > left) {
+          paneLeft = left
+          paneRight = right
+        }
+      }
+      const innerLeft = paneLeft + ALERTS_MENU_GAP
+      const innerRight = paneRight - ALERTS_MENU_GAP
+      const width = Math.max(0, Math.min(ALERTS_MENU_MAX_WIDTH, innerRight - innerLeft))
+      const anchorRight = numberOf(rect.right, vw - ALERTS_MENU_GAP)
+      const anchorEdge = Math.min(innerRight, Math.max(innerLeft, anchorRight))
+      const left = Math.max(innerLeft, Math.min(anchorEdge - width, innerRight - width))
+      const anchorTop = numberOf(rect.top, ALERTS_MENU_GAP)
+      const anchorBottom = numberOf(rect.bottom, anchorTop)
+      const belowTop = anchorBottom + ALERTS_MENU_OFFSET
+      const aboveBottom = anchorTop - ALERTS_MENU_OFFSET
+      const belowSpace = Math.max(0, vh - ALERTS_MENU_GAP - belowTop)
+      const aboveSpace = Math.max(0, aboveBottom - ALERTS_MENU_GAP)
+      const placeAbove = belowSpace < 220 && aboveSpace > belowSpace
+      const maxHeight = Math.min(ALERTS_MENU_MAX_HEIGHT, placeAbove ? aboveSpace : belowSpace)
+      return placeAbove
+        ? { left, width, top: null, bottom: Math.max(ALERTS_MENU_GAP, vh - aboveBottom), maxHeight }
+        : { left, width, top: belowTop, bottom: null, maxHeight }
+    }
+
     /* ---------------------------------------------------------------- */
     /* Kanban view (borrowed from Vibe Kanban's session board)          */
     /* ---------------------------------------------------------------- */
@@ -1909,6 +2028,231 @@ function formatRunTime(ms) {
         textDecoration: 'underline',
         cursor: 'pointer',
       },
+      feedbackLinkButton: {
+        border: 'none',
+        background: 'transparent',
+        padding: 0,
+        font: 'inherit',
+        color: 'var(--dsw-alias-label-secondary)',
+        textDecoration: 'underline',
+        cursor: 'pointer',
+      },
+      feedbackOverlay: {
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1200,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+        boxSizing: 'border-box',
+        background: 'rgba(15, 23, 42, 0.42)',
+      },
+      feedbackDialog: {
+        width: 'min(560px, 100%)',
+        maxHeight: 'calc(100vh - 32px)',
+        overflowY: 'auto',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        padding: '18px',
+        borderRadius: '14px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-primary)',
+        boxShadow: '0 18px 60px rgba(0, 0, 0, 0.28)',
+        fontSize: '13px',
+        lineHeight: 1.5,
+      },
+      feedbackHead: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '10px',
+      },
+      feedbackTitle: {
+        margin: 0,
+        fontSize: '16px',
+        fontWeight: 600,
+      },
+      feedbackClose: {
+        border: 'none',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontSize: '20px',
+        lineHeight: 1,
+        padding: '2px 6px',
+        borderRadius: '6px',
+        cursor: 'pointer',
+      },
+      feedbackIntro: {
+        margin: 0,
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      feedbackEmailRow: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '8px 10px',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+      },
+      feedbackEmailLabel: {
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      feedbackEmailLink: {
+        color: 'var(--dsw-alias-state-business-primary)',
+        fontWeight: 600,
+        textDecoration: 'none',
+      },
+      feedbackMiniButton: {
+        marginLeft: 'auto',
+        padding: '3px 8px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontFamily: 'inherit',
+        fontSize: '11px',
+        cursor: 'pointer',
+      },
+      feedbackKinds: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '6px',
+      },
+      feedbackKind: {
+        padding: '5px 10px',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontFamily: 'inherit',
+        fontSize: '12px',
+        cursor: 'pointer',
+      },
+      feedbackKindActive: {
+        border: '1px solid #4150B8',
+        color: '#4150B8',
+        background: 'rgba(65, 80, 184, 0.08)',
+        fontWeight: 600,
+      },
+      feedbackLabel: {
+        fontSize: '12px',
+        fontWeight: 600,
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      feedbackTextarea: {
+        width: '100%',
+        boxSizing: 'border-box',
+        minHeight: '96px',
+        resize: 'vertical',
+        padding: '8px 10px',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'inherit',
+        fontSize: '13px',
+        lineHeight: 1.5,
+      },
+      feedbackInput: {
+        width: '100%',
+        boxSizing: 'border-box',
+        padding: '6px 10px',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'inherit',
+        fontSize: '13px',
+      },
+      feedbackCheckRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        fontSize: '12px',
+        color: 'var(--dsw-alias-label-primary)',
+        cursor: 'pointer',
+      },
+      feedbackHint: {
+        fontSize: '11px',
+        lineHeight: 1.5,
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
+      feedbackDiagnosticsBox: {
+        margin: 0,
+        padding: '8px 10px',
+        maxHeight: '130px',
+        overflowY: 'auto',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+        fontSize: '11px',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-all',
+      },
+      feedbackActions: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '8px',
+        marginTop: '2px',
+      },
+      feedbackPrimary: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '7px 14px',
+        borderRadius: '8px',
+        border: '1px solid transparent',
+        background: 'var(--dsw-alias-state-business-primary)',
+        color: 'var(--dsw-alias-bg-base)',
+        fontFamily: 'inherit',
+        fontSize: '13px',
+        fontWeight: 600,
+        textDecoration: 'none',
+        cursor: 'pointer',
+      },
+      feedbackButton: {
+        padding: '7px 12px',
+        borderRadius: '8px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'inherit',
+        fontSize: '13px',
+        cursor: 'pointer',
+      },
+      feedbackDisabled: {
+        opacity: 0.45,
+        cursor: 'not-allowed',
+      },
+      feedbackStatus: {
+        fontSize: '12px',
+        color: '#1D7A3C',
+      },
+      feedbackError: {
+        fontSize: '12px',
+        color: '#B42318',
+      },
+      feedbackGithub: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '6px',
+        paddingTop: '8px',
+        borderTop: '1px solid var(--dsw-alias-border-l1)',
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-tertiary)',
+      },
       count: {
         fontSize: '11px',
         fontWeight: 500,
@@ -2176,15 +2520,12 @@ function formatRunTime(ms) {
       },
       alertsWrap: { position: 'relative', flex: '0 0 auto' },
       alertsMenu: {
-        position: 'absolute',
-        right: 0,
-        top: '26px',
-        zIndex: 60,
-        minWidth: '200px',
-        width: '320px',
-        maxWidth: 'calc(100vw - 16px)',
-        maxHeight: 'min(82vh, 680px)',
+        position: 'fixed',
+        zIndex: 1000,
+        boxSizing: 'border-box',
+        overscrollBehavior: 'contain',
         overflowY: 'auto',
+        overflowX: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         gap: '2px',
@@ -4479,6 +4820,19 @@ function formatRunTime(ms) {
 
     const pendingIn = rows => rows.filter(row => row.status !== undefined && pendingKind(row.status) !== undefined).length
 
+    function AlertsLayer(props) {
+      const node = h('div', {
+        ref: props.menuRef,
+        role: 'dialog',
+        'aria-label': props.label,
+        style: props.style,
+      }, props.children)
+      if (createPortal !== null && typeof document !== 'undefined' && document.body !== null && document.body !== undefined) {
+        return createPortal(node, document.body)
+      }
+      return node
+    }
+
     function BoardPage(props) {
       const { t, useSessions, useSessionStatus, openSession, sessionId } = props
       if (typeof useSessions !== 'function' || typeof useSessionStatus !== 'function') {
@@ -4984,6 +5338,7 @@ function formatRunTime(ms) {
 
       const [zoom, setZoom] = useState(loadZoom)
       const [alertsOpen, setAlertsOpen] = useState(false)
+      const [feedbackKind, setFeedbackKind] = useState('')
       const [selecting, setSelecting] = useState(false)
       const [picked, setPicked] = useState({})
       const [copied, setCopied] = useState(false)
@@ -4992,15 +5347,36 @@ function formatRunTime(ms) {
       const [approvalSound, setApprovalSound] = useState(approvalNotifyEnabled)
       const [stallMin, setStallMin] = useState(stallMinutes)
       const alertsRef = useRef(null)
+      const alertsMenuRef = useRef(null)
+      const pageRef = useRef(null)
+      const feedbackOpenRef = useRef(false)
+      const [, setAlertsRelayout] = useState(0)
       useEffect(() => {
         if (alertsOpen !== true || typeof document === 'undefined') return undefined
         const close = event => {
           const node = alertsRef.current
           if (node !== null && node !== undefined && typeof node.contains === 'function' && node.contains(event.target)) return
+          const menu = alertsMenuRef.current
+          if (menu !== null && menu !== undefined && typeof menu.contains === 'function' && menu.contains(event.target)) return
           setAlertsOpen(false)
         }
         document.addEventListener('mousedown', close)
         return () => document.removeEventListener('mousedown', close)
+      }, [alertsOpen])
+      useEffect(() => {
+        if (alertsOpen !== true || typeof window === 'undefined') return undefined
+        const bump = () => setAlertsRelayout(value => value + 1)
+        window.addEventListener('resize', bump)
+        let observer = null
+        if (typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(bump)
+          if (pageRef.current !== null && pageRef.current !== undefined) observer.observe(pageRef.current)
+          if (alertsRef.current !== null && alertsRef.current !== undefined) observer.observe(alertsRef.current)
+        }
+        return () => {
+          window.removeEventListener('resize', bump)
+          if (observer !== null) observer.disconnect()
+        }
       }, [alertsOpen])
       useEffect(() => {
         if (alertsOpen === true) setNotifyPermission(notificationPermissionOf())
@@ -5083,6 +5459,37 @@ function formatRunTime(ms) {
           : digestHasChannel
             ? t('alertsDigestPending')
             : t('alertsDigestNoChannel')
+      const alertsMenuStyle = (() => {
+        if (alertsOpen !== true) return S.alertsMenu
+        const win = typeof window !== 'undefined' ? window : null
+        const anchorNode = alertsRef.current
+        let anchorEl = anchorNode
+        if (anchorNode !== null && anchorNode !== undefined && typeof anchorNode.querySelector === 'function') {
+          const button = anchorNode.querySelector('button')
+          if (button !== null && button !== undefined) anchorEl = button
+        }
+        const anchorRect = anchorEl !== null && anchorEl !== undefined && typeof anchorEl.getBoundingClientRect === 'function'
+          ? anchorEl.getBoundingClientRect()
+          : null
+        const pageNode = pageRef.current
+        const pageRect = pageNode !== null && pageNode !== undefined && typeof pageNode.getBoundingClientRect === 'function'
+          ? pageNode.getBoundingClientRect()
+          : null
+        const box = alertsMenuLayout(
+          anchorRect,
+          pageRect,
+          win !== null ? win.innerWidth : undefined,
+          win !== null ? win.innerHeight : undefined,
+        )
+        return {
+          ...S.alertsMenu,
+          left: `${box.left}px`,
+          width: `${box.width}px`,
+          top: box.top === null ? 'auto' : `${box.top}px`,
+          bottom: box.bottom === null ? 'auto' : `${box.bottom}px`,
+          maxHeight: `${box.maxHeight}px`,
+        }
+      })()
 
       const header = h('div', { style: S.head },
         h('h2', { style: S.title }, t('title')),
@@ -5095,7 +5502,7 @@ function formatRunTime(ms) {
             'aria-expanded': alertsOpen === true ? 'true' : 'false',
             onClick: () => setAlertsOpen(open => open !== true),
           }, '🔔'),
-          alertsOpen === true ? h('div', { style: S.alertsMenu },
+          alertsOpen === true ? h(AlertsLayer, { menuRef: alertsMenuRef, label: t('alerts'), style: alertsMenuStyle },
           h('div', { style: S.alertsTitle }, t('alertsTitle')),
           h('div', { style: S.alertsTitle }, t('alertsPush')),
           h('div', { style: S.alertsInline },
@@ -5570,6 +5977,7 @@ function formatRunTime(ms) {
       const visibleIds = groups.reduce((all, group) => all.concat(group.items.map(row => row.id)), [])
       selectedRef.current = selectedId
       visibleRef.current = visibleIds
+      feedbackOpenRef.current = feedbackKind !== ''
       useEffect(() => {
         if (selectedId !== '' && visibleIds.indexOf(selectedId) === -1) setSelectedId('')
       }, [selectedId, visibleIds.join('|')])
@@ -5581,6 +5989,7 @@ function formatRunTime(ms) {
         }
         const handler = event => {
           if (event.metaKey === true || event.ctrlKey === true || event.altKey === true) return
+          if (feedbackOpenRef.current === true) return
           const ids = visibleRef.current
           if (event.key === '/' && inField(event.target) !== true) {
             event.preventDefault()
@@ -5857,19 +6266,35 @@ function formatRunTime(ms) {
           )),
         )
 
-      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
-      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
-
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
         h('div', { style: S.schedHint }, t('keysHint')),
         h('div', { style: S.footerMeta },
           h('span', null, `v${RADAR_VERSION}`),
           h('span', null, '·'),
-          h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackBug')),
+          h('span', null, t('feedbackEmailLabel')),
+          h('a', { href: `mailto:${FEEDBACK_EMAIL}`, style: S.feedbackLink }, FEEDBACK_EMAIL),
           h('span', null, '·'),
-          h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackIdea')),
+          h('button', {
+            type: 'button',
+            style: S.feedbackLinkButton,
+            onClick: () => setFeedbackKind('bug'),
+          }, t('feedbackBug')),
+          h('span', null, '·'),
+          h('button', {
+            type: 'button',
+            style: S.feedbackLinkButton,
+            onClick: () => setFeedbackKind('idea'),
+          }, t('feedbackIdea')),
         ),
+        feedbackKind === ''
+          ? null
+          : h(FeedbackDialog, {
+            t,
+            kind: feedbackKind,
+            onKind: setFeedbackKind,
+            onClose: () => setFeedbackKind(''),
+          }),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'
@@ -5923,8 +6348,307 @@ function formatRunTime(ms) {
 
       return h('div', {
         style: S.page,
+        ref: pageRef,
       }, header, bar, guardBar, h('div', { style: S.scroll, ref: scrollRef },
         h('div', { style: zoom === 1 ? null : { zoom } }, askSection, commandSection, queueSection, contentBlock, listSection)), footer)
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Feedback dialog: email-first, GitHub forms as a secondary route  */
+    /* ---------------------------------------------------------------- */
+
+    const FEEDBACK_COPY_MS = 1800
+
+    function feedbackMailto(subject, body, email) {
+      const to = typeof email === 'string' && email !== '' ? email : FEEDBACK_EMAIL
+      const normalized = String(body === undefined || body === null ? '' : body).replace(/\r?\n/g, '\r\n')
+      return `mailto:${to}?subject=${encodeURIComponent(String(subject === undefined || subject === null ? '' : subject))}&body=${encodeURIComponent(normalized)}`
+    }
+
+    function feedbackSubjectFor(kind, t, version) {
+      const key = kind === 'idea' ? 'feedbackSubjectIdea' : 'feedbackSubjectBug'
+      return String(t(key)).replace('{version}', String(version === undefined ? RADAR_VERSION : version))
+    }
+
+    function readFeedbackEnvironment() {
+      const nav = typeof navigator !== 'undefined' && navigator !== null ? navigator : null
+      const win = typeof window !== 'undefined' && window !== null ? window : null
+      let dshVersion = ''
+      try {
+        const boot = win !== null ? win.__DSH_BOOT__ : undefined
+        if (boot !== null && boot !== undefined && typeof boot === 'object') {
+          const candidates = [boot.version, boot.dshVersion, boot.appVersion, boot.meta && boot.meta.version]
+          for (const candidate of candidates) {
+            if (typeof candidate === 'string' && candidate !== '') {
+              dshVersion = candidate
+              break
+            }
+          }
+        }
+      } catch {
+        /* boot info is best-effort only */
+      }
+      let platform = ''
+      try {
+        if (nav !== null && typeof nav.userAgent === 'string') platform = nav.userAgent
+        if (nav !== null && typeof nav.platform === 'string' && nav.platform !== '' && platform.indexOf(nav.platform) === -1) {
+          platform = platform === '' ? nav.platform : `${platform} (${nav.platform})`
+        }
+      } catch {
+        /* navigator can be restricted in embedded views */
+      }
+      let viewport = ''
+      try {
+        if (win !== null && typeof win.innerWidth === 'number' && typeof win.innerHeight === 'number') {
+          viewport = `${win.innerWidth}\u00d7${win.innerHeight}`
+        }
+      } catch {
+        /* viewport is optional */
+      }
+      let language = ''
+      try {
+        language = nav !== null && typeof nav.language === 'string' ? nav.language : ''
+      } catch {
+        /* language is optional */
+      }
+      return { dshVersion, language, platform, viewport }
+    }
+
+    function feedbackDiagnosticsText(t, env) {
+      const info = env !== undefined && env !== null ? env : readFeedbackEnvironment()
+      const lines = [`${t('feedbackDiagPlugin')}: v${RADAR_VERSION}`]
+      if (info.dshVersion !== undefined && String(info.dshVersion) !== '') lines.push(`${t('feedbackDiagDsh')}: ${info.dshVersion}`)
+      if (info.language !== undefined && String(info.language) !== '') lines.push(`${t('feedbackDiagLocale')}: ${info.language}`)
+      if (info.platform !== undefined && String(info.platform) !== '') lines.push(`${t('feedbackDiagPlatform')}: ${info.platform}`)
+      if (info.viewport !== undefined && String(info.viewport) !== '') lines.push(`${t('feedbackDiagViewport')}: ${info.viewport}`)
+      return lines.join('\n')
+    }
+
+    function buildFeedbackBody(input) {
+      const source = input !== undefined && input !== null ? input : {}
+      const kind = source.kind === 'idea' ? 'idea' : 'bug'
+      const t = source.t
+      const lines = [`[${t(kind === 'idea' ? 'feedbackKindIdea' : 'feedbackKindBug')}]`]
+      const message = String(source.message === undefined || source.message === null ? '' : source.message).trim()
+      if (message !== '') lines.push('', message)
+      const contact = String(source.contact === undefined || source.contact === null ? '' : source.contact).trim()
+      if (contact !== '') lines.push('', `${t('feedbackContactField')}: ${contact}`)
+      if (source.includeDiagnostics !== false) {
+        const diagnostics = String(source.diagnostics === undefined || source.diagnostics === null ? '' : source.diagnostics)
+        if (diagnostics !== '') lines.push('', `--- ${t('feedbackDiagnostics')} ---`, diagnostics)
+      }
+      return lines.join('\n')
+    }
+
+    async function copyFeedbackText(text) {
+      try {
+        if (typeof navigator !== 'undefined' && navigator !== null && navigator.clipboard !== undefined && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text)
+          return true
+        }
+      } catch {
+        /* fall through to the legacy path below */
+      }
+      try {
+        if (typeof document !== 'undefined' && document !== null && document.body !== undefined && document.body !== null && typeof document.createElement === 'function') {
+          const area = document.createElement('textarea')
+          area.value = text
+          if (typeof area.setAttribute === 'function') area.setAttribute('readonly', '')
+          if (area.style !== undefined) {
+            area.style.position = 'fixed'
+            area.style.top = '-9999px'
+            area.style.opacity = '0'
+          }
+          document.body.appendChild(area)
+          if (typeof area.select === 'function') area.select()
+          const ok = typeof document.execCommand === 'function' && document.execCommand('copy') === true
+          document.body.removeChild(area)
+          if (ok) return true
+        }
+      } catch {
+        /* clipboard unavailable */
+      }
+      return false
+    }
+
+    function FeedbackDialog(props) {
+      const { t, onClose } = props
+      const activeKind = props.kind === 'idea' ? 'idea' : 'bug'
+      const [message, setMessage] = useState('')
+      const [contact, setContact] = useState('')
+      const [includeDiagnostics, setIncludeDiagnostics] = useState(true)
+      const [copied, setCopied] = useState('')
+      const [env] = useState(readFeedbackEnvironment)
+      const areaRef = useRef(null)
+      const timerRef = useRef(0)
+
+      const diagnostics = feedbackDiagnosticsText(t, env)
+      const subject = feedbackSubjectFor(activeKind, t, RADAR_VERSION)
+      const body = buildFeedbackBody({ kind: activeKind, message, contact, includeDiagnostics, diagnostics, t })
+      const mailto = feedbackMailto(subject, body)
+      const canSend = message.trim() !== ''
+      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+
+      useEffect(() => {
+        try {
+          if (areaRef.current !== null && typeof areaRef.current.focus === 'function') areaRef.current.focus()
+        } catch {
+          /* focus is best-effort */
+        }
+        const onKey = event => {
+          if (event !== null && event !== undefined && event.key === 'Escape') {
+            if (typeof event.stopPropagation === 'function') event.stopPropagation()
+            if (typeof onClose === 'function') onClose()
+          }
+        }
+        if (typeof window !== 'undefined' && window !== null && typeof window.addEventListener === 'function') window.addEventListener('keydown', onKey)
+        return () => {
+          if (typeof window !== 'undefined' && window !== null && typeof window.removeEventListener === 'function') window.removeEventListener('keydown', onKey)
+          if (timerRef.current !== 0) {
+            clearTimeout(timerRef.current)
+            timerRef.current = 0
+          }
+        }
+      }, [])
+
+      const copy = value => {
+        const finish = success => {
+          setCopied(success ? (value === FEEDBACK_EMAIL ? 'email' : 'body') : 'failed')
+          if (!success) {
+            try {
+              if (typeof window !== 'undefined' && window !== null && typeof window.prompt === 'function') window.prompt(t('feedbackCopy'), value)
+            } catch {
+              /* no prompt available */
+            }
+          }
+          if (timerRef.current !== 0) clearTimeout(timerRef.current)
+          timerRef.current = setTimeout(() => {
+            setCopied('')
+            timerRef.current = 0
+          }, FEEDBACK_COPY_MS)
+        }
+        copyFeedbackText(value).then(finish).catch(() => finish(false))
+      }
+
+      const switchKind = next => {
+        if (next === activeKind) return
+        setCopied('')
+        if (typeof props.onKind === 'function') props.onKind(next)
+      }
+
+      const node = h('div', {
+        style: S.feedbackOverlay,
+        onClick: () => {
+          if (typeof onClose === 'function') onClose()
+        },
+      },
+        h('div', {
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('feedbackTitle'),
+          'data-feedback-dialog': 'true',
+          'data-feedback-kind': activeKind,
+          style: S.feedbackDialog,
+          onClick: event => {
+            if (typeof event.stopPropagation === 'function') event.stopPropagation()
+          },
+        },
+          h('div', { style: S.feedbackHead },
+            h('h3', { style: S.feedbackTitle }, t('feedbackTitle')),
+            h('button', {
+              type: 'button',
+              style: S.feedbackClose,
+              title: t('feedbackClose'),
+              'aria-label': t('feedbackClose'),
+              onClick: onClose,
+            }, '\u00d7'),
+          ),
+          h('p', { style: S.feedbackIntro }, t('feedbackIntro')),
+          h('div', { style: S.feedbackEmailRow },
+            h('span', { style: S.feedbackEmailLabel }, t('feedbackEmailLabel')),
+            h('a', { href: `mailto:${FEEDBACK_EMAIL}`, style: S.feedbackEmailLink }, FEEDBACK_EMAIL),
+            h('button', {
+              type: 'button',
+              style: S.feedbackMiniButton,
+              onClick: () => copy(FEEDBACK_EMAIL),
+            }, t('feedbackCopyEmail')),
+          ),
+          h('div', { style: S.feedbackKinds, role: 'group', 'aria-label': t('feedbackTitle') },
+            h('button', {
+              type: 'button',
+              'aria-pressed': activeKind === 'bug' ? 'true' : 'false',
+              style: { ...S.feedbackKind, ...(activeKind === 'bug' ? S.feedbackKindActive : null) },
+              onClick: () => switchKind('bug'),
+            }, t('feedbackKindBug')),
+            h('button', {
+              type: 'button',
+              'aria-pressed': activeKind === 'idea' ? 'true' : 'false',
+              style: { ...S.feedbackKind, ...(activeKind === 'idea' ? S.feedbackKindActive : null) },
+              onClick: () => switchKind('idea'),
+            }, t('feedbackKindIdea')),
+          ),
+          h('div', { style: S.feedbackLabel }, t('feedbackDescriptionLabel')),
+          h('textarea', {
+            ref: areaRef,
+            rows: 5,
+            value: message,
+            placeholder: t(activeKind === 'idea' ? 'feedbackPlaceholderIdea' : 'feedbackPlaceholderBug'),
+            'aria-label': t('feedbackDescriptionLabel'),
+            style: S.feedbackTextarea,
+            onChange: event => {
+              setMessage(event.target.value)
+              if (copied !== '') setCopied('')
+            },
+          }),
+          h('div', { style: S.feedbackLabel }, t('feedbackContactLabel')),
+          h('input', {
+            type: 'text',
+            value: contact,
+            placeholder: t('feedbackContactPlaceholder'),
+            'aria-label': t('feedbackContactLabel'),
+            style: S.feedbackInput,
+            onChange: event => setContact(event.target.value),
+          }),
+          h('label', { style: S.feedbackCheckRow },
+            h('input', {
+              type: 'checkbox',
+              checked: includeDiagnostics,
+              onChange: event => setIncludeDiagnostics(event.target.checked === true),
+            }),
+            h('span', null, t('feedbackDiagnostics')),
+          ),
+          h('div', { style: S.feedbackHint }, t('feedbackDiagnosticsHint')),
+          includeDiagnostics ? h('pre', { style: S.feedbackDiagnosticsBox }, diagnostics) : null,
+          h('div', { style: S.feedbackActions },
+            canSend
+              ? h('a', { href: mailto, style: S.feedbackPrimary, title: t('feedbackMailHint') }, t('feedbackSendEmail'))
+              : h('span', { 'aria-disabled': 'true', style: { ...S.feedbackPrimary, ...S.feedbackDisabled } }, t('feedbackSendEmail')),
+            h('button', {
+              type: 'button',
+              disabled: !canSend,
+              style: { ...S.feedbackButton, ...(canSend ? null : S.feedbackDisabled) },
+              onClick: () => copy(body),
+            }, t('feedbackCopy')),
+          ),
+          copied === '' ? null : h('div', {
+            role: 'status',
+            style: copied === 'failed' ? S.feedbackError : S.feedbackStatus,
+          }, copied === 'body' ? t('feedbackCopied') : copied === 'email' ? t('feedbackEmailCopied') : t('feedbackCopyFailed')),
+          canSend ? null : h('div', { style: S.feedbackHint }, t('feedbackEmptyHint')),
+          h('div', { style: S.feedbackHint }, t('feedbackMailHint')),
+          h('div', { style: S.feedbackGithub },
+            h('span', null, t('feedbackGithubHint')),
+            h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),
+            h('span', null, '\u00b7'),
+            h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubIdea')),
+          ),
+        ),
+      )
+      if (createPortal !== null && typeof document !== 'undefined' && document !== null && document.body !== null && document.body !== undefined) {
+        return createPortal(node, document.body)
+      }
+      return node
     }
 
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }

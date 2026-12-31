@@ -32,6 +32,54 @@
       } catch {}
     }
 
+    const ALERTS_MENU_GAP = 8
+    const ALERTS_MENU_OFFSET = 6
+    const ALERTS_MENU_MAX_WIDTH = 320
+    const ALERTS_MENU_MAX_HEIGHT = 680
+
+    /**
+     * Place the alerts menu in viewport coordinates. The right Sidebar can be
+     * narrower than a desktop window, so a 100vw-based width still lets a fixed
+     * 320px panel hang off the pane and get clipped. Clamp to the radar pane
+     * horizontally and to whichever side of the bell has more room vertically.
+     */
+    function alertsMenuLayout(anchor, pane, viewportWidth, viewportHeight) {
+      const vw = typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1280
+      const vh = typeof viewportHeight === 'number' && Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 720
+      const numberOf = (value, fallback) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback)
+      const rect = anchor !== null && typeof anchor === 'object' ? anchor : {}
+      const box = pane !== null && typeof pane === 'object' ? pane : {}
+      const hasPane = typeof box.left === 'number' && Number.isFinite(box.left) &&
+        typeof box.right === 'number' && Number.isFinite(box.right) && box.right > box.left
+      let paneLeft = 0
+      let paneRight = vw
+      if (hasPane) {
+        const left = Math.max(0, Math.min(vw, box.left))
+        const right = Math.max(0, Math.min(vw, box.right))
+        if (right > left) {
+          paneLeft = left
+          paneRight = right
+        }
+      }
+      const innerLeft = paneLeft + ALERTS_MENU_GAP
+      const innerRight = paneRight - ALERTS_MENU_GAP
+      const width = Math.max(0, Math.min(ALERTS_MENU_MAX_WIDTH, innerRight - innerLeft))
+      const anchorRight = numberOf(rect.right, vw - ALERTS_MENU_GAP)
+      const anchorEdge = Math.min(innerRight, Math.max(innerLeft, anchorRight))
+      const left = Math.max(innerLeft, Math.min(anchorEdge - width, innerRight - width))
+      const anchorTop = numberOf(rect.top, ALERTS_MENU_GAP)
+      const anchorBottom = numberOf(rect.bottom, anchorTop)
+      const belowTop = anchorBottom + ALERTS_MENU_OFFSET
+      const aboveBottom = anchorTop - ALERTS_MENU_OFFSET
+      const belowSpace = Math.max(0, vh - ALERTS_MENU_GAP - belowTop)
+      const aboveSpace = Math.max(0, aboveBottom - ALERTS_MENU_GAP)
+      const placeAbove = belowSpace < 220 && aboveSpace > belowSpace
+      const maxHeight = Math.min(ALERTS_MENU_MAX_HEIGHT, placeAbove ? aboveSpace : belowSpace)
+      return placeAbove
+        ? { left, width, top: null, bottom: Math.max(ALERTS_MENU_GAP, vh - aboveBottom), maxHeight }
+        : { left, width, top: belowTop, bottom: null, maxHeight }
+    }
+
     /* ---------------------------------------------------------------- */
     /* Kanban view (borrowed from Vibe Kanban's session board)          */
     /* ---------------------------------------------------------------- */

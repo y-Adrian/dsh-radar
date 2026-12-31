@@ -1,5 +1,18 @@
     const pendingIn = rows => rows.filter(row => row.status !== undefined && pendingKind(row.status) !== undefined).length
 
+    function AlertsLayer(props) {
+      const node = h('div', {
+        ref: props.menuRef,
+        role: 'dialog',
+        'aria-label': props.label,
+        style: props.style,
+      }, props.children)
+      if (createPortal !== null && typeof document !== 'undefined' && document.body !== null && document.body !== undefined) {
+        return createPortal(node, document.body)
+      }
+      return node
+    }
+
     function BoardPage(props) {
       const { t, useSessions, useSessionStatus, openSession, sessionId } = props
       if (typeof useSessions !== 'function' || typeof useSessionStatus !== 'function') {
@@ -505,6 +518,7 @@
 
       const [zoom, setZoom] = useState(loadZoom)
       const [alertsOpen, setAlertsOpen] = useState(false)
+      const [feedbackKind, setFeedbackKind] = useState('')
       const [selecting, setSelecting] = useState(false)
       const [picked, setPicked] = useState({})
       const [copied, setCopied] = useState(false)
@@ -513,15 +527,36 @@
       const [approvalSound, setApprovalSound] = useState(approvalNotifyEnabled)
       const [stallMin, setStallMin] = useState(stallMinutes)
       const alertsRef = useRef(null)
+      const alertsMenuRef = useRef(null)
+      const pageRef = useRef(null)
+      const feedbackOpenRef = useRef(false)
+      const [, setAlertsRelayout] = useState(0)
       useEffect(() => {
         if (alertsOpen !== true || typeof document === 'undefined') return undefined
         const close = event => {
           const node = alertsRef.current
           if (node !== null && node !== undefined && typeof node.contains === 'function' && node.contains(event.target)) return
+          const menu = alertsMenuRef.current
+          if (menu !== null && menu !== undefined && typeof menu.contains === 'function' && menu.contains(event.target)) return
           setAlertsOpen(false)
         }
         document.addEventListener('mousedown', close)
         return () => document.removeEventListener('mousedown', close)
+      }, [alertsOpen])
+      useEffect(() => {
+        if (alertsOpen !== true || typeof window === 'undefined') return undefined
+        const bump = () => setAlertsRelayout(value => value + 1)
+        window.addEventListener('resize', bump)
+        let observer = null
+        if (typeof ResizeObserver === 'function') {
+          observer = new ResizeObserver(bump)
+          if (pageRef.current !== null && pageRef.current !== undefined) observer.observe(pageRef.current)
+          if (alertsRef.current !== null && alertsRef.current !== undefined) observer.observe(alertsRef.current)
+        }
+        return () => {
+          window.removeEventListener('resize', bump)
+          if (observer !== null) observer.disconnect()
+        }
       }, [alertsOpen])
       useEffect(() => {
         if (alertsOpen === true) setNotifyPermission(notificationPermissionOf())
@@ -604,6 +639,37 @@
           : digestHasChannel
             ? t('alertsDigestPending')
             : t('alertsDigestNoChannel')
+      const alertsMenuStyle = (() => {
+        if (alertsOpen !== true) return S.alertsMenu
+        const win = typeof window !== 'undefined' ? window : null
+        const anchorNode = alertsRef.current
+        let anchorEl = anchorNode
+        if (anchorNode !== null && anchorNode !== undefined && typeof anchorNode.querySelector === 'function') {
+          const button = anchorNode.querySelector('button')
+          if (button !== null && button !== undefined) anchorEl = button
+        }
+        const anchorRect = anchorEl !== null && anchorEl !== undefined && typeof anchorEl.getBoundingClientRect === 'function'
+          ? anchorEl.getBoundingClientRect()
+          : null
+        const pageNode = pageRef.current
+        const pageRect = pageNode !== null && pageNode !== undefined && typeof pageNode.getBoundingClientRect === 'function'
+          ? pageNode.getBoundingClientRect()
+          : null
+        const box = alertsMenuLayout(
+          anchorRect,
+          pageRect,
+          win !== null ? win.innerWidth : undefined,
+          win !== null ? win.innerHeight : undefined,
+        )
+        return {
+          ...S.alertsMenu,
+          left: `${box.left}px`,
+          width: `${box.width}px`,
+          top: box.top === null ? 'auto' : `${box.top}px`,
+          bottom: box.bottom === null ? 'auto' : `${box.bottom}px`,
+          maxHeight: `${box.maxHeight}px`,
+        }
+      })()
 
       const header = h('div', { style: S.head },
         h('h2', { style: S.title }, t('title')),
@@ -616,7 +682,7 @@
             'aria-expanded': alertsOpen === true ? 'true' : 'false',
             onClick: () => setAlertsOpen(open => open !== true),
           }, '🔔'),
-          alertsOpen === true ? h('div', { style: S.alertsMenu },
+          alertsOpen === true ? h(AlertsLayer, { menuRef: alertsMenuRef, label: t('alerts'), style: alertsMenuStyle },
           h('div', { style: S.alertsTitle }, t('alertsTitle')),
           h('div', { style: S.alertsTitle }, t('alertsPush')),
           h('div', { style: S.alertsInline },
@@ -1091,6 +1157,7 @@
       const visibleIds = groups.reduce((all, group) => all.concat(group.items.map(row => row.id)), [])
       selectedRef.current = selectedId
       visibleRef.current = visibleIds
+      feedbackOpenRef.current = feedbackKind !== ''
       useEffect(() => {
         if (selectedId !== '' && visibleIds.indexOf(selectedId) === -1) setSelectedId('')
       }, [selectedId, visibleIds.join('|')])
@@ -1102,6 +1169,7 @@
         }
         const handler = event => {
           if (event.metaKey === true || event.ctrlKey === true || event.altKey === true) return
+          if (feedbackOpenRef.current === true) return
           const ids = visibleRef.current
           if (event.key === '/' && inField(event.target) !== true) {
             event.preventDefault()
@@ -1378,19 +1446,35 @@
           )),
         )
 
-      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
-      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
-
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
         h('div', { style: S.schedHint }, t('keysHint')),
         h('div', { style: S.footerMeta },
           h('span', null, `v${RADAR_VERSION}`),
           h('span', null, '·'),
-          h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackBug')),
+          h('span', null, t('feedbackEmailLabel')),
+          h('a', { href: `mailto:${FEEDBACK_EMAIL}`, style: S.feedbackLink }, FEEDBACK_EMAIL),
           h('span', null, '·'),
-          h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackIdea')),
+          h('button', {
+            type: 'button',
+            style: S.feedbackLinkButton,
+            onClick: () => setFeedbackKind('bug'),
+          }, t('feedbackBug')),
+          h('span', null, '·'),
+          h('button', {
+            type: 'button',
+            style: S.feedbackLinkButton,
+            onClick: () => setFeedbackKind('idea'),
+          }, t('feedbackIdea')),
         ),
+        feedbackKind === ''
+          ? null
+          : h(FeedbackDialog, {
+            t,
+            kind: feedbackKind,
+            onKind: setFeedbackKind,
+            onClose: () => setFeedbackKind(''),
+          }),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'
@@ -1444,6 +1528,7 @@
 
       return h('div', {
         style: S.page,
+        ref: pageRef,
       }, header, bar, guardBar, h('div', { style: S.scroll, ref: scrollRef },
         h('div', { style: zoom === 1 ? null : { zoom } }, askSection, commandSection, queueSection, contentBlock, listSection)), footer)
     }
