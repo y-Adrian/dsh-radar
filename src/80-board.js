@@ -268,8 +268,8 @@
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
-      const finishedCount = ordered.filter(row => row.finished === true).length
-      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || row.finished !== true)), [ordered, query, showDone])
+      const finishedCount = ordered.filter(row => rowIsDone(row)).length
+      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || !rowIsDone(row))), [ordered, query, showDone])
       // Cross-session content search: free-text tokens are also matched against
       // prompts and answers on the host (debounced; host caches per-fold corpus).
       const searchText = useMemo(() => parseQuery(query).terms.join(' ').trim(), [query])
@@ -341,7 +341,7 @@
         const notes = []
         for (const row of rows) {
           const kind = row.status !== undefined ? pendingKind(row.status) : undefined
-          const state = row.finished === true ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
+          const state = rowIsDone(row) ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
           next[row.id] = state
           if (firstPass || state === '' || prev[row.id] === state) continue
           if (prefs.dnd === true) continue
@@ -518,7 +518,6 @@
 
       const [zoom, setZoom] = useState(loadZoom)
       const [alertsOpen, setAlertsOpen] = useState(false)
-      const [feedbackKind, setFeedbackKind] = useState('')
       const [selecting, setSelecting] = useState(false)
       const [picked, setPicked] = useState({})
       const [copied, setCopied] = useState(false)
@@ -529,7 +528,6 @@
       const alertsRef = useRef(null)
       const alertsMenuRef = useRef(null)
       const pageRef = useRef(null)
-      const feedbackOpenRef = useRef(false)
       const [, setAlertsRelayout] = useState(0)
       useEffect(() => {
         if (alertsOpen !== true || typeof document === 'undefined') return undefined
@@ -921,9 +919,9 @@
       const columnOf = row => {
         const manual = manualColumn(row)
         if (manual !== undefined) return manual
-        if (finished[row.id] !== undefined) return 'done'
         if (row.status !== undefined && pendingKind(row.status) !== undefined) return 'review'
         if (row.running === true) return 'doing'
+        if (rowIsDone(row)) return 'done'
         return undefined
       }
       const startDrag = (event, id) => {
@@ -1157,7 +1155,6 @@
       const visibleIds = groups.reduce((all, group) => all.concat(group.items.map(row => row.id)), [])
       selectedRef.current = selectedId
       visibleRef.current = visibleIds
-      feedbackOpenRef.current = feedbackKind !== ''
       useEffect(() => {
         if (selectedId !== '' && visibleIds.indexOf(selectedId) === -1) setSelectedId('')
       }, [selectedId, visibleIds.join('|')])
@@ -1169,7 +1166,6 @@
         }
         const handler = event => {
           if (event.metaKey === true || event.ctrlKey === true || event.altKey === true) return
-          if (feedbackOpenRef.current === true) return
           const ids = visibleRef.current
           if (event.key === '/' && inField(event.target) !== true) {
             event.preventDefault()
@@ -1446,35 +1442,30 @@
           )),
         )
 
+      const feedback = feedbackCompose(t)
+      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
         h('div', { style: S.schedHint }, t('keysHint')),
         h('div', { style: S.footerMeta },
           h('span', null, `v${RADAR_VERSION}`),
-          h('span', null, '·'),
-          h('span', null, t('feedbackEmailLabel')),
-          h('a', { href: `mailto:${FEEDBACK_EMAIL}`, style: S.feedbackLink }, FEEDBACK_EMAIL),
-          h('span', null, '·'),
-          h('button', {
-            type: 'button',
-            style: S.feedbackLinkButton,
-            onClick: () => setFeedbackKind('bug'),
-          }, t('feedbackBug')),
-          h('span', null, '·'),
-          h('button', {
-            type: 'button',
-            style: S.feedbackLinkButton,
-            onClick: () => setFeedbackKind('idea'),
-          }, t('feedbackIdea')),
+          h('a', {
+            href: feedback.href,
+            style: S.feedbackCta,
+            title: t('feedbackMailHint'),
+            'data-feedback-cta': 'true',
+          },
+            h('span', null, `✉️ ${t('feedbackCta')}`),
+            h('span', { style: S.feedbackCtaEmail }, FEEDBACK_EMAIL),
+          ),
         ),
-        feedbackKind === ''
-          ? null
-          : h(FeedbackDialog, {
-            t,
-            kind: feedbackKind,
-            onKind: setFeedbackKind,
-            onClose: () => setFeedbackKind(''),
-          }),
+        h('div', { style: S.feedbackGithub },
+          h('span', null, t('feedbackGithubHint')),
+          h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),
+          h('span', null, '·'),
+          h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubIdea')),
+        ),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'

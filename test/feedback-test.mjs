@@ -1,6 +1,7 @@
-// Feedback channel: email-first, fully bilingual, with an in-plugin dialog
-// that never auto-sends, never touches session content, and keeps GitHub as
-// a secondary route.
+// Feedback channel: one click on the prominent footer link opens the mail
+// client directly with a ready-to-fill template; the user chooses Bug or
+// Feature idea inside the email. Bilingual, no session content, GitHub stays
+// as a secondary route.
 import fs from 'node:fs'
 import { resolveReact } from './react-env.mjs'
 
@@ -12,7 +13,7 @@ if (!raw.includes(ANCHOR)) {
   console.error('FAIL  feedback anchor not found; update the feedback test')
   process.exit(1)
 }
-const src = raw.replace(ANCHOR, `    globalThis.__feedbackInternals = { BoardPage, FeedbackDialog, FEEDBACK_EMAIL, ISSUE_BASE, RADAR_VERSION, S, feedbackMailto, feedbackSubjectFor, readFeedbackEnvironment, feedbackDiagnosticsText, buildFeedbackBody, copyFeedbackText }
+const src = raw.replace(ANCHOR, `    globalThis.__feedbackInternals = { BoardPage, FEEDBACK_EMAIL, ISSUE_BASE, RADAR_VERSION, S, feedbackMailto, feedbackSubject, readFeedbackEnvironment, feedbackDiagnosticsText, buildFeedbackBody, feedbackCompose }
     globalThis.__feedbackDicts = DICTS
 ${ANCHOR}`)
 
@@ -36,19 +37,13 @@ const shim = {
 }
 
 const store = new Map()
-const listeners = {}
-const copiedToClipboard = []
-let clipboard = { writeText: async text => { copiedToClipboard.push(text) } }
-const defineNavigator = value => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true })
-defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel', clipboard })
-
 let loaded
 globalThis.window = {
   __ModuleLoader__: { load(mod) { loaded = mod } },
   innerWidth: 1280,
   innerHeight: 800,
-  addEventListener(name, fn) { (listeners[name] = listeners[name] || []).push(fn) },
-  removeEventListener(name, fn) { if (listeners[name]) listeners[name] = listeners[name].filter(item => item !== fn) },
+  addEventListener() {},
+  removeEventListener() {},
   requestAnimationFrame(fn) { fn(); return 0 },
   cancelAnimationFrame() {},
   localStorage: {
@@ -57,43 +52,22 @@ globalThis.window = {
     removeItem(key) { store.delete(key) },
   },
 }
-const execCommands = []
+const defineNavigator = value => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true })
+defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel' })
 globalThis.document = {
   hidden: false,
   title: 'DSH',
   addEventListener() {},
   removeEventListener() {},
-  createElement() {
-    return {
-      style: {},
-      dataset: {},
-      value: '',
-      setAttribute() {},
-      select() {},
-      appendChild() {},
-      remove() {},
-    }
-  },
-  execCommand(command) {
-    execCommands.push(command)
-    return true
-  },
-  body: {
-    children: [],
-    appendChild(node) { this.children.push(node) },
-    removeChild(node) { this.children = this.children.filter(item => item !== node) },
-  },
+  createElement() { return { style: {}, dataset: {}, value: '', setAttribute() {}, select() {}, appendChild() {}, remove() {} } },
+  body: { children: [], appendChild() {}, removeChild() {} },
   head: { appendChild() {} },
 }
 globalThis.setInterval = () => 0
 globalThis.clearInterval = () => {}
 globalThis.setTimeout = () => 0
 globalThis.clearTimeout = () => {}
-let fetchCalls = []
-globalThis.fetch = async (url, options) => {
-  fetchCalls.push({ url, options })
-  return { ok: true, status: 200, json: async () => ({ ok: true }) }
-}
+globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ sessions: [] }) })
 
 ;(0, eval)(src)
 loaded.factory(name => {
@@ -105,22 +79,14 @@ loaded.factory(name => {
 
 const internals = globalThis.__feedbackInternals
 const dicts = globalThis.__feedbackDicts
-const { BoardPage, FeedbackDialog, FEEDBACK_EMAIL, ISSUE_BASE, RADAR_VERSION, S } = internals
+const { BoardPage, FEEDBACK_EMAIL, ISSUE_BASE, RADAR_VERSION, S } = internals
 
 let passes = 0
 let total = 0
 const check = (name, ok) => { total += 1; if (ok) passes += 1; else console.error('not ok:', name) }
+const tZh = key => (dicts.zh[key] !== undefined ? dicts.zh[key] : key)
+const tEn = key => (dicts.en[key] !== undefined ? dicts.en[key] : key)
 
-// Switching kinds must not leave a stale `borderColor` override: the active
-// style has to replace the base `border` shorthand with another shorthand,
-// otherwise React resets `borderColor` to the browser default black.
-check('feedback kind base border is set', typeof S.feedbackKind.border === 'string' && S.feedbackKind.border.includes('1px solid'))
-check('feedback kind active overrides the border shorthand', typeof S.feedbackKindActive.border === 'string' && S.feedbackKindActive.border.includes('#4150B8') && S.feedbackKindActive.borderColor === undefined)
-const flush = async () => {
-  for (let i = 0; i < 10; i++) await Promise.resolve()
-  await new Promise(resolve => setImmediate(resolve))
-  for (let i = 0; i < 4; i++) await Promise.resolve()
-}
 const walk = (node, visit) => {
   if (node === null || node === undefined || typeof node === 'boolean') return
   if (typeof node === 'string' || typeof node === 'number') { visit({ text: String(node) }); return }
@@ -136,38 +102,49 @@ const textOf = node => {
   if (node.props && node.props.children !== undefined) return textOf(node.props.children)
   return ''
 }
-const allText = tree => {
-  const parts = []
-  walk(tree, node => { if (node.text !== undefined) parts.push(node.text) })
-  return parts.join('|')
+const findAll = tree => {
+  const out = []
+  walk(tree, node => { if (node !== null && typeof node === 'object' && node.props) out.push(node) })
+  return out
 }
-const findNode = (tree, predicate) => {
-  let found
-  walk(tree, node => { if (found === undefined && node !== null && typeof node === 'object' && node.props && predicate(node)) found = node })
-  return found
+const decodeMailto = href => {
+  const subjectRaw = href.split('?subject=')[1].split('&body=')[0]
+  const bodyRaw = href.split('&body=')[1]
+  return { subject: decodeURIComponent(subjectRaw), body: decodeURIComponent(bodyRaw) }
 }
-const buttonWithText = (tree, text) => findNode(tree, node => node.type === 'button' && node.props.disabled !== true && textOf(node).includes(text))
-const tZh = key => (dicts.zh[key] !== undefined ? dicts.zh[key] : key)
-const tEn = key => (dicts.en[key] !== undefined ? dicts.en[key] : key)
+const CJK = /[\u3400-\u9fff]/
 
-const renderDialog = (props, reset = true) => {
-  if (reset) { slots = []; hookIndex = 0; effects = [] }
-  hookIndex = 0
-  effects = []
-  return { tree: FeedbackDialog(props), effects: effects.slice() }
+// ----------------------------------------------------------------------
+// Dictionaries: both languages complete, no Chinese leaking into English
+// ----------------------------------------------------------------------
+{
+  const required = ['feedbackCta', 'feedbackSubject', 'feedbackTypePrompt', 'feedbackKindBug', 'feedbackKindIdea',
+    'feedbackDescriptionLabel', 'feedbackDescriptionHint', 'feedbackStepsLabel', 'feedbackExpectedLabel',
+    'feedbackContactLabel', 'feedbackDiagnostics', 'feedbackDiagPlugin', 'feedbackDiagDsh', 'feedbackDiagLocale',
+    'feedbackDiagPlatform', 'feedbackDiagViewport', 'feedbackGithubHint', 'feedbackGithubBug', 'feedbackGithubIdea',
+    'feedbackMailHint']
+  const keysZh = Object.keys(dicts.zh).filter(key => key.startsWith('feedback'))
+  const keysEn = Object.keys(dicts.en).filter(key => key.startsWith('feedback'))
+  check('all required feedback keys exist in zh and en', required.every(key => typeof dicts.zh[key] === 'string' && dicts.zh[key].trim() !== '' && typeof dicts.en[key] === 'string' && dicts.en[key].trim() !== ''))
+  check('feedback keys are in sync between zh and en', keysZh.length === keysEn.length && keysZh.every(key => keysEn.includes(key)))
+  check('english feedback copy has no CJK', keysEn.every(key => !CJK.test(dicts.en[key])))
+  check('zh CTA names email feedback', dicts.zh.feedbackCta.includes('邮件反馈'))
+  check('en CTA names email feedback', dicts.en.feedbackCta.toLowerCase().includes('email') && dicts.en.feedbackCta.toLowerCase().includes('feedback'))
+  check('zh subject is generic and versioned', dicts.zh.feedbackSubject.includes('用户反馈') && dicts.zh.feedbackSubject.includes('{version}') && !dicts.zh.feedbackSubject.includes('Bug') && !dicts.zh.feedbackSubject.includes('功能建议'))
+  check('en subject is generic and versioned', dicts.en.feedbackSubject.toLowerCase().includes('feedback') && dicts.en.feedbackSubject.includes('{version}') && !dicts.en.feedbackSubject.toLowerCase().includes('bug') && !dicts.en.feedbackSubject.toLowerCase().includes('feature'))
 }
 
 // ----------------------------------------------------------------------
-// Pure helpers and dictionaries
+// Pure helpers and template
 // ----------------------------------------------------------------------
 check('feedback email constant', FEEDBACK_EMAIL === 'dsh_radar@163.com')
 check('feedback version matches package', RADAR_VERSION === pkg.version)
 check('github issue base retained', ISSUE_BASE === 'https://github.com/y-Adrian/dsh-radar/issues/new')
 
 {
-  const mailto = internals.feedbackMailto(`dsh-radar 问题反馈 v${pkg.version}`, 'line1\nline2', 'dsh_radar@163.com')
+  const mailto = internals.feedbackMailto(`dsh-radar 用户反馈 v${pkg.version}`, 'line1\nline2', 'dsh_radar@163.com')
   check('mailto uses feedback address', mailto.startsWith('mailto:dsh_radar@163.com?'))
-  check('mailto encodes subject', mailto.includes(`subject=${encodeURIComponent(`dsh-radar 问题反馈 v${pkg.version}`)}`))
+  check('mailto encodes subject', mailto.includes(`subject=${encodeURIComponent(`dsh-radar 用户反馈 v${pkg.version}`)}`))
   check('mailto normalizes newlines', mailto.includes(`body=${encodeURIComponent('line1\r\nline2')}`))
   check('mailto allows alternate address', internals.feedbackMailto('s', 'b', 'other@example.com').startsWith('mailto:other@example.com?'))
   check('mailto handles missing body and email', internals.feedbackMailto('s').startsWith('mailto:dsh_radar@163.com?subject=s&body='))
@@ -175,41 +152,22 @@ check('github issue base retained', ISSUE_BASE === 'https://github.com/y-Adrian/
 }
 
 {
-  const zhBug = internals.feedbackSubjectFor('bug', tZh, '9.9.9')
-  const zhIdea = internals.feedbackSubjectFor('idea', tZh, '9.9.9')
-  const enBug = internals.feedbackSubjectFor('bug', tEn, '9.9.9')
-  const enIdea = internals.feedbackSubjectFor('idea', tEn, '9.9.9')
-  check('zh bug subject has version', zhBug.includes('9.9.9') && zhBug !== zhIdea && !zhBug.includes('{version}'))
-  check('en bug subject has version', enBug.includes('9.9.9') && enBug.includes('bug') && !enBug.includes('{version}'))
-  check('idea subject differs in both languages', zhIdea.includes('9.9.9') && enIdea.includes('9.9.9') && enIdea.toLowerCase().includes('idea'))
-}
-
-{
-  const required = ['feedbackTitle', 'feedbackIntro', 'feedbackKindBug', 'feedbackKindIdea', 'feedbackDescriptionLabel',
-    'feedbackPlaceholderBug', 'feedbackPlaceholderIdea', 'feedbackContactLabel', 'feedbackContactField',
-    'feedbackContactPlaceholder', 'feedbackDiagnostics', 'feedbackDiagnosticsHint', 'feedbackDiagPlugin',
-    'feedbackDiagDsh', 'feedbackDiagLocale', 'feedbackDiagPlatform', 'feedbackDiagViewport', 'feedbackCopy',
-    'feedbackCopied', 'feedbackCopyFailed', 'feedbackCopyEmail', 'feedbackEmailCopied', 'feedbackSendEmail',
-    'feedbackEmailLabel', 'feedbackSubjectBug', 'feedbackSubjectIdea', 'feedbackGithubHint', 'feedbackGithubBug',
-    'feedbackGithubIdea', 'feedbackClose', 'feedbackEmptyHint', 'feedbackMailHint']
-  check('all feedback keys exist non-empty in zh', required.every(key => typeof dicts.zh[key] === 'string' && dicts.zh[key].trim() !== ''))
-  check('all feedback keys exist non-empty in en', required.every(key => typeof dicts.en[key] === 'string' && dicts.en[key].trim() !== ''))
-  check('english feedback copy has no CJK', !Object.keys(dicts.en).filter(key => key.startsWith('feedback')).some(key => /[\u3400-\u9fff]/.test(dicts.en[key])))
-  check('zh names the email channel', dicts.zh.feedbackEmailLabel.includes('邮箱') && dicts.zh.feedbackTitle.includes('反馈'))
-  check('en names the email channel', dicts.en.feedbackEmailLabel.toLowerCase().includes('email') && dicts.en.feedbackTitle.toLowerCase().includes('feedback'))
-  check('contact field values used in body are localized', dicts.zh.feedbackContactField === '联系方式' && dicts.en.feedbackContactField === 'Contact')
+  const zh = internals.feedbackSubject(tZh, '9.9.9')
+  const en = internals.feedbackSubject(tEn, '9.9.9')
+  check('zh subject has version and no placeholder', zh.includes('9.9.9') && !zh.includes('{version}'))
+  check('en subject has version and no placeholder', en.includes('9.9.9') && en.toLowerCase().includes('feedback') && !en.includes('{version}'))
+  check('generic subject does not preselect a type', !zh.includes('Bug') && !zh.includes('功能建议') && !en.toLowerCase().includes('bug') && !en.toLowerCase().includes('feature'))
 }
 
 {
   globalThis.window.__DSH_BOOT__ = { version: '0.4.0-rc.1' }
-  defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel', clipboard })
+  defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel' })
   const env = internals.readFeedbackEnvironment()
   check('environment reads DSH version', env.dshVersion === '0.4.0-rc.1')
   check('environment reads language and viewport', env.language === 'zh-CN' && env.viewport === '1280\u00d7800')
   check('environment reads platform info', env.platform.includes('TestBrowser/1.0') && env.platform.includes('MacIntel'))
   delete globalThis.window.__DSH_BOOT__
-  const noBoot = internals.readFeedbackEnvironment()
-  check('missing DSH version is blank', noBoot.dshVersion === '')
+  check('missing DSH version is blank', internals.readFeedbackEnvironment().dshVersion === '')
   const diagnostics = internals.feedbackDiagnosticsText(tZh, env)
   check('diagnostics has plugin version', diagnostics.includes(`v${pkg.version}`))
   check('diagnostics has DSH version', diagnostics.includes('0.4.0-rc.1'))
@@ -219,239 +177,83 @@ check('github issue base retained', ISSUE_BASE === 'https://github.com/y-Adrian/
 }
 
 {
-  const diagnostics = `Plugin version: v${pkg.version}\nDSH version: 0.4.0-rc.1`
-  const body = internals.buildFeedbackBody({
-    kind: 'bug', message: '  narrow sidebar clips the menu  ', contact: ' wx:radar-user ',
-    includeDiagnostics: true, diagnostics, t: tEn,
-  })
-  check('body has bug label and trimmed message', body.startsWith('[Bug report]\n\nnarrow sidebar clips the menu'))
-  check('body includes contact', body.includes('Contact: wx:radar-user'))
-  check('body includes diagnostics block', body.includes('--- Include diagnostics ---') && body.includes(`Plugin version: v${pkg.version}`))
-  check('body has no session payload keys', !/sessionId|sessionKey|tokens|secret|webhookUrl/i.test(body))
-  const idea = internals.buildFeedbackBody({ kind: 'idea', message: 'add export', contact: '', includeDiagnostics: false, diagnostics, t: tZh })
-  check('idea body uses zh label', idea.startsWith('[功能建议]\n\nadd export'))
-  check('empty contact is omitted', !idea.includes('联系方式'))
-  check('diagnostics can be turned off', !idea.includes('插件版本') && !idea.includes(`v${pkg.version}`))
-  const empty = internals.buildFeedbackBody({ kind: 'other', message: '', t: tEn })
-  check('unknown kind falls back to bug and empty message is safe', empty === '[Bug report]' || empty === '[Bug report]\n\n--- Include diagnostics ---')
+  const env = { dshVersion: '0.4.0-rc.1', language: 'zh-CN', platform: 'TestBrowser/1.0 (MacIntel)', viewport: '1280\u00d7800' }
+  const zh = internals.feedbackCompose(tZh, env)
+  const en = internals.feedbackCompose(tEn, env)
+  check('compose returns mailto and parts', zh.href.startsWith('mailto:dsh_radar@163.com?') && zh.subject === zh.subject && typeof zh.body === 'string')
+  check('compose mailto decodes to subject and CRLF body', (() => {
+    const decoded = decodeMailto(zh.href)
+    return decoded.subject === zh.subject && decoded.body === zh.body.replace(/\n/g, '\r\n')
+  })())
+  check('zh template lets user choose both types', zh.body.includes('反馈类型（请二选一') && zh.body.includes('[ ] Bug / 问题反馈') && zh.body.includes('[ ] 功能建议'))
+  check('zh template does not preselect either type', zh.body.indexOf('[x]') === -1 && zh.body.indexOf('[✓]') === -1)
+  check('zh template has fill-in sections', zh.body.includes('反馈内容:') && zh.body.includes('复现步骤') && zh.body.includes('期望结果') && zh.body.includes('联系方式'))
+  check('zh template includes diagnostics by default', zh.body.includes('运行信息（自动生成，可删除）') && zh.body.includes(`插件版本: v${pkg.version}`) && zh.body.includes('DSH 版本: 0.4.0-rc.1') && zh.body.includes('TestBrowser/1.0'))
+  check('zh subject is generic and contains version', zh.subject.includes(`v${pkg.version}`) && zh.subject.includes('用户反馈') && !zh.subject.includes('Bug') && !zh.subject.includes('功能建议'))
+  check('en template lets user choose both types', en.body.startsWith('Feedback type (choose one') && en.body.includes('[ ] Bug report') && en.body.includes('[ ] Feature idea'))
+  check('en template does not preselect either type', en.body.indexOf('[x]') === -1 && en.body.indexOf('[✓]') === -1)
+  check('en template has fill-in sections', en.body.includes('Details:') && en.body.includes('Steps to reproduce') && en.body.includes('Expected behaviour') && en.body.includes('Contact (optional):'))
+  check('en template includes diagnostics by default', en.body.includes('Runtime info (generated automatically, safe to delete)') && en.body.includes(`Plugin version: v${pkg.version}`) && en.body.includes('DSH version: 0.4.0-rc.1'))
+  check('en subject is generic and contains version', en.subject.includes(`v${pkg.version}`) && en.subject.toLowerCase().includes('feedback') && !en.subject.toLowerCase().includes('bug') && !en.subject.toLowerCase().includes('feature'))
+  check('english template has no CJK', !CJK.test(en.body) && !CJK.test(en.subject))
+  check('both templates carry no session payload keys', !/sessionId|sessionKey|tokens|secret|webhookUrl/i.test(zh.body) && !/sessionId|sessionKey|tokens|secret|webhookUrl/i.test(en.body))
+  check('mailto stays within common length limits', zh.href.length < 2200 && en.href.length < 2200)
+  const emptyDiag = internals.buildFeedbackBody({ t: tEn, diagnostics: '' })
+  check('empty diagnostics is safe', typeof emptyDiag === 'string' && !emptyDiag.includes('undefined') && emptyDiag.includes('[ ] Bug report'))
 }
 
 // ----------------------------------------------------------------------
-// Copy helper: clipboard API and legacy fallback
+// Board footer: prominent direct mailto link, no dialog, GitHub secondary
 // ----------------------------------------------------------------------
 {
-  copiedToClipboard.length = 0
-  defineNavigator({ clipboard: { writeText: async text => { copiedToClipboard.push(text) } } })
-  check('clipboard write resolves true', (await internals.copyFeedbackText('feedback body')) === true && copiedToClipboard[0] === 'feedback body')
-  defineNavigator({ clipboard: { writeText: async () => { throw new Error('denied') } } })
-  execCommands.length = 0
-  globalThis.document.body.children = []
-  const fallback = await internals.copyFeedbackText('fallback body')
-  check('legacy execCommand fallback succeeds', fallback === true && execCommands[0] === 'copy' && globalThis.document.body.children.length === 0)
-  defineNavigator({})
-  globalThis.document.execCommand = () => false
-  check('copy failure returns false', (await internals.copyFeedbackText('nope')) === false)
-  globalThis.document.execCommand = () => true
-}
-
-// ----------------------------------------------------------------------
-// Dialog rendering in Chinese: bug report flow, disabled state, diagnostics
-// ----------------------------------------------------------------------
-{
-  defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel', clipboard })
-  globalThis.window.__DSH_BOOT__ = { version: '0.4.0-rc.1' }
-  let closed = 0
-  const kindChanges = []
-  const props = { t: tZh, kind: 'bug', onKind: kind => kindChanges.push(kind), onClose: () => { closed += 1 } }
-  let render = renderDialog(props)
-  let tree = render.tree
-  let flat = allText(tree)
-  check('dialog role and modal label', tree.props.children.props.role === 'dialog' && tree.props.children.props['aria-modal'] === 'true')
-  check('zh dialog renders email first', flat.includes('反馈与建议') && flat.includes('dsh_radar@163.com'))
-  check('zh dialog explains both channels', flat.includes('邮箱') && flat.includes('GitHub'))
-  check('zh kind tabs present and bug selected', flat.includes('问题反馈') && flat.includes('功能建议') && tree.props.children.props['data-feedback-kind'] === 'bug')
-  let textarea = findNode(tree, node => node.type === 'textarea')
-  let contactInput = findNode(tree, node => node.type === 'input' && node.props.type === 'text')
-  check('zh textarea placeholder is bug-specific', textarea.props.placeholder === '请描述遇到的问题、复现步骤和期望结果…')
-  check('zh contact field is optional', flat.includes('联系方式（可选）') && contactInput.props.placeholder === '邮箱 / 微信 / QQ，方便回复你')
-  check('zh diagnostics preview shows version', flat.includes(`v${pkg.version}`) && flat.includes('0.4.0-rc.1') && flat.includes('插件版本'))
-  check('zh diagnostics privacy hint present', flat.includes('不会读取或上传任何会话内容'))
-  check('primary send disabled before typing', findNode(tree, node => node.props['aria-disabled'] === 'true') !== undefined)
-  check('no mailto body before typing', findNode(tree, node => node.type === 'a' && String(node.props.href || '').includes('?subject=')) === undefined)
-  const copyButtonBefore = buttonWithText(tree, '复制反馈内容')
-  check('copy button disabled before typing', copyButtonBefore === undefined)
-  const copyEmailButton = buttonWithText(tree, '复制邮箱')
-  check('copy email button available immediately', copyEmailButton !== undefined)
-  copiedToClipboard.length = 0
-  copyEmailButton.props.onClick()
-  await flush()
-  tree = renderDialog(props, false).tree
-  check('copy email writes address', copiedToClipboard[0] === 'dsh_radar@163.com')
-  check('copy email status shown', allText(tree).includes('已复制邮箱'))
-  const emailAnchor = findNode(tree, node => node.type === 'a' && node.props.href === 'mailto:dsh_radar@163.com')
-  check('email row has mailto anchor', emailAnchor !== undefined && textOf(emailAnchor) === 'dsh_radar@163.com')
-  const ghBug = findNode(tree, node => node.type === 'a' && String(node.props.href || '').includes('template=bug_report.yml'))
-  const ghIdea = findNode(tree, node => node.type === 'a' && String(node.props.href || '').includes('template=feature_request.yml'))
-  check('github forms stay secondary links', ghBug !== undefined && ghIdea !== undefined && ghBug.props.href.includes(`version=${pkg.version}`))
-
-  textarea = findNode(tree, node => node.type === 'textarea')
-  textarea.props.onChange({ target: { value: '菜单在窄侧栏里被裁掉了' } })
-  tree = renderDialog(props, false).tree
-  check('typing enables primary mailto', findNode(tree, node => node.type === 'a' && String(node.props.href || '').startsWith('mailto:dsh_radar@163.com?subject=')) !== undefined)
-  const mailAnchor = findNode(tree, node => node.type === 'a' && String(node.props.href || '').includes('?subject='))
-  const href = mailAnchor.props.href
-  const decodedBody = decodeURIComponent(href.split('&body=')[1])
-  check('zh mailto subject identifies bug and version', decodeURIComponent(href.split('subject=')[1].split('&body=')[0]).includes(`v${pkg.version}`))
-  check('zh mailto body carries message and diagnostics', decodedBody.includes('菜单在窄侧栏里被裁掉了') && decodedBody.includes('插件版本') && decodedBody.includes('0.4.0-rc.1'))
-  check('zh send button visible once message present', findNode(tree, node => node.type === 'a' && textOf(node) === '用邮件发送') !== undefined)
-  check('copy button enabled once message present', buttonWithText(tree, '复制反馈内容') !== undefined)
-
-  contactInput = findNode(tree, node => node.type === 'input' && node.props.type === 'text')
-  contactInput.props.onChange({ target: { value: 'wx:radar-user' } })
-  tree = renderDialog(props, false).tree
-  let typedHref = findNode(tree, node => node.type === 'a' && String(node.props.href || '').includes('?subject=')).props.href
-  check('mailto body includes optional contact', decodeURIComponent(typedHref.split('&body=')[1]).includes('联系方式: wx:radar-user'))
-  const checkbox = findNode(tree, node => node.type === 'input' && node.props.type === 'checkbox')
-  check('diagnostics included by default', checkbox.props.checked === true)
-  checkbox.props.onChange({ target: { checked: false } })
-  tree = renderDialog(props, false).tree
-  typedHref = findNode(tree, node => node.type === 'a' && String(node.props.href || '').includes('?subject=')).props.href
-  check('diagnostics checkbox removes diagnostics from mailto', !decodeURIComponent(typedHref.split('&body=')[1]).includes('插件版本'))
-  check('diagnostics preview hidden when unchecked', !allText(tree).includes('插件版本: v'))
-  checkbox.props.onChange({ target: { checked: true } })
-  tree = renderDialog(props, false).tree
-  copiedToClipboard.length = 0
-  buttonWithText(tree, '复制反馈内容').props.onClick()
-  await flush()
-  tree = renderDialog(props, false).tree
-  check('copy body writes message and diagnostics', copiedToClipboard.length === 1 && copiedToClipboard[0].includes('菜单在窄侧栏里被裁掉了') && copiedToClipboard[0].includes('插件版本'))
-  check('copy body status shown', allText(tree).includes('已复制，可粘贴到邮件中'))
-
-  buttonWithText(tree, '功能建议').props.onClick()
-  check('kind switch notifies parent', kindChanges[0] === 'idea')
-  props.kind = 'idea'
-  tree = renderDialog(props, false).tree
-  check('idea tab switches placeholder', tree.props.children.props['data-feedback-kind'] === 'idea' && findNode(tree, node => node.type === 'textarea').props.placeholder.includes('请描述希望增加或改进的功能'))
-  check('idea switching does not send anything', fetchCalls.length === 0)
-
-  const closeButton = findNode(tree, node => node.type === 'button' && node.props['aria-label'] === '关闭反馈')
-  check('close button present', closeButton !== undefined)
-  closeButton.props.onClick()
-  check('close button calls onClose', closed === 1)
-
-  // Escape closes the dialog via its window listener.
-  render = renderDialog({ ...props, kind: 'bug' })
-  const escapeCleanups = []
-  for (const fn of render.effects) {
-    const cleanup = fn()
-    if (typeof cleanup === 'function') escapeCleanups.push(cleanup)
-  }
-  const escapeListeners = (listeners.keydown || []).slice()
-  check('dialog registers escape listener', escapeListeners.length === 1)
-  let stopped = false
-  escapeListeners[0]({ key: 'Escape', stopPropagation() { stopped = true } })
-  check('escape closes and stops propagation', closed === 2 && stopped === true)
-  for (const cleanup of escapeCleanups) cleanup()
-  check('dialog unregisters escape listener on cleanup', (listeners.keydown || []).length === 0)
-  delete globalThis.window.__DSH_BOOT__
-}
-
-// ----------------------------------------------------------------------
-// Dialog rendering in English: feature idea flow, no CJK leaks
-// ----------------------------------------------------------------------
-{
-  defineNavigator({ language: 'en-US', userAgent: 'TestBrowser/1.0', platform: 'MacIntel', clipboard })
-  let closed = 0
-  const props = { t: tEn, kind: 'idea', onKind: () => {}, onClose: () => { closed += 1 } }
-  let tree = renderDialog(props).tree
-  let flat = allText(tree)
-  check('en dialog renders title and email', flat.includes('Feedback & suggestions') && flat.includes('dsh_radar@163.com'))
-  check('en dialog kind tabs and selected idea', flat.includes('Bug report') && flat.includes('Feature idea') && tree.props.children.props['data-feedback-kind'] === 'idea')
-  check('en placeholder is idea-specific', findNode(tree, node => node.type === 'textarea').props.placeholder.includes('What would you like to add or improve'))
-  check('en contact and diagnostics copy', flat.includes('Contact (optional)') && flat.includes('Include diagnostics') && flat.includes('No session content is ever read or uploaded'))
-  check('en GitHub secondary links localized', flat.includes('GitHub bug form') && flat.includes('GitHub idea form'))
-  check('en dialog contains no CJK', !/[\u3400-\u9fff]/.test(flat))
-  check('en dialog contains no raw keys', !/feedback[A-Z]/.test(flat))
-  const textarea = findNode(tree, node => node.type === 'textarea')
-  textarea.props.onChange({ target: { value: 'Please add a weekly summary.' } })
-  tree = renderDialog(props, false).tree
-  const mailAnchor = findNode(tree, node => node.type === 'a' && String(node.props.href || '').includes('?subject='))
-  check('en mailto subject and body', mailAnchor !== undefined && decodeURIComponent(mailAnchor.props.href.split('subject=')[1].split('&body=')[0]).includes('feature idea') && decodeURIComponent(mailAnchor.props.href.split('&body=')[1]).includes('Please add a weekly summary.'))
-  buttonWithText(tree, 'Copy feedback').props.onClick()
-  await flush()
-  tree = renderDialog(props, false).tree
-  check('en copy status localized', allText(tree).includes('Copied — paste it into your email'))
-  findNode(tree, node => node.type === 'button' && node.props['aria-label'] === 'Close feedback').props.onClick()
-  check('en close button calls onClose', closed === 1)
-  check('english flow stays local', fetchCalls.length === 0)
-}
-
-// ----------------------------------------------------------------------
-// Board footer wiring: direct email, dialog triggers, escape/close state.
-// ----------------------------------------------------------------------
-{
-  {
-    const board = BoardPage
-    slots = []
-    hookIndex = 0
-    store.clear()
-    fetchCalls = []
-    defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel', clipboard })
-    const sessions = {
-      phase: 'ready',
-      ids: ['A'],
-      byId: { A: { displayTitle: 'alpha-task', cwd: '/w', updatedAt: 1000, blank: false } },
-    }
-    const statuses = new Map([['A', { running: false }]])
-    const boardProps = {
-      t: tZh,
+  const sessions = { phase: 'ready', ids: ['A'], byId: { A: { displayTitle: 'alpha-task', cwd: '/w', updatedAt: 1000, blank: false } } }
+  const statuses = new Map([['A', { running: false }]])
+  const renderBoard = (t) => {
+    slots = []; hookIndex = 0; effects = []
+    return BoardPage({
+      t,
       useSessions: sel => sel(sessions),
       useSessionStatus: sel => sel(statuses),
       openSession: () => {},
       sessionId: 'A',
-    }
-    const renderBoard = () => {
-      hookIndex = 0
-      effects = []
-      return board(boardProps)
-    }
-    const walkHost = (node, visit) => {
-      if (node === null || node === undefined || typeof node === 'boolean') return
-      if (typeof node === 'string' || typeof node === 'number') { visit({ text: String(node) }); return }
-      if (Array.isArray(node)) { node.forEach(child => walkHost(child, visit)); return }
-      if (typeof node.type === 'function') { visit(node); return }
-      visit(node)
-      if (node.props && node.props.children !== undefined) walkHost(node.props.children, visit)
-    }
-    const findHost = (tree, predicate) => {
-      let found
-      walkHost(tree, node => { if (found === undefined && node !== null && typeof node === 'object' && node.props && predicate(node)) found = node })
-      return found
-    }
-    let tree = renderBoard()
-    const mailLink = findHost(tree, node => node.type === 'a' && node.props.href === 'mailto:dsh_radar@163.com')
-    check('board footer exposes feedback email', mailLink !== undefined && textOf(mailLink) === 'dsh_radar@163.com')
-    const bugTrigger = findHost(tree, node => node.type === 'button' && textOf(node) === '报告 Bug')
-    const ideaTrigger = findHost(tree, node => node.type === 'button' && textOf(node) === '功能建议')
-    check('board footer has both dialog triggers', bugTrigger !== undefined && ideaTrigger !== undefined)
-    check('no old issue anchors in footer', findHost(tree, node => node.type === 'a' && String(node.props.href || '').includes('template=bug_report.yml')) === undefined)
-    check('dialog hidden initially', findHost(tree, node => node.type === FeedbackDialog) === undefined)
-    bugTrigger.props.onClick()
-    tree = renderBoard()
-    let dialogElement = findHost(tree, node => node.type === FeedbackDialog)
-    check('clicking bug opens feedback dialog as bug', dialogElement !== undefined && dialogElement.props.kind === 'bug' && dialogElement.props.t === tZh)
-    dialogElement.props.onClose()
-    tree = renderBoard()
-    check('closing dialog removes it', findHost(tree, node => node.type === FeedbackDialog) === undefined)
-    findHost(tree, node => node.type === 'button' && textOf(node) === '功能建议').props.onClick()
-    tree = renderBoard()
-    dialogElement = findHost(tree, node => node.type === FeedbackDialog)
-    check('clicking idea opens feedback dialog as idea', dialogElement !== undefined && dialogElement.props.kind === 'idea')
-    dialogElement.props.onKind('bug')
-    tree = renderBoard()
-    dialogElement = findHost(tree, node => node.type === FeedbackDialog)
-    check('dialog kind change flows through board state', dialogElement !== undefined && dialogElement.props.kind === 'bug')
+    })
   }
+
+  globalThis.window.__DSH_BOOT__ = { version: '0.4.0-rc.1' }
+  defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel' })
+  const zhTree = renderBoard(tZh)
+  const zhNodes = findAll(zhTree)
+  const zhLinks = zhNodes.filter(node => node.type === 'a')
+  const zhCta = zhLinks.filter(node => node.props['data-feedback-cta'] === 'true')
+  check('board renders exactly one direct mailto CTA', zhCta.length === 1 && zhLinks.filter(node => String(node.props.href || '').startsWith('mailto:')).length === 1)
+  const zhAnchor = zhCta[0]
+  check('CTA href is a complete mailto template', zhAnchor !== undefined && zhAnchor.props.href.startsWith('mailto:dsh_radar@163.com?subject=') && zhAnchor.props.href.includes('&body='))
+  check('CTA is a native anchor with no JS dialog handler', zhAnchor !== undefined && zhAnchor.type === 'a' && zhAnchor.props.onClick === undefined)
+  const zhLabel = textOf(zhAnchor)
+  check('CTA shows the email feedback label and address', zhLabel.includes('邮件反馈') && zhLabel.includes('dsh_radar@163.com'))
+  check('CTA tooltip explains direct mail template', String(zhAnchor.props.title || '').includes('直接打开系统默认邮件客户端') && String(zhAnchor.props.title || '').includes('Bug 或功能建议'))
+  check('CTA is visually enlarged pill button', S.feedbackCta.display === 'inline-flex' && S.feedbackCta.padding === '9px 16px' && S.feedbackCta.fontSize === '13px' && S.feedbackCta.fontWeight === 600 && S.feedbackCta.borderRadius === '999px' && S.feedbackCta.background.includes('state-business-primary'))
+  const zhComposed = decodeMailto(zhAnchor.props.href)
+  check('board CTA template has both type choices and version', zhComposed.body.includes('[ ] Bug / 问题反馈') && zhComposed.body.includes('[ ] 功能建议') && zhComposed.subject.includes(`v${RADAR_VERSION}`))
+  check('no feedback dialog or old footer buttons remain', zhNodes.every(node => node.props['data-feedback-dialog'] !== 'true' && node.props.role !== 'dialog') && zhNodes.every(node => !(node.type === 'button' && (textOf(node) === '报告 Bug' || textOf(node) === '功能建议'))))
+  const zhGithub = zhLinks.filter(node => String(node.props.href || '').includes('github.com/y-Adrian/dsh-radar/issues/new'))
+  check('GitHub forms remain as secondary footer links', zhGithub.length === 2 && zhGithub.some(node => node.props.href.includes('bug_report.yml')) && zhGithub.some(node => node.props.href.includes('feature_request.yml')) && zhGithub.every(node => node.props.target === '_blank'))
+  check('footer still renders version', findAll(zhTree).some(node => typeof node.props.children === 'string' && node.props.children === `v${RADAR_VERSION}`))
+
+  defineNavigator({ language: 'en-US', userAgent: 'TestBrowser/1.0', platform: 'MacIntel' })
+  const enTree = renderBoard(tEn)
+  const enNodes = findAll(enTree)
+  const enCta = enNodes.find(node => node.type === 'a' && node.props['data-feedback-cta'] === 'true')
+  check('English board has exactly one CTA', enNodes.filter(node => node.type === 'a' && String(node.props.href || '').startsWith('mailto:')).length === 1)
+  const enLabel = textOf(enCta)
+  check('English CTA shows email feedback and address', enLabel.includes('Email feedback') && enLabel.includes('dsh_radar@163.com') && !CJK.test(enLabel))
+  const enComposed = decodeMailto(enCta.props.href)
+  check('English board CTA body offers both type choices', enComposed.body.includes('[ ] Bug report') && enComposed.body.includes('[ ] Feature idea') && enComposed.body.includes('Feedback type (choose one'))
+  check('English board CTA subject is generic', enComposed.subject.toLowerCase().includes('feedback') && enComposed.subject.includes(`v${RADAR_VERSION}`) && !enComposed.subject.toLowerCase().includes('bug') && !enComposed.subject.toLowerCase().includes('feature'))
+  check('English CTA tooltip has no CJK', enCta.props.title && !CJK.test(enCta.props.title))
+  check('English CTA body has no CJK', !CJK.test(enComposed.body) && !CJK.test(enComposed.subject))
+  const enGithub = enNodes.filter(node => node.type === 'a' && String(node.props.href || '').includes('github.com/y-Adrian/dsh-radar/issues/new'))
+  check('English footer keeps GitHub links', enGithub.length === 2)
 }
 
 console.log(JSON.stringify({ passes, total }))

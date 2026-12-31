@@ -43,6 +43,38 @@ try {
   const paneText = await page.evaluate(() => document.querySelector('#pane').textContent)
   assert.ok(paneText.includes('e2e summary') || paneText.includes('alpha'), 'board did not render rows')
 
+  // Feedback footer: one prominent native mailto link that opens a template
+  // with both Bug and Feature choices; no intermediate dialog.
+  const feedback = await page.evaluate(() => {
+    const link = document.querySelector('#pane a[data-feedback-cta="true"]')
+    if (!link) return null
+    let clickedHref = null
+    const onClick = event => { clickedHref = link.getAttribute('href'); event.preventDefault() }
+    link.addEventListener('click', onClick)
+    link.click()
+    link.removeEventListener('click', onClick)
+    return {
+      href: link.getAttribute('href'),
+      label: link.textContent,
+      clickedHref,
+      mailtoCount: document.querySelectorAll('#pane a[href^="mailto:"]').length,
+    }
+  })
+  assert.ok(feedback, 'feedback CTA should be rendered in the footer')
+  assert.equal(feedback.mailtoCount, 1, 'footer should expose exactly one mailto action')
+  assert.equal(feedback.clickedHref, feedback.href, 'clicking the CTA should trigger its mailto link directly')
+  assert.ok(feedback.href.startsWith('mailto:dsh_radar@163.com?subject=') && feedback.href.includes('&body='), 'feedback CTA should carry a prefilled template')
+  assert.ok(feedback.label.includes('dsh_radar@163.com'), 'feedback CTA should show the email address')
+  const feedbackSubject = decodeURIComponent(feedback.href.split('?subject=')[1].split('&body=')[0])
+  const feedbackBody = decodeURIComponent(feedback.href.split('&body=')[1])
+  assert.ok(!/bug|功能建议/i.test(feedbackSubject), 'feedback template subject should not preselect a type')
+  assert.ok(
+    (feedbackBody.includes('[ ] Bug / 问题反馈') && feedbackBody.includes('[ ] 功能建议')) ||
+    (feedbackBody.includes('[ ] Bug report') && feedbackBody.includes('[ ] Feature idea')),
+    'feedback template should offer both Bug and Feature choices',
+  )
+  assert.ok(feedbackBody.includes('contact') || feedbackBody.includes('联系方式'), 'feedback template should include a contact field')
+
   await page.evaluate(() => window.__e2e.clickApprove())
   await page.waitForFunction(() => window.__approved === 'allowed-once', undefined, { timeout: 5000 })
 

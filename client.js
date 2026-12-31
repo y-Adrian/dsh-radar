@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.18'
+    const RADAR_VERSION = '0.5.19'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
     // Email-first feedback channel: GitHub is not reliably reachable from mainland China.
     const FEEDBACK_EMAIL = 'dsh_radar@163.com'
@@ -338,40 +338,26 @@ window.__ModuleLoader__.load({
         prioHint: '从左到右：最高 → 最低；点击色点设置优先级，越高 CFS 虚拟运行时间增长越慢、排得越靠前',
         prioOrder: '色点顺序：左 = 最高，右 = 最低（红 → 橙 → 黄 → 蓝 → 灰）',
         keysHint: '快捷键：j/k 选择，Enter 打开，/ 搜索，Esc 取消',
-        feedbackBug: '报告 Bug',
-        feedbackIdea: '功能建议',
-        feedbackTitle: '反馈与建议',
-        feedbackIntro: '把问题或建议发到下面的邮箱；也可以先填写内容，复制后通过微信、QQ 或其他渠道发送。',
-        feedbackKindBug: '问题反馈',
+        feedbackCta: '邮件反馈',
+        feedbackSubject: 'dsh-radar 用户反馈 v{version}',
+        feedbackTypePrompt: '反馈类型（请二选一：保留要发送的那一项，删除另一项）',
+        feedbackKindBug: 'Bug / 问题反馈',
         feedbackKindIdea: '功能建议',
         feedbackDescriptionLabel: '反馈内容',
-        feedbackPlaceholderBug: '请描述遇到的问题、复现步骤和期望结果…',
-        feedbackPlaceholderIdea: '请描述希望增加或改进的功能，以及使用场景…',
+        feedbackDescriptionHint: '请描述遇到的问题，或希望增加 / 改进的功能',
+        feedbackStepsLabel: '复现步骤（Bug 反馈请填写）',
+        feedbackExpectedLabel: '期望结果（可选）',
         feedbackContactLabel: '联系方式（可选）',
-        feedbackContactField: '联系方式',
-        feedbackContactPlaceholder: '邮箱 / 微信 / QQ，方便回复你',
-        feedbackDiagnostics: '附带运行信息',
-        feedbackDiagnosticsHint: '只附带插件版本、DSH 版本、浏览器 / 系统和视口信息，不会读取或上传任何会话内容。',
+        feedbackDiagnostics: '运行信息（自动生成，可删除）',
         feedbackDiagPlugin: '插件版本',
         feedbackDiagDsh: 'DSH 版本',
         feedbackDiagLocale: '浏览器语言',
         feedbackDiagPlatform: '浏览器 / 系统',
         feedbackDiagViewport: '视口',
-        feedbackCopy: '复制反馈内容',
-        feedbackCopied: '已复制，可粘贴到邮件中',
-        feedbackCopyFailed: '复制失败，请手动选择文本复制',
-        feedbackCopyEmail: '复制邮箱',
-        feedbackEmailCopied: '已复制邮箱',
-        feedbackSendEmail: '用邮件发送',
-        feedbackEmailLabel: '反馈邮箱',
-        feedbackSubjectBug: 'dsh-radar 问题反馈 v{version}',
-        feedbackSubjectIdea: 'dsh-radar 功能建议 v{version}',
-        feedbackGithubHint: '国际用户或习惯 GitHub 的开发者也可以：',
+        feedbackGithubHint: '习惯 GitHub 的开发者也可以：',
         feedbackGithubBug: 'GitHub Bug 表单',
         feedbackGithubIdea: 'GitHub 建议表单',
-        feedbackClose: '关闭反馈',
-        feedbackEmptyHint: '先写下反馈内容，即可复制或发送邮件。',
-        feedbackMailHint: '点击“用邮件发送”会打开系统默认邮件客户端；若未配置邮件客户端，可复制反馈内容后发到上面的邮箱。',
+        feedbackMailHint: '点击邮件反馈会直接打开系统默认邮件客户端，并自动生成反馈模板；请在邮件里选择 Bug 或功能建议。若未配置邮件客户端，可复制内容后发送到 dsh_radar@163.com。',
         schedHint: '顺序按 CFS 虚拟运行时间：跑得越久越靠后，高优先级增长更慢，新建会话从最小 vruntime 起步；等待中的会话不累积虚拟时间。优先级色点左起最高、右至最低。',
         kanbanDoing: '进行中',
         kanbanReview: '待你处理',
@@ -724,40 +710,26 @@ window.__ModuleLoader__.load({
         prioHint: 'Left to right: highest -> lowest; click a dot to set the priority. Higher burns CFS virtual run time slower, so it sorts earlier',
         prioOrder: 'Dot order: left = highest, right = lowest (red -> orange -> yellow -> blue -> grey)',
         keysHint: 'Keys: j/k select, Enter open, / search, Esc clear',
-        feedbackBug: 'Report a bug',
-        feedbackIdea: 'Suggest a feature',
-        feedbackTitle: 'Feedback & suggestions',
-        feedbackIntro: 'Email your bug report or idea to the address below, or write it here and copy it to send however you like.',
+        feedbackCta: 'Email feedback',
+        feedbackSubject: 'dsh-radar feedback v{version}',
+        feedbackTypePrompt: 'Feedback type (choose one: keep the option you want and delete the other)',
         feedbackKindBug: 'Bug report',
         feedbackKindIdea: 'Feature idea',
         feedbackDescriptionLabel: 'Details',
-        feedbackPlaceholderBug: 'What went wrong? Include the steps to reproduce and what you expected…',
-        feedbackPlaceholderIdea: 'What would you like to add or improve, and what is your use case?',
+        feedbackDescriptionHint: 'Describe what went wrong, or the feature you would like to add or improve',
+        feedbackStepsLabel: 'Steps to reproduce (for bug reports)',
+        feedbackExpectedLabel: 'Expected behaviour (optional)',
         feedbackContactLabel: 'Contact (optional)',
-        feedbackContactField: 'Contact',
-        feedbackContactPlaceholder: 'Email / WeChat / QQ, so we can follow up',
-        feedbackDiagnostics: 'Include diagnostics',
-        feedbackDiagnosticsHint: 'Only the plugin version, DSH version, browser/OS and viewport are included. No session content is ever read or uploaded.',
+        feedbackDiagnostics: 'Runtime info (generated automatically, safe to delete)',
         feedbackDiagPlugin: 'Plugin version',
         feedbackDiagDsh: 'DSH version',
         feedbackDiagLocale: 'Browser language',
         feedbackDiagPlatform: 'Browser / OS',
         feedbackDiagViewport: 'Viewport',
-        feedbackCopy: 'Copy feedback',
-        feedbackCopied: 'Copied — paste it into your email',
-        feedbackCopyFailed: 'Copy failed — please select and copy the text manually',
-        feedbackCopyEmail: 'Copy email',
-        feedbackEmailCopied: 'Email copied',
-        feedbackSendEmail: 'Send via email',
-        feedbackEmailLabel: 'Feedback email',
-        feedbackSubjectBug: 'dsh-radar bug report v{version}',
-        feedbackSubjectIdea: 'dsh-radar feature idea v{version}',
-        feedbackGithubHint: 'International users or GitHub contributors can also use:',
+        feedbackGithubHint: 'GitHub contributors can also use:',
         feedbackGithubBug: 'GitHub bug form',
         feedbackGithubIdea: 'GitHub idea form',
-        feedbackClose: 'Close feedback',
-        feedbackEmptyHint: 'Write your feedback first, then copy it or send it by email.',
-        feedbackMailHint: '“Send via email” opens your default mail app. If none is configured, copy the feedback and send it to the address above.',
+        feedbackMailHint: 'Clicking Email feedback opens your default mail app with a ready-to-fill template; choose Bug report or Feature idea inside the email. If no mail app is configured, copy the content and send it to dsh_radar@163.com.',
         schedHint: 'Ordered by CFS virtual run time: the longer it ran the later it sorts, higher priority accrues slower, and a new session starts at the smallest vruntime; waiting sessions accrue nothing. Priority dots read highest (left) to lowest (right).',
         kanbanDoing: 'Doing',
         kanbanReview: 'Needs you',
@@ -956,6 +928,21 @@ function formatRunTime(ms) {
         return { text: t('statusUnread'), tone: 'ok', title: t('statusUnreadTitle') }
       }
       return { text: t('statusIdle'), tone: 'muted', title: t('statusIdleTitle') }
+    }
+
+    // A row belongs to the Done column when it was finished while the board
+    // was watching (local marker) OR when DSH still reports it as finished
+    // but unviewed (completionUnread). Already-finished background Sessions
+    // never pass through a local running -> stopped transition, so relying on
+    // the marker alone made them vanish from every column.
+    function rowIsDone(row) {
+      if (row === undefined || row === null) return false
+      const status = row.status
+      // Live activity always wins over a stale local marker.
+      if (row.running === true || (status !== undefined && status !== null && status.running === true)) return false
+      if (status !== undefined && status !== null && status.pendingInteraction !== undefined) return false
+      if (row.finished === true || row.unread === true) return true
+      return status !== undefined && status !== null && status.completionUnread === true
     }
 
     const TONE = {
@@ -1350,7 +1337,7 @@ function formatRunTime(ms) {
         case 'approval': return kind === 'approval'
         case 'question': return kind === 'question'
         case 'plan': return kind === 'plan-review'
-        case 'done': return row.finished === true
+        case 'done': return rowIsDone(row)
         case 'stalled': return stallMs() > 0 && row.running === true && typeof row.updatedAt === 'number' && Date.now() - row.updatedAt > stallMs()
         default: return true
       }
@@ -2028,228 +2015,35 @@ function formatRunTime(ms) {
         textDecoration: 'underline',
         cursor: 'pointer',
       },
-      feedbackLinkButton: {
-        border: 'none',
-        background: 'transparent',
-        padding: 0,
-        font: 'inherit',
-        color: 'var(--dsw-alias-label-secondary)',
-        textDecoration: 'underline',
-        cursor: 'pointer',
-      },
-      feedbackOverlay: {
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1200,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        boxSizing: 'border-box',
-        background: 'rgba(15, 23, 42, 0.42)',
-      },
-      feedbackDialog: {
-        width: 'min(560px, 100%)',
-        maxHeight: 'calc(100vh - 32px)',
-        overflowY: 'auto',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-        padding: '18px',
-        borderRadius: '14px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        background: 'var(--dsw-alias-bg-base)',
-        color: 'var(--dsw-alias-label-primary)',
-        boxShadow: '0 18px 60px rgba(0, 0, 0, 0.28)',
-        fontSize: '13px',
-        lineHeight: 1.5,
-      },
-      feedbackHead: {
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '10px',
-      },
-      feedbackTitle: {
-        margin: 0,
-        fontSize: '16px',
-        fontWeight: 600,
-      },
-      feedbackClose: {
-        border: 'none',
-        background: 'transparent',
-        color: 'var(--dsw-alias-label-secondary)',
-        fontSize: '20px',
-        lineHeight: 1,
-        padding: '2px 6px',
-        borderRadius: '6px',
-        cursor: 'pointer',
-      },
-      feedbackIntro: {
-        margin: 0,
-        fontSize: '12px',
-        color: 'var(--dsw-alias-label-secondary)',
-      },
-      feedbackEmailRow: {
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '8px',
-        padding: '8px 10px',
-        borderRadius: '8px',
-        border: '1px solid var(--dsw-alias-border-l1)',
-        background: 'var(--dsw-alias-bg-layer-1)',
-      },
-      feedbackEmailLabel: {
-        fontSize: '12px',
-        color: 'var(--dsw-alias-label-tertiary)',
-      },
-      feedbackEmailLink: {
-        color: 'var(--dsw-alias-state-business-primary)',
-        fontWeight: 600,
-        textDecoration: 'none',
-      },
-      feedbackMiniButton: {
-        marginLeft: 'auto',
-        padding: '3px 8px',
-        borderRadius: '6px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        background: 'var(--dsw-alias-bg-layer-1)',
-        color: 'var(--dsw-alias-label-secondary)',
-        fontFamily: 'inherit',
-        fontSize: '11px',
-        cursor: 'pointer',
-      },
-      feedbackKinds: {
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '6px',
-      },
-      feedbackKind: {
-        padding: '5px 10px',
-        borderRadius: '8px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        background: 'transparent',
-        color: 'var(--dsw-alias-label-secondary)',
-        fontFamily: 'inherit',
-        fontSize: '12px',
-        cursor: 'pointer',
-      },
-      feedbackKindActive: {
-        border: '1px solid #4150B8',
-        color: '#4150B8',
-        background: 'rgba(65, 80, 184, 0.08)',
-        fontWeight: 600,
-      },
-      feedbackLabel: {
-        fontSize: '12px',
-        fontWeight: 600,
-        color: 'var(--dsw-alias-label-secondary)',
-      },
-      feedbackTextarea: {
-        width: '100%',
-        boxSizing: 'border-box',
-        minHeight: '96px',
-        resize: 'vertical',
-        padding: '8px 10px',
-        borderRadius: '8px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        background: 'var(--dsw-alias-bg-layer-1)',
-        color: 'var(--dsw-alias-label-primary)',
-        fontFamily: 'inherit',
-        fontSize: '13px',
-        lineHeight: 1.5,
-      },
-      feedbackInput: {
-        width: '100%',
-        boxSizing: 'border-box',
-        padding: '6px 10px',
-        borderRadius: '8px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        background: 'var(--dsw-alias-bg-layer-1)',
-        color: 'var(--dsw-alias-label-primary)',
-        fontFamily: 'inherit',
-        fontSize: '13px',
-      },
-      feedbackCheckRow: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '6px',
-        fontSize: '12px',
-        color: 'var(--dsw-alias-label-primary)',
-        cursor: 'pointer',
-      },
-      feedbackHint: {
-        fontSize: '11px',
-        lineHeight: 1.5,
-        color: 'var(--dsw-alias-label-tertiary)',
-      },
-      feedbackDiagnosticsBox: {
-        margin: 0,
-        padding: '8px 10px',
-        maxHeight: '130px',
-        overflowY: 'auto',
-        borderRadius: '8px',
-        border: '1px solid var(--dsw-alias-border-l1)',
-        background: 'var(--dsw-alias-bg-layer-1)',
-        color: 'var(--dsw-alias-label-secondary)',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        fontSize: '11px',
-        whiteSpace: 'pre-wrap',
-        wordBreak: 'break-all',
-      },
-      feedbackActions: {
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '8px',
-        marginTop: '2px',
-      },
-      feedbackPrimary: {
+      feedbackCta: {
         display: 'inline-flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        padding: '7px 14px',
-        borderRadius: '8px',
+        flexWrap: 'wrap',
+        gap: '8px',
+        padding: '9px 16px',
+        borderRadius: '999px',
         border: '1px solid transparent',
         background: 'var(--dsw-alias-state-business-primary)',
         color: 'var(--dsw-alias-bg-base)',
         fontFamily: 'inherit',
         fontSize: '13px',
         fontWeight: 600,
+        lineHeight: 1.25,
         textDecoration: 'none',
         cursor: 'pointer',
+        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
       },
-      feedbackButton: {
-        padding: '7px 12px',
-        borderRadius: '8px',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        background: 'var(--dsw-alias-bg-layer-1)',
-        color: 'var(--dsw-alias-label-primary)',
-        fontFamily: 'inherit',
-        fontSize: '13px',
-        cursor: 'pointer',
-      },
-      feedbackDisabled: {
-        opacity: 0.45,
-        cursor: 'not-allowed',
-      },
-      feedbackStatus: {
+      feedbackCtaEmail: {
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
         fontSize: '12px',
-        color: '#1D7A3C',
-      },
-      feedbackError: {
-        fontSize: '12px',
-        color: '#B42318',
+        fontWeight: 500,
+        opacity: 0.9,
       },
       feedbackGithub: {
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: '6px',
-        paddingTop: '8px',
-        borderTop: '1px solid var(--dsw-alias-border-l1)',
         fontSize: '11px',
         color: 'var(--dsw-alias-label-tertiary)',
       },
@@ -5088,8 +4882,8 @@ function formatRunTime(ms) {
       const visibleRows = disambiguateTitles(rows)
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
-      const finishedCount = ordered.filter(row => row.finished === true).length
-      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || row.finished !== true)), [ordered, query, showDone])
+      const finishedCount = ordered.filter(row => rowIsDone(row)).length
+      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || !rowIsDone(row))), [ordered, query, showDone])
       // Cross-session content search: free-text tokens are also matched against
       // prompts and answers on the host (debounced; host caches per-fold corpus).
       const searchText = useMemo(() => parseQuery(query).terms.join(' ').trim(), [query])
@@ -5161,7 +4955,7 @@ function formatRunTime(ms) {
         const notes = []
         for (const row of rows) {
           const kind = row.status !== undefined ? pendingKind(row.status) : undefined
-          const state = row.finished === true ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
+          const state = rowIsDone(row) ? 'done' : kind === 'approval' ? 'approval' : kind === 'question' ? 'question' : kind === 'plan-review' ? 'plan-review' : ''
           next[row.id] = state
           if (firstPass || state === '' || prev[row.id] === state) continue
           if (prefs.dnd === true) continue
@@ -5338,7 +5132,6 @@ function formatRunTime(ms) {
 
       const [zoom, setZoom] = useState(loadZoom)
       const [alertsOpen, setAlertsOpen] = useState(false)
-      const [feedbackKind, setFeedbackKind] = useState('')
       const [selecting, setSelecting] = useState(false)
       const [picked, setPicked] = useState({})
       const [copied, setCopied] = useState(false)
@@ -5349,7 +5142,6 @@ function formatRunTime(ms) {
       const alertsRef = useRef(null)
       const alertsMenuRef = useRef(null)
       const pageRef = useRef(null)
-      const feedbackOpenRef = useRef(false)
       const [, setAlertsRelayout] = useState(0)
       useEffect(() => {
         if (alertsOpen !== true || typeof document === 'undefined') return undefined
@@ -5741,9 +5533,9 @@ function formatRunTime(ms) {
       const columnOf = row => {
         const manual = manualColumn(row)
         if (manual !== undefined) return manual
-        if (finished[row.id] !== undefined) return 'done'
         if (row.status !== undefined && pendingKind(row.status) !== undefined) return 'review'
         if (row.running === true) return 'doing'
+        if (rowIsDone(row)) return 'done'
         return undefined
       }
       const startDrag = (event, id) => {
@@ -5977,7 +5769,6 @@ function formatRunTime(ms) {
       const visibleIds = groups.reduce((all, group) => all.concat(group.items.map(row => row.id)), [])
       selectedRef.current = selectedId
       visibleRef.current = visibleIds
-      feedbackOpenRef.current = feedbackKind !== ''
       useEffect(() => {
         if (selectedId !== '' && visibleIds.indexOf(selectedId) === -1) setSelectedId('')
       }, [selectedId, visibleIds.join('|')])
@@ -5989,7 +5780,6 @@ function formatRunTime(ms) {
         }
         const handler = event => {
           if (event.metaKey === true || event.ctrlKey === true || event.altKey === true) return
-          if (feedbackOpenRef.current === true) return
           const ids = visibleRef.current
           if (event.key === '/' && inField(event.target) !== true) {
             event.preventDefault()
@@ -6266,35 +6056,30 @@ function formatRunTime(ms) {
           )),
         )
 
+      const feedback = feedbackCompose(t)
+      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
+      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const footer = h('div', { style: S.footer },
         h('div', { style: S.schedHint }, t('schedHint')),
         h('div', { style: S.schedHint }, t('keysHint')),
         h('div', { style: S.footerMeta },
           h('span', null, `v${RADAR_VERSION}`),
-          h('span', null, '·'),
-          h('span', null, t('feedbackEmailLabel')),
-          h('a', { href: `mailto:${FEEDBACK_EMAIL}`, style: S.feedbackLink }, FEEDBACK_EMAIL),
-          h('span', null, '·'),
-          h('button', {
-            type: 'button',
-            style: S.feedbackLinkButton,
-            onClick: () => setFeedbackKind('bug'),
-          }, t('feedbackBug')),
-          h('span', null, '·'),
-          h('button', {
-            type: 'button',
-            style: S.feedbackLinkButton,
-            onClick: () => setFeedbackKind('idea'),
-          }, t('feedbackIdea')),
+          h('a', {
+            href: feedback.href,
+            style: S.feedbackCta,
+            title: t('feedbackMailHint'),
+            'data-feedback-cta': 'true',
+          },
+            h('span', null, `✉️ ${t('feedbackCta')}`),
+            h('span', { style: S.feedbackCtaEmail }, FEEDBACK_EMAIL),
+          ),
         ),
-        feedbackKind === ''
-          ? null
-          : h(FeedbackDialog, {
-            t,
-            kind: feedbackKind,
-            onKind: setFeedbackKind,
-            onClose: () => setFeedbackKind(''),
-          }),
+        h('div', { style: S.feedbackGithub },
+          h('span', null, t('feedbackGithubHint')),
+          h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),
+          h('span', null, '·'),
+          h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubIdea')),
+        ),
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'
@@ -6354,10 +6139,9 @@ function formatRunTime(ms) {
     }
 
     /* ---------------------------------------------------------------- */
-    /* Feedback dialog: email-first, GitHub forms as a secondary route  */
+    /* Email feedback: one click opens the mail client with a template.  */
+    /* The user picks Bug or Feature idea inside the email itself.       */
     /* ---------------------------------------------------------------- */
-
-    const FEEDBACK_COPY_MS = 1800
 
     function feedbackMailto(subject, body, email) {
       const to = typeof email === 'string' && email !== '' ? email : FEEDBACK_EMAIL
@@ -6365,9 +6149,8 @@ function formatRunTime(ms) {
       return `mailto:${to}?subject=${encodeURIComponent(String(subject === undefined || subject === null ? '' : subject))}&body=${encodeURIComponent(normalized)}`
     }
 
-    function feedbackSubjectFor(kind, t, version) {
-      const key = kind === 'idea' ? 'feedbackSubjectIdea' : 'feedbackSubjectBug'
-      return String(t(key)).replace('{version}', String(version === undefined ? RADAR_VERSION : version))
+    function feedbackSubject(t, version) {
+      return String(t('feedbackSubject')).replace('{version}', String(version === undefined ? RADAR_VERSION : version))
     }
 
     function readFeedbackEnvironment() {
@@ -6426,229 +6209,37 @@ function formatRunTime(ms) {
 
     function buildFeedbackBody(input) {
       const source = input !== undefined && input !== null ? input : {}
-      const kind = source.kind === 'idea' ? 'idea' : 'bug'
       const t = source.t
-      const lines = [`[${t(kind === 'idea' ? 'feedbackKindIdea' : 'feedbackKindBug')}]`]
-      const message = String(source.message === undefined || source.message === null ? '' : source.message).trim()
-      if (message !== '') lines.push('', message)
-      const contact = String(source.contact === undefined || source.contact === null ? '' : source.contact).trim()
-      if (contact !== '') lines.push('', `${t('feedbackContactField')}: ${contact}`)
-      if (source.includeDiagnostics !== false) {
-        const diagnostics = String(source.diagnostics === undefined || source.diagnostics === null ? '' : source.diagnostics)
-        if (diagnostics !== '') lines.push('', `--- ${t('feedbackDiagnostics')} ---`, diagnostics)
-      }
+      const env = source.env !== undefined ? source.env : readFeedbackEnvironment()
+      const diagnostics = source.diagnostics !== undefined ? String(source.diagnostics) : feedbackDiagnosticsText(t, env)
+      const lines = [
+        t('feedbackTypePrompt'),
+        `[ ] ${t('feedbackKindBug')}`,
+        `[ ] ${t('feedbackKindIdea')}`,
+        '',
+        `${t('feedbackDescriptionLabel')}:`,
+        t('feedbackDescriptionHint'),
+        '',
+        `${t('feedbackStepsLabel')}:`,
+        '1. ',
+        '2. ',
+        '3. ',
+        '',
+        `${t('feedbackExpectedLabel')}:`,
+        '',
+        `${t('feedbackContactLabel')}:`,
+        '',
+        `--- ${t('feedbackDiagnostics')} ---`,
+      ]
+      if (diagnostics !== '') lines.push(diagnostics)
       return lines.join('\n')
     }
 
-    async function copyFeedbackText(text) {
-      try {
-        if (typeof navigator !== 'undefined' && navigator !== null && navigator.clipboard !== undefined && typeof navigator.clipboard.writeText === 'function') {
-          await navigator.clipboard.writeText(text)
-          return true
-        }
-      } catch {
-        /* fall through to the legacy path below */
-      }
-      try {
-        if (typeof document !== 'undefined' && document !== null && document.body !== undefined && document.body !== null && typeof document.createElement === 'function') {
-          const area = document.createElement('textarea')
-          area.value = text
-          if (typeof area.setAttribute === 'function') area.setAttribute('readonly', '')
-          if (area.style !== undefined) {
-            area.style.position = 'fixed'
-            area.style.top = '-9999px'
-            area.style.opacity = '0'
-          }
-          document.body.appendChild(area)
-          if (typeof area.select === 'function') area.select()
-          const ok = typeof document.execCommand === 'function' && document.execCommand('copy') === true
-          document.body.removeChild(area)
-          if (ok) return true
-        }
-      } catch {
-        /* clipboard unavailable */
-      }
-      return false
-    }
-
-    function FeedbackDialog(props) {
-      const { t, onClose } = props
-      const activeKind = props.kind === 'idea' ? 'idea' : 'bug'
-      const [message, setMessage] = useState('')
-      const [contact, setContact] = useState('')
-      const [includeDiagnostics, setIncludeDiagnostics] = useState(true)
-      const [copied, setCopied] = useState('')
-      const [env] = useState(readFeedbackEnvironment)
-      const areaRef = useRef(null)
-      const timerRef = useRef(0)
-
-      const diagnostics = feedbackDiagnosticsText(t, env)
-      const subject = feedbackSubjectFor(activeKind, t, RADAR_VERSION)
-      const body = buildFeedbackBody({ kind: activeKind, message, contact, includeDiagnostics, diagnostics, t })
-      const mailto = feedbackMailto(subject, body)
-      const canSend = message.trim() !== ''
-      const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
-      const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
-
-      useEffect(() => {
-        try {
-          if (areaRef.current !== null && typeof areaRef.current.focus === 'function') areaRef.current.focus()
-        } catch {
-          /* focus is best-effort */
-        }
-        const onKey = event => {
-          if (event !== null && event !== undefined && event.key === 'Escape') {
-            if (typeof event.stopPropagation === 'function') event.stopPropagation()
-            if (typeof onClose === 'function') onClose()
-          }
-        }
-        if (typeof window !== 'undefined' && window !== null && typeof window.addEventListener === 'function') window.addEventListener('keydown', onKey)
-        return () => {
-          if (typeof window !== 'undefined' && window !== null && typeof window.removeEventListener === 'function') window.removeEventListener('keydown', onKey)
-          if (timerRef.current !== 0) {
-            clearTimeout(timerRef.current)
-            timerRef.current = 0
-          }
-        }
-      }, [])
-
-      const copy = value => {
-        const finish = success => {
-          setCopied(success ? (value === FEEDBACK_EMAIL ? 'email' : 'body') : 'failed')
-          if (!success) {
-            try {
-              if (typeof window !== 'undefined' && window !== null && typeof window.prompt === 'function') window.prompt(t('feedbackCopy'), value)
-            } catch {
-              /* no prompt available */
-            }
-          }
-          if (timerRef.current !== 0) clearTimeout(timerRef.current)
-          timerRef.current = setTimeout(() => {
-            setCopied('')
-            timerRef.current = 0
-          }, FEEDBACK_COPY_MS)
-        }
-        copyFeedbackText(value).then(finish).catch(() => finish(false))
-      }
-
-      const switchKind = next => {
-        if (next === activeKind) return
-        setCopied('')
-        if (typeof props.onKind === 'function') props.onKind(next)
-      }
-
-      const node = h('div', {
-        style: S.feedbackOverlay,
-        onClick: () => {
-          if (typeof onClose === 'function') onClose()
-        },
-      },
-        h('div', {
-          role: 'dialog',
-          'aria-modal': 'true',
-          'aria-label': t('feedbackTitle'),
-          'data-feedback-dialog': 'true',
-          'data-feedback-kind': activeKind,
-          style: S.feedbackDialog,
-          onClick: event => {
-            if (typeof event.stopPropagation === 'function') event.stopPropagation()
-          },
-        },
-          h('div', { style: S.feedbackHead },
-            h('h3', { style: S.feedbackTitle }, t('feedbackTitle')),
-            h('button', {
-              type: 'button',
-              style: S.feedbackClose,
-              title: t('feedbackClose'),
-              'aria-label': t('feedbackClose'),
-              onClick: onClose,
-            }, '\u00d7'),
-          ),
-          h('p', { style: S.feedbackIntro }, t('feedbackIntro')),
-          h('div', { style: S.feedbackEmailRow },
-            h('span', { style: S.feedbackEmailLabel }, t('feedbackEmailLabel')),
-            h('a', { href: `mailto:${FEEDBACK_EMAIL}`, style: S.feedbackEmailLink }, FEEDBACK_EMAIL),
-            h('button', {
-              type: 'button',
-              style: S.feedbackMiniButton,
-              onClick: () => copy(FEEDBACK_EMAIL),
-            }, t('feedbackCopyEmail')),
-          ),
-          h('div', { style: S.feedbackKinds, role: 'group', 'aria-label': t('feedbackTitle') },
-            h('button', {
-              type: 'button',
-              'aria-pressed': activeKind === 'bug' ? 'true' : 'false',
-              style: { ...S.feedbackKind, ...(activeKind === 'bug' ? S.feedbackKindActive : null) },
-              onClick: () => switchKind('bug'),
-            }, t('feedbackKindBug')),
-            h('button', {
-              type: 'button',
-              'aria-pressed': activeKind === 'idea' ? 'true' : 'false',
-              style: { ...S.feedbackKind, ...(activeKind === 'idea' ? S.feedbackKindActive : null) },
-              onClick: () => switchKind('idea'),
-            }, t('feedbackKindIdea')),
-          ),
-          h('div', { style: S.feedbackLabel }, t('feedbackDescriptionLabel')),
-          h('textarea', {
-            ref: areaRef,
-            rows: 5,
-            value: message,
-            placeholder: t(activeKind === 'idea' ? 'feedbackPlaceholderIdea' : 'feedbackPlaceholderBug'),
-            'aria-label': t('feedbackDescriptionLabel'),
-            style: S.feedbackTextarea,
-            onChange: event => {
-              setMessage(event.target.value)
-              if (copied !== '') setCopied('')
-            },
-          }),
-          h('div', { style: S.feedbackLabel }, t('feedbackContactLabel')),
-          h('input', {
-            type: 'text',
-            value: contact,
-            placeholder: t('feedbackContactPlaceholder'),
-            'aria-label': t('feedbackContactLabel'),
-            style: S.feedbackInput,
-            onChange: event => setContact(event.target.value),
-          }),
-          h('label', { style: S.feedbackCheckRow },
-            h('input', {
-              type: 'checkbox',
-              checked: includeDiagnostics,
-              onChange: event => setIncludeDiagnostics(event.target.checked === true),
-            }),
-            h('span', null, t('feedbackDiagnostics')),
-          ),
-          h('div', { style: S.feedbackHint }, t('feedbackDiagnosticsHint')),
-          includeDiagnostics ? h('pre', { style: S.feedbackDiagnosticsBox }, diagnostics) : null,
-          h('div', { style: S.feedbackActions },
-            canSend
-              ? h('a', { href: mailto, style: S.feedbackPrimary, title: t('feedbackMailHint') }, t('feedbackSendEmail'))
-              : h('span', { 'aria-disabled': 'true', style: { ...S.feedbackPrimary, ...S.feedbackDisabled } }, t('feedbackSendEmail')),
-            h('button', {
-              type: 'button',
-              disabled: !canSend,
-              style: { ...S.feedbackButton, ...(canSend ? null : S.feedbackDisabled) },
-              onClick: () => copy(body),
-            }, t('feedbackCopy')),
-          ),
-          copied === '' ? null : h('div', {
-            role: 'status',
-            style: copied === 'failed' ? S.feedbackError : S.feedbackStatus,
-          }, copied === 'body' ? t('feedbackCopied') : copied === 'email' ? t('feedbackEmailCopied') : t('feedbackCopyFailed')),
-          canSend ? null : h('div', { style: S.feedbackHint }, t('feedbackEmptyHint')),
-          h('div', { style: S.feedbackHint }, t('feedbackMailHint')),
-          h('div', { style: S.feedbackGithub },
-            h('span', null, t('feedbackGithubHint')),
-            h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),
-            h('span', null, '\u00b7'),
-            h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubIdea')),
-          ),
-        ),
-      )
-      if (createPortal !== null && typeof document !== 'undefined' && document !== null && document.body !== null && document.body !== undefined) {
-        return createPortal(node, document.body)
-      }
-      return node
+    function feedbackCompose(t, env) {
+      const info = env !== undefined ? env : readFeedbackEnvironment()
+      const subject = feedbackSubject(t)
+      const body = buildFeedbackBody({ t, env: info })
+      return { subject, body, href: feedbackMailto(subject, body, FEEDBACK_EMAIL), env: info }
     }
 
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }

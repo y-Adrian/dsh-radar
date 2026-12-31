@@ -75,11 +75,24 @@ for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
 
 // 4c. Feedback entry points: the website links to both issue forms and the board footer ships them.
 const FEEDBACK_EMAIL = 'dsh_radar@163.com'
-for (const [name, part] of [['zh', zhHtml], ['en', enHtml]]) {
+for (const [name, part, bugChoice, ideaChoice] of [
+  ['zh', zhHtml, '[ ] Bug / 问题反馈', '[ ] 功能建议'],
+  ['en', enHtml, '[ ] Bug report', '[ ] Feature idea'],
+]) {
   ok(part.includes('issues/new?template=bug_report.yml'), `${name} panel does not link the bug report form`)
   ok(part.includes('issues/new?template=feature_request.yml'), `${name} panel does not link the feature request form`)
   ok(part.includes(`mailto:${FEEDBACK_EMAIL}`), `${name} panel does not link the feedback email`)
   ok(part.includes(FEEDBACK_EMAIL), `${name} panel does not show the feedback email`)
+  const templateLink = [...part.matchAll(/href="(mailto:dsh_radar@163\.com\?subject=[^"]+)"/g)]
+    .map(m => m[1].replaceAll('&amp;', '&'))[0]
+  ok(templateLink !== undefined, `${name} panel lacks a prefilled email feedback template link`)
+  const [, subjectRaw, bodyRaw] = templateLink ? templateLink.match(/subject=([^&]*)&body=(.*)$/) || [] : []
+  const subject = decodeURIComponent(subjectRaw || '')
+  const body = decodeURIComponent(bodyRaw || '')
+  ok(subject !== '' && !/bug|功能建议/i.test(subject), `${name} template subject should not preselect a feedback type`)
+  ok(body.includes(bugChoice) && body.includes(ideaChoice), `${name} template must offer both Bug and Feature choices`)
+  ok(body.toLowerCase().includes('contact') || body.includes('联系方式'), `${name} template lacks a contact field`)
+  ok(body.includes('reproduce') || body.includes('复现步骤'), `${name} template lacks a repro-steps field`)
 }
 for (const f of ['bug_report.yml', 'feature_request.yml', 'config.yml']) {
   ok(fs.existsSync(path.join(root, '.github/ISSUE_TEMPLATE', f)), `.github/ISSUE_TEMPLATE/${f} is missing`)

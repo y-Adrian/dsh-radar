@@ -154,11 +154,11 @@
       <h1>dsh-radar，<br />看住所有会话</h1>
       <p class="lead">同时开着好几个会话，dsh-radar 把「进行中 / 待你处理 / 已完成」排成就绪队列：卡片上有摘要、提纲和就绪提示，等待批准、等待回答的请求就在卡片里——看懂，然后就地处理。</p>
       <div class="badges">
-      <span class="badge">v0.5.18</span>
+      <span class="badge">v0.5.19</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">43 个测试文件 + Playwright e2e</span>
+        <span class="badge">44 个测试文件 + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm 本月与累计下载量（来自 npm 官方接口）">⬇ 本月下载 <b data-dl-month>—</b> · 累计 <b data-dl-total>—</b></a>
       </div>
       <div class="cta">
@@ -176,7 +176,7 @@
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/zh-overview.png" width="760" height="900" alt="dsh-radar 总览（中文界面）：进行中、待你处理、已完成三组卡片，含优先级色点、耗时与用量，以及展开的就地批准框。" /></div>
-      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.18）。</figcaption>
+      <figcaption>dsh-radar 总览：三组卡片 + 优先级色点 + 就地批准框（中文界面，v0.5.19）。</figcaption>
     </figure>
   </section>
 
@@ -241,8 +241,8 @@
       </div>
       <div class="feature new">
         <div class="ic">✉️</div>
-        <h3>邮件反馈渠道<span class="new-pill">v0.5.18</span></h3>
-        <p>面板底部直接显示反馈邮箱 <code>dsh_radar@163.com</code>。点「报告 Bug · 功能建议」打开反馈弹窗，可切换问题 / 建议、填写内容与可选联系方式，并选择是否附带运行信息（仅版本、浏览器 / 系统和视口，不读取或上传会话内容）；一键用邮件发送或复制反馈内容。GitHub Issue 表单继续作为备用入口保留。</p>
+        <h3>邮件反馈渠道<span class="new-pill">v0.5.19</span></h3>
+        <p>面板底部是醒目的「✉️ 邮件反馈」按钮并显示 <code>dsh_radar@163.com</code>。点一下直接打开系统默认邮件客户端并生成主题和正文模板：模板同时列出「Bug / 问题反馈」和「功能建议」，由用户自己保留需要的那一项；已带好反馈内容、复现步骤、期望结果、可选联系方式和可删除的运行信息（仅版本、浏览器 / 系统和视口，不读取或上传会话内容）。未配置邮件客户端时可手动复制发送，GitHub Issue 表单继续作为次要入口。</p>
       </div>
       <div class="feature">
         <div class="ic">🗂</div>
@@ -313,7 +313,7 @@ dsh plugin update dsh-radar-board
 
 # 卸载
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.18</code> 锁定版本。</p>
+        <p class="note">装好或升级后重启 DSH（Web 版刷新页面）。插件名以及会话头部、右侧栏标签和面板标题都显示为 <code>dsh-radar</code>；npm 包名是 <code>dsh-radar-board</code>，也可以直接写 <code>dsh-radar-board@0.5.19</code> 锁定版本。</p>
       </div>
       <div>
         <ol class="steps">
@@ -359,6 +359,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
+      <li><span class="ver">0.5.19</span><span class="txt"><strong>邮件反馈直发</strong>：面板底部改为醒目的「✉️ 邮件反馈」胶囊按钮并显示 <code>dsh_radar@163.com</code>，点一下直接拉起默认邮件客户端并生成模板，模板同时列出「Bug / 问题反馈」和「功能建议」两项由用户自己保留需要的一项，自带复现步骤、可选联系方式与可删除的运行信息（不读取会话内容）；<strong>已完成未读修复</strong>：DSH 标记为已完成但尚未查看的会话现在会进入「已完成」列并计入数量，<code>status:done</code> 搜索与隐藏 / 清空已完成同步生效，不再从所有列消失。</span></li>
       <li><span class="ver">0.5.18</span><span class="txt"><strong>邮件反馈渠道</strong>：面板底部直接显示 <code>dsh_radar@163.com</code>，反馈弹窗支持问题 / 建议切换、可选联系方式与运行信息（不含会话内容），可一键用邮件发送或复制内容；<strong>提醒菜单窄栏适配</strong>：🔔 菜单自动适配侧栏与视口边界，窄侧栏下不再截断底部按钮，空间不足时可向上翻转或内部滚动。中英文界面与文档同步更新。</span></li>
       <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams 兼容修复</strong>：DSH 0.4+ 移除了旧的 <code>workspace.path</code>，旧版 AgentTeams 的状态路由因此报错，指挥视图只显示「Could not read team status · HTTP 400」。现在 AgentTeams 路由失败时，雷达会自动回退到本机只读兼容读取工作区 <code>.agent-teams</code> 状态，按同样结构投影团队、成员活动、任务依赖和未读数（邮箱只计数、不返回正文）；未安装 AgentTeams 时仍静默降级。</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>跨会话回答</strong>：顶部新增问答区，先用 DSH 会话索引（不可用时回退本地折叠）跨会话检索，再让当前 DSH 默认模型基于命中的有限摘录生成带编号引用的回答；引用和来源卡片可点击跳回原会话，模型不可用、超时或没有命中时会说明原因并保留已检索到的来源。支持取消与输入法组合输入，回答只保存在页面内存中，不写入任何会话。</span></li>
@@ -403,13 +404,13 @@ dsh plugin remove dsh-radar-board</code></pre>
 
   <section class="block" id="feedback-zh">
     <h2>反馈与贡献</h2>
-    <p class="sub">遇到 bug、界面不好用，或者想要新功能——<strong>国内用户优先发邮件</strong>，不用登录 GitHub。反馈邮箱：<a href="mailto:dsh_radar@163.com"><strong>dsh_radar@163.com</strong></a>。中英文都欢迎；带上截图和版本号（面板左下角，或反馈弹窗里复制）能让我们更快定位。</p>
+    <p class="sub">遇到 bug、界面不好用，或者想要新功能——<strong>国内用户优先发邮件</strong>，不用登录 GitHub。反馈邮箱：<a href="mailto:dsh_radar@163.com"><strong>dsh_radar@163.com</strong></a>。中英文都欢迎；点下面的「发邮件反馈」会直接打开邮件客户端并生成含「Bug / 问题反馈」「功能建议」选项的模板，由你自己保留一项；带上截图能让我们更快定位。</p>
     <div class="cta">
-      <a class="btn primary" href="mailto:dsh_radar@163.com?subject=dsh-radar%20%E4%BD%BF%E7%94%A8%E5%8F%8D%E9%A6%88">📮 发邮件反馈</a>
+      <a class="btn primary" href="mailto:dsh_radar@163.com?subject=dsh-radar%20%E7%94%A8%E6%88%B7%E5%8F%8D%E9%A6%88&amp;body=%E5%8F%8D%E9%A6%88%E7%B1%BB%E5%9E%8B%EF%BC%88%E8%AF%B7%E4%BA%8C%E9%80%89%E4%B8%80%EF%BC%9A%E4%BF%9D%E7%95%99%E8%A6%81%E5%8F%91%E9%80%81%E7%9A%84%E9%82%A3%E4%B8%80%E9%A1%B9%EF%BC%8C%E5%88%A0%E9%99%A4%E5%8F%A6%E4%B8%80%E9%A1%B9%EF%BC%89%0D%0A%5B%20%5D%20Bug%20%2F%20%E9%97%AE%E9%A2%98%E5%8F%8D%E9%A6%88%0D%0A%5B%20%5D%20%E5%8A%9F%E8%83%BD%E5%BB%BA%E8%AE%AE%0D%0A%0D%0A%E5%8F%8D%E9%A6%88%E5%86%85%E5%AE%B9%EF%BC%9A%0D%0A%E8%AF%B7%E6%8F%8F%E8%BF%B0%E9%81%87%E5%88%B0%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E6%88%96%E5%B8%8C%E6%9C%9B%E5%A2%9E%E5%8A%A0%20%2F%20%E6%94%B9%E8%BF%9B%E7%9A%84%E5%8A%9F%E8%83%BD%0D%0A%0D%0A%E5%A4%8D%E7%8E%B0%E6%AD%A5%E9%AA%A4%EF%BC%88Bug%20%E5%8F%8D%E9%A6%88%E8%AF%B7%E5%A1%AB%E5%86%99%EF%BC%89%EF%BC%9A%0D%0A1.%20%0D%0A2.%20%0D%0A3.%20%0D%0A%0D%0A%E6%9C%9F%E6%9C%9B%E7%BB%93%E6%9E%9C%EF%BC%88%E5%8F%AF%E9%80%89%EF%BC%89%EF%BC%9A%0D%0A%0D%0A%E8%81%94%E7%B3%BB%E6%96%B9%E5%BC%8F%EF%BC%88%E5%8F%AF%E9%80%89%EF%BC%89%EF%BC%9A%0D%0A%0D%0A%E6%8F%92%E4%BB%B6%E7%89%88%E6%9C%AC%EF%BC%88%E9%9D%A2%E6%9D%BF%E5%BA%95%E9%83%A8%E6%98%BE%E7%A4%BA%EF%BC%89%EF%BC%9A">📮 发邮件反馈</a>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 GitHub 报告 Bug</a>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 GitHub 功能建议</a>
     </div>
-    <p class="note">dsh-radar 面板底部也直接显示反馈邮箱；点「报告 Bug · 功能建议」会打开反馈弹窗，可填写内容与可选联系方式，并选择是否附带运行信息（仅插件 / DSH 版本、浏览器语言、系统和视口，不会读取或上传任何会话内容），再一键用邮件发送或复制反馈内容。习惯 GitHub 的开发者仍可使用上方两个 Issue 表单，表单会要求填写插件版本、DSH 版本与系统环境，并预留截图 / 日志栏。</p>
+    <p class="note">dsh-radar 面板底部同样有醒目的「✉️ 邮件反馈」按钮和反馈邮箱；点一下直接打开默认邮件客户端并生成模板，模板同时提供「Bug / 问题反馈」和「功能建议」两项由你自行选择，并已带好复现步骤、可选联系方式和可删除的运行信息（仅插件 / DSH 版本、浏览器语言、系统和视口，不会读取或上传任何会话内容）。如果本机没有配置邮件客户端，可手动复制模板发到该邮箱。习惯 GitHub 的开发者仍可使用上方两个 Issue 表单，表单会要求填写插件版本、DSH 版本与系统环境，并预留截图 / 日志栏。</p>
   </section>
 
   <div class="lang-foot">
@@ -432,11 +433,11 @@ dsh plugin remove dsh-radar-board</code></pre>
       <h1>dsh-radar<br />Every session, one board</h1>
       <p class="lead">Running several sessions at once? dsh-radar puts them in a ready queue across Doing / Needs you / Done, gives every card a summary, an outline and a ready marker, and keeps approvals and questions right on the card — so you can read, decide and act without hunting for the right tab.</p>
       <div class="badges">
-        <span class="badge">v0.5.18</span>
+        <span class="badge">v0.5.19</span>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">43 test files + Playwright e2e</span>
+        <span class="badge">44 test files + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm downloads this month and all time (npm official API)">⬇ <b data-dl-month>—</b> downloads this month · <b data-dl-total>—</b> all time</a>
       </div>
       <div class="cta">
@@ -454,7 +455,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
     <figure class="shot">
       <div class="frame"><img src="./screenshots/en-overview.png" width="760" height="900" alt="dsh-radar overview in English: Doing, Needs you and Done card groups with priority dots, elapsed time and token usage, and an inline approval box." /></div>
-      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.18).</figcaption>
+      <figcaption>dsh-radar at a glance: three card groups, priority dots and an inline approval box (English UI, v0.5.19).</figcaption>
     </figure>
   </section>
 
@@ -519,8 +520,8 @@ dsh plugin remove dsh-radar-board</code></pre>
       </div>
       <div class="feature new">
         <div class="ic">✉️</div>
-        <h3>Email feedback<span class="new-pill">v0.5.18</span></h3>
-        <p>The board footer shows the feedback email <code>dsh_radar@163.com</code>. "Report a bug" and "Suggest a feature" open a bilingual feedback dialog where you can switch between bug and idea, write a message, optionally leave a contact, and choose whether to include diagnostics (versions, browser / OS and viewport only — no session content). Send it with your mail app in one click or copy the feedback; GitHub issue forms remain available as a secondary route.</p>
+        <h3>Email feedback<span class="new-pill">v0.5.19</span></h3>
+        <p>The board footer has a prominent "✉️ Email feedback" button showing <code>dsh_radar@163.com</code>. Clicking it opens your default mail client directly with a prefilled subject and body template: both "Bug report" and "Feature idea" are listed for you to keep whichever applies, with fields for details, steps to reproduce, expected behaviour, an optional contact and removable runtime info (versions, browser / OS and viewport only — no session content). If no mail client is configured, copy and send it manually; GitHub issue forms remain a secondary route.</p>
       </div>
       <div class="feature">
         <div class="ic">🗂</div>
@@ -591,7 +592,7 @@ dsh plugin update dsh-radar-board
 
 # uninstall
 dsh plugin remove dsh-radar-board</code></pre>
-        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.18</code> if you like.</p>
+        <p class="note">Restart DSH (or refresh the web page) after installing or upgrading. The plugin name, and its labels in the session header, right sidebar and panel title, are all <code>dsh-radar</code>; the npm package is <code>dsh-radar-board</code>. Pin a version with <code>dsh-radar-board@0.5.19</code> if you like.</p>
       </div>
       <div>
         <ol class="steps">
@@ -637,6 +638,7 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
+      <li><span class="ver">0.5.19</span><span class="txt"><strong>One-click email feedback</strong>: the board footer is now a prominent "✉️ Email feedback" pill showing <code>dsh_radar@163.com</code>. One click opens your default mail client with a prefilled template that lists both Bug report and Feature idea for you to keep whichever applies, with repro steps, an optional contact and removable runtime info (never session content). <strong>Finished-but-unread fix</strong>: sessions DSH reports as finished but not yet viewed now appear in Done and are counted; <code>status:done</code> search and hide / clear-done behave consistently, so they no longer vanish from every column.</span></li>
       <li><span class="ver">0.5.18</span><span class="txt"><strong>Email feedback</strong>: the board footer now shows <code>dsh_radar@163.com</code>, and the feedback dialog supports bug / idea switching, an optional contact and optional diagnostics (never session content), with one-click email or copy; <strong>narrow-sidebar reminder menu</strong>: the 🔔 menu now clamps to the sidebar and viewport, flips upward or scrolls internally when space is tight, and no longer clips its bottom buttons. Both Chinese and English UI and docs are updated.</span></li>
       <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams compatibility fix</strong>: DSH 0.4+ removed the old <code>workspace.path</code>, so AgentTeams' state route failed and the command view only showed "Could not read team status · HTTP 400". When that route fails, radar now falls back to a local read-only compatibility reader of the workspace's <code>.agent-teams</code> state, projecting teams, member activity, task dependencies and unread counts in the same shape (mailboxes contribute counts only, never message bodies). It still degrades silently when AgentTeams is not installed.</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>Cross-session answers</strong>: a new ask section at the top searches across sessions with DSH's session index (falling back to locally folded sessions when unavailable), then sends the bounded matching excerpts to the current DSH default model for a grounded answer with numbered citations. Citations and source cards jump back to the original session; missing sources, no default model, timeouts or failures explain why while keeping retrieved sources. IME composition and cancellation are handled, answers live only in page memory, and no session is written.</span></li>
@@ -681,13 +683,13 @@ dsh plugin remove dsh-radar-board</code></pre>
 
   <section class="block" id="feedback-en">
     <h2>Feedback &amp; contributing</h2>
-    <p class="sub">Found a bug, found something awkward, or want a new feature? <strong>Email is the primary route</strong> — no GitHub account needed. Feedback email: <a href="mailto:dsh_radar@163.com"><strong>dsh_radar@163.com</strong></a>. English and Chinese are both welcome; a screenshot and the version number (bottom-left of the panel, or copied from the feedback dialog) help us track it down faster.</p>
+    <p class="sub">Found a bug, found something awkward, or want a new feature? <strong>Email is the primary route</strong> — no GitHub account needed. Feedback email: <a href="mailto:dsh_radar@163.com"><strong>dsh_radar@163.com</strong></a>. English and Chinese are both welcome; "Email feedback" below opens your mail client with a template offering both Bug report and Feature idea for you to keep one. A screenshot helps us track it down faster.</p>
     <div class="cta">
-      <a class="btn primary" href="mailto:dsh_radar@163.com?subject=dsh-radar%20feedback">📮 Email feedback</a>
+      <a class="btn primary" href="mailto:dsh_radar@163.com?subject=dsh-radar%20feedback&amp;body=Feedback%20type%20%28choose%20one%3A%20keep%20the%20option%20you%20want%20and%20delete%20the%20other%29%0D%0A%5B%20%5D%20Bug%20report%0D%0A%5B%20%5D%20Feature%20idea%0D%0A%0D%0ADetails%3A%0D%0ADescribe%20what%20went%20wrong%2C%20or%20the%20feature%20you%20would%20like%20to%20add%20or%20improve%0D%0A%0D%0ASteps%20to%20reproduce%20%28for%20bug%20reports%29%3A%0D%0A1.%20%0D%0A2.%20%0D%0A3.%20%0D%0A%0D%0AExpected%20behaviour%20%28optional%29%3A%0D%0A%0D%0AContact%20%28optional%29%3A%0D%0A%0D%0APlugin%20version%20%28shown%20at%20the%20bottom%20of%20the%20panel%2C%20optional%29%3A">📮 Email feedback</a>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 Report a bug on GitHub</a>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 Suggest a feature on GitHub</a>
     </div>
-    <p class="note">The dsh-radar board footer shows the feedback email directly. "Report a bug" and "Suggest a feature" open an in-plugin feedback dialog where you can write your message, optionally leave a contact, and choose whether to include diagnostics (only the plugin/DSH versions, browser language, OS/browser and viewport — no session content is ever read or uploaded), then send it with one click via email or copy the feedback. Developers who prefer GitHub can still use the two issue forms above; they ask for plugin version, DSH version and environment, and leave room for screenshots and logs.</p>
+    <p class="note">The dsh-radar board footer has the same prominent "✉️ Email feedback" button and address. Clicking it opens your default mail client directly with a prefilled template that offers both Bug report and Feature idea for you to pick yourself, plus sections for steps to reproduce, an optional contact and removable runtime info (plugin / DSH versions, browser language, OS / browser and viewport only — no session content is ever read or uploaded). If no mail client is configured, copy the template and send it to the email address manually. Developers who prefer GitHub can still use the two issue forms above; they ask for plugin version, DSH version and environment, and leave room for screenshots and logs.</p>
   </section>
 
   <div class="lang-foot">

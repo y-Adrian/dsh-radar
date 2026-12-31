@@ -117,6 +117,21 @@ function formatRunTime(ms) {
       return { text: t('statusIdle'), tone: 'muted', title: t('statusIdleTitle') }
     }
 
+    // A row belongs to the Done column when it was finished while the board
+    // was watching (local marker) OR when DSH still reports it as finished
+    // but unviewed (completionUnread). Already-finished background Sessions
+    // never pass through a local running -> stopped transition, so relying on
+    // the marker alone made them vanish from every column.
+    function rowIsDone(row) {
+      if (row === undefined || row === null) return false
+      const status = row.status
+      // Live activity always wins over a stale local marker.
+      if (row.running === true || (status !== undefined && status !== null && status.running === true)) return false
+      if (status !== undefined && status !== null && status.pendingInteraction !== undefined) return false
+      if (row.finished === true || row.unread === true) return true
+      return status !== undefined && status !== null && status.completionUnread === true
+    }
+
     const TONE = {
       danger: 'var(--dsw-alias-state-error-primary)',
       warn: 'var(--dsw-alias-state-warning-primary)',
@@ -509,7 +524,7 @@ function formatRunTime(ms) {
         case 'approval': return kind === 'approval'
         case 'question': return kind === 'question'
         case 'plan': return kind === 'plan-review'
-        case 'done': return row.finished === true
+        case 'done': return rowIsDone(row)
         case 'stalled': return stallMs() > 0 && row.running === true && typeof row.updatedAt === 'number' && Date.now() - row.updatedAt > stallMs()
         default: return true
       }
