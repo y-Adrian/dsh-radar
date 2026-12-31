@@ -15,6 +15,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
+import { spawn } from 'node:child_process'
 import { readFile, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -40,6 +41,13 @@ const TEAMS_PATH = '/plugins/dsh-radar/teams'
 const QUEUE_PATH = '/plugins/dsh-radar/queue'
 const WEBHOOK_PATH = '/plugins/dsh-radar/webhook'
 const SPEND_PATH = '/plugins/dsh-radar/spend'
+/** Open the OS mail client for the desktop app, whose shell blocks mailto: navigation. */
+const OPEN_EMAIL_PATH = '/plugins/dsh-radar/open-email'
+const FEEDBACK_EMAIL = 'dsh_radar@163.com'
+const MAX_FEEDBACK_SUBJECT_CHARS = 200
+const MAX_FEEDBACK_BODY_CHARS = 4_000
+const MAX_FEEDBACK_MAILTO_CHARS = 12_000
+const MAILTO_LAUNCH_TIMEOUT_MS = 5_000
 /** Cross-session question answering: retrieve excerpts, then ask the default model. */
 const ASK_PATH = '/plugins/dsh-radar/ask'
 const MAX_ASK_QUESTION_CHARS = 1_200
@@ -145,6 +153,67 @@ async function readJsonRequest(req, maxBytes = 1_000_000) {
     throw new RequestBodyError('body must be an object', 400)
   }
   return value
+}
+
+/** Build the mailto URL for a feedback template. The recipient is fixed by the caller. */
+export function buildFeedbackMailto(subject, body, email = FEEDBACK_EMAIL) {
+  const to = typeof email === 'string' && email !== '' ? email : FEEDBACK_EMAIL
+  const normalized = String(body === undefined || body === null ? '' : body).replace(/\r?\n/g, '\r\n')
+  return `mailto:${to}?subject=${encodeURIComponent(String(subject === undefined || subject === null ? '' : subject))}&body=${encodeURIComponent(normalized)}`
+}
+
+/** The platform command that hands a mailto URL to the default mail application. */
+export function mailtoLaunchCommand(platform, mailto) {
+  if (typeof mailto !== 'string' || !mailto.startsWith('mailto:')) return undefined
+  if (platform === 'darwin') return { command: 'open', args: [mailto] }
+  if (platform === 'win32') return { command: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', mailto] }
+  if (platform === 'linux' || platform === 'freebsd' || platform === 'openbsd') {
+    return { command: 'xdg-open', args: [mailto] }
+  }
+  return undefined
+}
+
+/**
+ * Launch the OS mail handler without a shell. Resolves to { ok } so the route
+ * can show the manual fallback when no handler is configured.
+ */
+export function launchMailto(mailto, options = {}) {
+  const platform = typeof options.platform === 'string' ? options.platform : process.platform
+  const spawnImpl = typeof options.spawnImpl === 'function' ? options.spawnImpl : spawn
+  const timeoutMs = typeof options.timeoutMs === 'number' && options.timeoutMs > 0
+    ? options.timeoutMs
+    : MAILTO_LAUNCH_TIMEOUT_MS
+  const command = mailtoLaunchCommand(platform, mailto)
+  if (command === undefined) return Promise.resolve({ ok: false, error: 'unsupported platform' })
+  return new Promise((resolve) => {
+    let settled = false
+    let timer
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      resolve(result)
+    }
+    let child
+    try {
+      child = spawnImpl(command.command, command.args, { stdio: 'ignore', windowsHide: true })
+    } catch {
+      finish({ ok: false, error: 'mail client unavailable' })
+      return
+    }
+    if (child === null || child === undefined) {
+      finish({ ok: false, error: 'mail client unavailable' })
+      return
+    }
+    child.once?.('error', () => finish({ ok: false, error: 'mail client unavailable' }))
+    child.once?.('exit', (code) => {
+      if (code === 0) finish({ ok: true })
+      else finish({ ok: false, error: 'mail client unavailable' })
+    })
+    // Some launchers stay attached to the mail client; once it is spawned,
+    // waiting past the timeout no longer means failure.
+    timer = setTimeout(() => finish({ ok: true }), timeoutMs)
+  })
 }
 
 /** Only official HTTPS bot endpoints on the default port are accepted. */
@@ -1280,7 +1349,7 @@ export async function enqueueRun(ctx, body) {
   return { ok: true, sessionId }
 }
 
-export function apply(ctx) {
+export function apply(ctx, options = {}) {
   const raw = ctx.get('webServer') ?? (() => {
     try {
       return ctx.get('httpServer')
@@ -1304,6 +1373,7 @@ export function apply(ctx) {
       return undefined
     }
   })
+  const openMailClient = typeof options.launchMailto === 'function' ? options.launchMailto : launchMailto
 
   const fold = async (query, id, knownValue) => {
     const cached = cache.get(id)
@@ -2031,8 +2101,58 @@ export function apply(ctx) {
     },
   }
 
+  const openEmailRoute = {
+    kind: 'exact',
+    path: OPEN_EMAIL_PATH,
+    async handler(req, res) {
+      const respond = (status, payload) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify(payload))
+      }
+      if (req.method !== 'POST') {
+        respond(405, { error: 'method not allowed' })
+        return
+      }
+      let body
+      try {
+        body = await readJsonRequest(req, 32_000)
+      } catch (error) {
+        respond(error instanceof RequestBodyError ? error.status : 400, { error: 'invalid request body' })
+        return
+      }
+      const subject = typeof body.subject === 'string' ? body.subject.trim() : ''
+      const text = typeof body.body === 'string' ? body.body : ''
+      if (subject === '' || text.trim() === '') {
+        respond(400, { error: 'subject and body are required' })
+        return
+      }
+      if (subject.length > MAX_FEEDBACK_SUBJECT_CHARS || text.length > MAX_FEEDBACK_BODY_CHARS
+        || /[\u0000-\u001f\u007f]/.test(subject) || text.includes('\u0000')) {
+        respond(400, { error: 'invalid or oversized feedback' })
+        return
+      }
+      const mailto = buildFeedbackMailto(subject, text, FEEDBACK_EMAIL)
+      if (mailto.length > MAX_FEEDBACK_MAILTO_CHARS) {
+        respond(400, { error: 'feedback is too long' })
+        return
+      }
+      let opened = { ok: false }
+      try {
+        opened = await openMailClient(mailto)
+      } catch {
+        opened = { ok: false }
+      }
+      if (opened.ok) {
+        respond(200, { ok: true })
+        return
+      }
+      ctx.logger?.warn?.('radar: could not open the mail client')
+      respond(502, { error: 'mail client unavailable' })
+    },
+  }
+
   ctx.effect(() => {
-    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(lineageRoute), routes.register(teamsRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(askRoute), routes.register(queueRoute), routes.register(webhookRoute), routes.register(spendRoute)]
+    const disposals = [routes.register(route), routes.register(toolcallRoute), routes.register(outlineRoute), routes.register(lineageRoute), routes.register(teamsRoute), routes.register(replyRoute), routes.register(searchRoute), routes.register(askRoute), routes.register(queueRoute), routes.register(webhookRoute), routes.register(spendRoute), routes.register(openEmailRoute)]
     return () => {
       for (const dispose of disposals) dispose?.()
     }

@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     const ROUTE = '/plugins/dsh-radar/sessions'
 
     // Injected by scripts/build.mjs from package.json — shown in the footer and prefilled into issue links.
-    const RADAR_VERSION = '0.5.19'
+    const RADAR_VERSION = '0.5.20'
     const ISSUE_BASE = 'https://github.com/y-Adrian/dsh-radar/issues/new'
     // Email-first feedback channel: GitHub is not reliably reachable from mainland China.
     const FEEDBACK_EMAIL = 'dsh_radar@163.com'
@@ -59,6 +59,8 @@ window.__ModuleLoader__.load({
     const SEARCH_ROUTE = '/plugins/dsh-radar/search'
     /** Today's token spend per workspace (host folds usage + price book). */
     const SPEND_ROUTE = '/plugins/dsh-radar/spend'
+    /** Desktop app: hand the feedback mailto to the OS mail client (the shell blocks mailto navigation). */
+    const OPEN_EMAIL_ROUTE = '/plugins/dsh-radar/open-email'
     /** Board -> root overlay: show this pending approval menu. */
     const MENU_EVENT = 'dsh-radar:approval-menu'
     /** Root overlay -> board: close the approval menu. */
@@ -358,6 +360,14 @@ window.__ModuleLoader__.load({
         feedbackGithubBug: 'GitHub Bug 表单',
         feedbackGithubIdea: 'GitHub 建议表单',
         feedbackMailHint: '点击邮件反馈会直接打开系统默认邮件客户端，并自动生成反馈模板；请在邮件里选择 Bug 或功能建议。若未配置邮件客户端，可复制内容后发送到 dsh_radar@163.com。',
+        feedbackOpening: '正在打开系统默认邮件客户端…',
+        feedbackOpened: '已请求打开系统邮件客户端；若没有弹出写邮件窗口，请从程序坞或任务栏切到邮件应用。',
+        feedbackOpenFailed: '未能自动打开邮件客户端。可复制下面的邮箱或反馈模板，手动发送到 dsh_radar@163.com。',
+        feedbackCopyEmail: '复制邮箱',
+        feedbackCopyTemplate: '复制反馈模板',
+        feedbackCopiedEmail: '已复制邮箱',
+        feedbackCopiedTemplate: '已复制反馈模板',
+        feedbackCopyFailed: '复制失败，请手动选择并复制。',
         schedHint: '顺序按 CFS 虚拟运行时间：跑得越久越靠后，高优先级增长更慢，新建会话从最小 vruntime 起步；等待中的会话不累积虚拟时间。优先级色点左起最高、右至最低。',
         kanbanDoing: '进行中',
         kanbanReview: '待你处理',
@@ -730,6 +740,14 @@ window.__ModuleLoader__.load({
         feedbackGithubBug: 'GitHub bug form',
         feedbackGithubIdea: 'GitHub idea form',
         feedbackMailHint: 'Clicking Email feedback opens your default mail app with a ready-to-fill template; choose Bug report or Feature idea inside the email. If no mail app is configured, copy the content and send it to dsh_radar@163.com.',
+        feedbackOpening: 'Opening your default mail app…',
+        feedbackOpened: 'Asked your system mail app to open. If no compose window appears, switch to your mail app from the Dock or taskbar.',
+        feedbackOpenFailed: 'Could not open your mail app automatically. Copy the address or the template below and send it to dsh_radar@163.com.',
+        feedbackCopyEmail: 'Copy email',
+        feedbackCopyTemplate: 'Copy template',
+        feedbackCopiedEmail: 'Email copied',
+        feedbackCopiedTemplate: 'Template copied',
+        feedbackCopyFailed: 'Copy failed; please select and copy manually.',
         schedHint: 'Ordered by CFS virtual run time: the longer it ran the later it sorts, higher priority accrues slower, and a new session starts at the smallest vruntime; waiting sessions accrue nothing. Priority dots read highest (left) to lowest (right).',
         kanbanDoing: 'Doing',
         kanbanReview: 'Needs you',
@@ -2046,6 +2064,46 @@ function formatRunTime(ms) {
         gap: '6px',
         fontSize: '11px',
         color: 'var(--dsw-alias-label-tertiary)',
+      },
+      feedbackNote: {
+        fontSize: '11px',
+        lineHeight: 1.5,
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      feedbackFallback: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        padding: '8px 10px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: '8px',
+        background: 'var(--dsw-alias-bg-layer-2)',
+        fontSize: '11px',
+        lineHeight: 1.5,
+        color: 'var(--dsw-alias-label-secondary)',
+      },
+      feedbackFallbackActions: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '6px',
+      },
+      feedbackFallbackBtn: {
+        fontFamily: 'inherit',
+        fontSize: '11px',
+        fontWeight: 600,
+        padding: '5px 10px',
+        borderRadius: '7px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-state-business-primary)',
+        cursor: 'pointer',
+      },
+      feedbackFallbackEmail: {
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+        fontSize: '11px',
+        color: 'var(--dsw-alias-label-secondary)',
+        userSelect: 'text',
       },
       count: {
         fontSize: '11px',
@@ -4678,11 +4736,14 @@ function formatRunTime(ms) {
       const [queueThenText, setQueueThenText] = useState('')
       const [queueThenOpen, setQueueThenOpen] = useState(false)
       const [queueTick, setQueueTick] = useState(0)
+      const [feedbackState, setFeedbackState] = useState('idle')
+      const [feedbackCopied, setFeedbackCopied] = useState('')
       const command = useCommandData()
       const [commandOpen, setCommandOpen] = useState(loadCommandOpen)
       const queueRef = useRef(queue)
       queueRef.current = queue
       const queueBusyRef = useRef(false)
+      const feedbackBusyRef = useRef(false)
       const searchRef = useRef(null)
       const selectedRef = useRef('')
       const visibleRef = useRef([])
@@ -6057,6 +6118,73 @@ function formatRunTime(ms) {
         )
 
       const feedback = feedbackCompose(t)
+      const feedbackInDesktop = feedbackDesktopApp()
+      const onFeedbackClick = (event) => {
+        if (!feedbackInDesktop) return
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (feedbackBusyRef.current) return
+        feedbackBusyRef.current = true
+        setFeedbackState('opening')
+        setFeedbackCopied('')
+        const request = typeof fetch === 'function'
+          ? fetch(OPEN_EMAIL_ROUTE, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ subject: feedback.subject, body: feedback.body }),
+            })
+          : Promise.reject(new Error('fetch unavailable'))
+        Promise.resolve(request)
+          .then(async response => {
+            let data = null
+            try { data = await response.json() } catch {}
+            if (!response.ok || data === null || data.ok !== true) {
+              throw new Error(data && data.error ? data.error : `HTTP ${response.status}`)
+            }
+            setFeedbackState('opened')
+          })
+          .catch(() => {
+            setFeedbackState('failed')
+          })
+          .finally(() => {
+            feedbackBusyRef.current = false
+          })
+      }
+      const copyFeedbackPart = (part) => {
+        const value = part === 'email' ? FEEDBACK_EMAIL : feedback.body
+        Promise.resolve(copyFeedbackText(value))
+          .then(copied => { setFeedbackCopied(copied === true ? part : 'failed') })
+          .catch(() => { setFeedbackCopied('failed') })
+      }
+      const feedbackStatus = feedbackState === 'opening'
+        ? h('div', { style: S.feedbackNote, role: 'status', 'data-feedback-status': 'opening' }, t('feedbackOpening'))
+        : feedbackState === 'opened'
+          ? h('div', { style: S.feedbackNote, role: 'status', 'data-feedback-status': 'opened' }, t('feedbackOpened'))
+          : feedbackState === 'failed'
+            ? h('div', { style: S.feedbackFallback, role: 'alert', 'data-feedback-fallback': 'true' },
+                h('div', null, t('feedbackOpenFailed')),
+                h('div', { style: S.feedbackFallbackActions },
+                  h('button', {
+                    type: 'button',
+                    style: S.feedbackFallbackBtn,
+                    'data-feedback-copy': 'email',
+                    onClick: () => copyFeedbackPart('email'),
+                  }, feedbackCopied === 'email' ? t('feedbackCopiedEmail') : t('feedbackCopyEmail')),
+                  h('button', {
+                    type: 'button',
+                    style: S.feedbackFallbackBtn,
+                    'data-feedback-copy': 'template',
+                    onClick: () => copyFeedbackPart('template'),
+                  }, feedbackCopied === 'template' ? t('feedbackCopiedTemplate') : t('feedbackCopyTemplate')),
+                  h('span', { style: S.feedbackFallbackEmail }, FEEDBACK_EMAIL),
+                ),
+                feedbackCopied === 'failed'
+                  ? h('div', { style: S.feedbackNote, role: 'status' }, t('feedbackCopyFailed'))
+                  : null,
+              )
+            : null
+      const feedbackCtaStyle = feedbackState === 'opening'
+        ? { ...S.feedbackCta, opacity: 0.72, cursor: 'progress' }
+        : S.feedbackCta
       const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const footer = h('div', { style: S.footer },
@@ -6066,14 +6194,17 @@ function formatRunTime(ms) {
           h('span', null, `v${RADAR_VERSION}`),
           h('a', {
             href: feedback.href,
-            style: S.feedbackCta,
+            style: feedbackCtaStyle,
             title: t('feedbackMailHint'),
             'data-feedback-cta': 'true',
+            'aria-busy': feedbackState === 'opening' ? 'true' : undefined,
+            onClick: feedbackInDesktop ? onFeedbackClick : undefined,
           },
             h('span', null, `✉️ ${t('feedbackCta')}`),
             h('span', { style: S.feedbackCtaEmail }, FEEDBACK_EMAIL),
           ),
         ),
+        feedbackStatus,
         h('div', { style: S.feedbackGithub },
           h('span', null, t('feedbackGithubHint')),
           h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),
@@ -6240,6 +6371,46 @@ function formatRunTime(ms) {
       const subject = feedbackSubject(t)
       const body = buildFeedbackBody({ t, env: info })
       return { subject, body, href: feedbackMailto(subject, body, FEEDBACK_EMAIL), env: info }
+    }
+
+    /** DSH Desktop exposes dshDesktop (fully on dsh-app://app, at least protocolVersion elsewhere). */
+    function feedbackDesktopApp() {
+      try {
+        if (typeof window !== 'undefined' && window !== null && window.dshDesktop !== undefined && window.dshDesktop !== null) return true
+        if (typeof window !== 'undefined' && window !== null && window.location && window.location.protocol === 'dsh-app:') return true
+      } catch {
+        /* detection is best-effort */
+      }
+      return false
+    }
+
+    /** Copy text with the same Clipboard API + execCommand fallback as the web UI. */
+    async function copyFeedbackText(text) {
+      const value = String(text)
+      try {
+        if (typeof navigator !== 'undefined' && navigator !== null && navigator.clipboard
+          && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(value)
+          return true
+        }
+      } catch {
+        /* fall through to execCommand */
+      }
+      try {
+        if (typeof document === 'undefined' || document === null) return false
+        const area = document.createElement('textarea')
+        area.value = value
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.select()
+        const copied = typeof document.execCommand === 'function' && document.execCommand('copy') === true
+        area.remove()
+        return copied
+      } catch {
+        return false
+      }
     }
 
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }

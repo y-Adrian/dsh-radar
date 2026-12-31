@@ -75,6 +75,53 @@ try {
   )
   assert.ok(feedbackBody.includes('contact') || feedbackBody.includes('联系方式'), 'feedback template should include a contact field')
 
+  // DSH Desktop: the shell blocks native mailto: navigation, so the same CTA
+  // must POST the template to the authenticated host opener and show status.
+  const desktop = await browser.newPage()
+  const desktopErrors = []
+  desktop.on('pageerror', error => desktopErrors.push(String(error)))
+  desktop.on('console', message => {
+    if (message.type() === 'error') desktopErrors.push(message.text())
+  })
+  await desktop.addInitScript(() => { window.dshDesktop = { protocolVersion: 1 } })
+  await desktop.goto('file://' + path.join(root, 'e2e', 'index.html'))
+  await desktop.waitForFunction(() => window.__e2eReady === true, undefined, { timeout: 15000 })
+  assert.deepEqual(await desktop.evaluate(() => window.__errors), [], 'desktop harness errors')
+  await desktop.evaluate(() => window.__e2e.clickHeaderChip())
+  await desktop.waitForFunction(() => document.querySelector('#pane').textContent.includes('alpha'), undefined, { timeout: 8000 })
+  await desktop.evaluate(() => document.querySelector('#pane a[data-feedback-cta="true"]').click())
+  await desktop.waitForSelector('#pane [data-feedback-status="opened"]', { timeout: 5000 })
+  const desktopOpened = await desktop.evaluate(() => ({
+    status: document.querySelector('#pane [data-feedback-status="opened"]').textContent,
+    calls: window.__feedbackOpens.map(call => ({
+      url: call.url,
+      method: call.method,
+      body: call.body ? JSON.parse(call.body) : null,
+    })),
+    href: document.querySelector('#pane a[data-feedback-cta="true"]').getAttribute('href'),
+  }))
+  assert.equal(desktopOpened.calls.length, 1, 'desktop CTA should call the host opener once')
+  assert.ok(desktopOpened.calls[0].url.includes('/plugins/dsh-radar/open-email'), 'desktop CTA should use the host opener route: ' + desktopOpened.calls[0].url)
+  assert.equal(desktopOpened.calls[0].method, 'POST', 'desktop opener should be a POST')
+  assert.ok(desktopOpened.calls[0].body && desktopOpened.calls[0].body.subject && desktopOpened.calls[0].body.body.includes('[ ] Bug / 问题反馈'), 'desktop opener should carry the generated template')
+  assert.ok(!desktopOpened.calls[0].body.email && !desktopOpened.calls[0].body.url, 'desktop opener should not allow recipient or URL overrides')
+  assert.ok(desktopOpened.status.includes('已请求打开系统邮件客户端'), 'desktop should show the opened status')
+  assert.ok(desktopOpened.href.startsWith('mailto:dsh_radar@163.com?'), 'desktop keeps the mailto href as a fallback')
+
+  await desktop.evaluate(() => {
+    window.__feedbackFail = true
+    document.querySelector('#pane a[data-feedback-cta="true"]').click()
+  })
+  await desktop.waitForSelector('#pane [data-feedback-fallback="true"]', { timeout: 5000 })
+  const desktopFallback = await desktop.evaluate(() => ({
+    text: document.querySelector('#pane [data-feedback-fallback="true"]').textContent,
+    copyButtons: [...document.querySelectorAll('#pane [data-feedback-fallback="true"] [data-feedback-copy]')].map(button => button.textContent),
+  }))
+  assert.ok(desktopFallback.text.includes('未能自动打开邮件客户端'), 'desktop failure should explain the fallback')
+  assert.deepEqual(desktopFallback.copyButtons, ['复制邮箱', '复制反馈模板'], 'desktop failure should offer copy email and copy template')
+  assert.deepEqual(desktopErrors, [], 'desktop page errors: ' + desktopErrors.join('; '))
+  await desktop.close()
+
   await page.evaluate(() => window.__e2e.clickApprove())
   await page.waitForFunction(() => window.__approved === 'allowed-once', undefined, { timeout: 5000 })
 

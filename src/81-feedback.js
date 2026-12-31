@@ -101,3 +101,43 @@
       const body = buildFeedbackBody({ t, env: info })
       return { subject, body, href: feedbackMailto(subject, body, FEEDBACK_EMAIL), env: info }
     }
+
+    /** DSH Desktop exposes dshDesktop (fully on dsh-app://app, at least protocolVersion elsewhere). */
+    function feedbackDesktopApp() {
+      try {
+        if (typeof window !== 'undefined' && window !== null && window.dshDesktop !== undefined && window.dshDesktop !== null) return true
+        if (typeof window !== 'undefined' && window !== null && window.location && window.location.protocol === 'dsh-app:') return true
+      } catch {
+        /* detection is best-effort */
+      }
+      return false
+    }
+
+    /** Copy text with the same Clipboard API + execCommand fallback as the web UI. */
+    async function copyFeedbackText(text) {
+      const value = String(text)
+      try {
+        if (typeof navigator !== 'undefined' && navigator !== null && navigator.clipboard
+          && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(value)
+          return true
+        }
+      } catch {
+        /* fall through to execCommand */
+      }
+      try {
+        if (typeof document === 'undefined' || document === null) return false
+        const area = document.createElement('textarea')
+        area.value = value
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.select()
+        const copied = typeof document.execCommand === 'function' && document.execCommand('copy') === true
+        area.remove()
+        return copied
+      } catch {
+        return false
+      }
+    }

@@ -13,7 +13,7 @@ if (!raw.includes(ANCHOR)) {
   console.error('FAIL  feedback anchor not found; update the feedback test')
   process.exit(1)
 }
-const src = raw.replace(ANCHOR, `    globalThis.__feedbackInternals = { BoardPage, FEEDBACK_EMAIL, ISSUE_BASE, RADAR_VERSION, S, feedbackMailto, feedbackSubject, readFeedbackEnvironment, feedbackDiagnosticsText, buildFeedbackBody, feedbackCompose }
+const src = raw.replace(ANCHOR, `    globalThis.__feedbackInternals = { BoardPage, FEEDBACK_EMAIL, ISSUE_BASE, OPEN_EMAIL_ROUTE, RADAR_VERSION, S, feedbackMailto, feedbackSubject, readFeedbackEnvironment, feedbackDiagnosticsText, buildFeedbackBody, feedbackCompose, feedbackDesktopApp, copyFeedbackText }
     globalThis.__feedbackDicts = DICTS
 ${ANCHOR}`)
 
@@ -122,7 +122,8 @@ const CJK = /[\u3400-\u9fff]/
     'feedbackDescriptionLabel', 'feedbackDescriptionHint', 'feedbackStepsLabel', 'feedbackExpectedLabel',
     'feedbackContactLabel', 'feedbackDiagnostics', 'feedbackDiagPlugin', 'feedbackDiagDsh', 'feedbackDiagLocale',
     'feedbackDiagPlatform', 'feedbackDiagViewport', 'feedbackGithubHint', 'feedbackGithubBug', 'feedbackGithubIdea',
-    'feedbackMailHint']
+    'feedbackMailHint', 'feedbackOpening', 'feedbackOpened', 'feedbackOpenFailed', 'feedbackCopyEmail',
+    'feedbackCopyTemplate', 'feedbackCopiedEmail', 'feedbackCopiedTemplate', 'feedbackCopyFailed']
   const keysZh = Object.keys(dicts.zh).filter(key => key.startsWith('feedback'))
   const keysEn = Object.keys(dicts.en).filter(key => key.startsWith('feedback'))
   check('all required feedback keys exist in zh and en', required.every(key => typeof dicts.zh[key] === 'string' && dicts.zh[key].trim() !== '' && typeof dicts.en[key] === 'string' && dicts.en[key].trim() !== ''))
@@ -254,6 +255,135 @@ check('github issue base retained', ISSUE_BASE === 'https://github.com/y-Adrian/
   check('English CTA body has no CJK', !CJK.test(enComposed.body) && !CJK.test(enComposed.subject))
   const enGithub = enNodes.filter(node => node.type === 'a' && String(node.props.href || '').includes('github.com/y-Adrian/dsh-radar/issues/new'))
   check('English footer keeps GitHub links', enGithub.length === 2)
+}
+
+// ----------------------------------------------------------------------
+// DSH Desktop: native mailto is blocked by the shell, so the CTA asks the
+// authenticated host route to open the mail client and offers copy fallback.
+// ----------------------------------------------------------------------
+{
+  const sessions = { phase: 'ready', ids: ['A'], byId: { A: { displayTitle: 'alpha-task', cwd: '/w', updatedAt: 1000, blank: false } } }
+  const statuses = new Map([['A', { running: false }]])
+  const mountBoard = (t) => {
+    slots = []
+    hookIndex = 0
+    effects = []
+    const props = {
+      t,
+      useSessions: sel => sel(sessions),
+      useSessionStatus: sel => sel(statuses),
+      openSession: () => {},
+      sessionId: 'A',
+    }
+    return { render() { hookIndex = 0; return BoardPage(props) } }
+  }
+  const tick = async () => { for (let i = 0; i < 14; i += 1) await Promise.resolve() }
+  const findCta = tree => findAll(tree).find(node => node.type === 'a' && node.props['data-feedback-cta'] === 'true')
+  const findStatus = tree => findAll(tree).find(node => node.props && (node.props['data-feedback-status'] !== undefined || node.props.role === 'status'))
+  const response = (status, payload) => ({ ok: status >= 200 && status < 300, status, json: async () => payload })
+
+  defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel' })
+  delete globalThis.window.dshDesktop
+  delete globalThis.window.location
+  check('plain browser is not desktop', internals.feedbackDesktopApp() === false)
+  globalThis.window.dshDesktop = { protocolVersion: 1 }
+  check('dshDesktop bridge is detected', internals.feedbackDesktopApp() === true)
+  delete globalThis.window.dshDesktop
+  globalThis.window.location = { protocol: 'dsh-app:' }
+  check('dsh-app protocol is detected', internals.feedbackDesktopApp() === true)
+  delete globalThis.window.location
+  globalThis.window.dshDesktop = { protocolVersion: 1 }
+
+  // Success path: click is intercepted, one POST carries the template, status updates.
+  const fetchCalls = []
+  let resolveFetch
+  globalThis.fetch = (url, options) => {
+    fetchCalls.push({ url, options })
+    return new Promise(resolve => { resolveFetch = resolve })
+  }
+  const mounted = mountBoard(tZh)
+  let tree = mounted.render()
+  let cta = findCta(tree)
+  check('desktop CTA has a click handler', typeof cta.props.onClick === 'function')
+  check('desktop CTA keeps a copyable mailto href', cta.props.href.startsWith('mailto:dsh_radar@163.com?'))
+  let prevented = false
+  cta.props.onClick({ preventDefault() { prevented = true } })
+  check('desktop click prevents blocked mailto navigation', prevented === true)
+  cta.props.onClick({ preventDefault() { prevented = true } })
+  check('desktop click is ignored while a launch is pending', fetchCalls.length === 1)
+  check('desktop click targets the same-origin host route', fetchCalls[0].url === '/plugins/dsh-radar/open-email' && fetchCalls[0].options.method === 'POST')
+  const sent = JSON.parse(fetchCalls[0].options.body)
+  check('desktop POST carries subject and the complete template', sent.subject.includes(`v${RADAR_VERSION}`) && sent.body.includes('[ ] Bug / 问题反馈') && sent.body.includes('[ ] 功能建议') && sent.body.includes('运行信息'))
+  check('desktop does not send a recipient override', sent.email === undefined && sent.to === undefined && sent.url === undefined)
+  tree = mounted.render()
+  const opening = findStatus(tree)
+  check('desktop shows opening status', opening !== undefined && opening.props['data-feedback-status'] === 'opening' && textOf(opening).includes('正在打开'))
+  resolveFetch(response(200, { ok: true }))
+  await tick()
+  tree = mounted.render()
+  const opened = findAll(tree).find(node => node.props && node.props['data-feedback-status'] === 'opened')
+  check('desktop success shows opened status', opened !== undefined && textOf(opened).includes('已请求打开系统邮件客户端'))
+  check('desktop success hides fallback', findAll(tree).every(node => node.props['data-feedback-fallback'] !== 'true'))
+
+  // Failure path: 502 from the host shows localized fallback with working copy buttons.
+  fetchCalls.length = 0
+  globalThis.fetch = async (url, options) => {
+    fetchCalls.push({ url, options })
+    return response(502, { error: 'mail client unavailable' })
+  }
+  const mountedFail = mountBoard(tZh)
+  let failTree = mountedFail.render()
+  cta = findCta(failTree)
+  cta.props.onClick({ preventDefault() {} })
+  await tick()
+  failTree = mountedFail.render()
+  const fallback = findAll(failTree).find(node => node.props && node.props['data-feedback-fallback'] === 'true')
+  check('desktop failure shows fallback message', fallback !== undefined && textOf(fallback).includes('未能自动打开邮件客户端'))
+  const copyEmailButton = findAll(failTree).find(node => node.type === 'button' && node.props['data-feedback-copy'] === 'email')
+  const copyTemplateButton = findAll(failTree).find(node => node.type === 'button' && node.props['data-feedback-copy'] === 'template')
+  check('desktop failure offers copy email and template', copyEmailButton !== undefined && copyTemplateButton !== undefined
+    && textOf(copyEmailButton) === '复制邮箱' && textOf(copyTemplateButton) === '复制反馈模板')
+
+  const written = []
+  defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel', clipboard: { writeText: async text => { written.push(text) } } })
+  copyEmailButton.props.onClick()
+  await tick()
+  failTree = mountedFail.render()
+  check('copy email writes the fixed address', written[0] === 'dsh_radar@163.com')
+  check('copy email label confirms success', findAll(failTree).some(node => node.type === 'button' && node.props['data-feedback-copy'] === 'email' && textOf(node) === '已复制邮箱'))
+  const copyTemplateAgain = findAll(failTree).find(node => node.type === 'button' && node.props['data-feedback-copy'] === 'template')
+  copyTemplateAgain.props.onClick()
+  await tick()
+  failTree = mountedFail.render()
+  const expectedTemplate = internals.feedbackCompose(tZh).body
+  check('copy template writes the generated feedback template', written[1] === expectedTemplate && written[1].includes('[ ] Bug / 问题反馈') && written[1].includes('[ ] 功能建议'))
+  check('copy template label confirms success', findAll(failTree).some(node => node.type === 'button' && node.props['data-feedback-copy'] === 'template' && textOf(node) === '已复制反馈模板'))
+
+  defineNavigator({ language: 'zh-CN', userAgent: 'TestBrowser/1.0', platform: 'MacIntel', clipboard: { writeText: async () => { throw new Error('denied') } } })
+  const originalExecCommand = globalThis.document.execCommand
+  globalThis.document.execCommand = () => false
+  const copyFailing = findAll(failTree).find(node => node.type === 'button' && node.props['data-feedback-copy'] === 'email')
+  copyFailing.props.onClick()
+  await tick()
+  failTree = mountedFail.render()
+  check('copy failure shows manual copy message', findAll(failTree).some(node => node.props && node.props.role === 'status' && textOf(node) === '复制失败，请手动选择并复制。'))
+  if (originalExecCommand === undefined) delete globalThis.document.execCommand
+  else globalThis.document.execCommand = originalExecCommand
+
+  // English desktop failure stays localized and keeps both copy actions.
+  defineNavigator({ language: 'en-US', userAgent: 'TestBrowser/1.0', platform: 'MacIntel' })
+  const mountedEn = mountBoard(tEn)
+  let enTree = mountedEn.render()
+  cta = findCta(enTree)
+  check('English desktop CTA has a click handler', typeof cta.props.onClick === 'function')
+  cta.props.onClick({ preventDefault() {} })
+  await tick()
+  enTree = mountedEn.render()
+  const enFallback = findAll(enTree).find(node => node.props && node.props['data-feedback-fallback'] === 'true')
+  const enText = enFallback === undefined ? '' : textOf(enFallback)
+  check('English desktop failure is localized', enFallback !== undefined && enText.includes('Could not open your mail app automatically') && enText.includes('Copy email') && enText.includes('Copy template') && !CJK.test(enText))
+  delete globalThis.window.dshDesktop
+  delete globalThis.window.location
 }
 
 console.log(JSON.stringify({ passes, total }))

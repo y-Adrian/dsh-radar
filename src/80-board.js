@@ -64,11 +64,14 @@
       const [queueThenText, setQueueThenText] = useState('')
       const [queueThenOpen, setQueueThenOpen] = useState(false)
       const [queueTick, setQueueTick] = useState(0)
+      const [feedbackState, setFeedbackState] = useState('idle')
+      const [feedbackCopied, setFeedbackCopied] = useState('')
       const command = useCommandData()
       const [commandOpen, setCommandOpen] = useState(loadCommandOpen)
       const queueRef = useRef(queue)
       queueRef.current = queue
       const queueBusyRef = useRef(false)
+      const feedbackBusyRef = useRef(false)
       const searchRef = useRef(null)
       const selectedRef = useRef('')
       const visibleRef = useRef([])
@@ -1443,6 +1446,73 @@
         )
 
       const feedback = feedbackCompose(t)
+      const feedbackInDesktop = feedbackDesktopApp()
+      const onFeedbackClick = (event) => {
+        if (!feedbackInDesktop) return
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (feedbackBusyRef.current) return
+        feedbackBusyRef.current = true
+        setFeedbackState('opening')
+        setFeedbackCopied('')
+        const request = typeof fetch === 'function'
+          ? fetch(OPEN_EMAIL_ROUTE, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ subject: feedback.subject, body: feedback.body }),
+            })
+          : Promise.reject(new Error('fetch unavailable'))
+        Promise.resolve(request)
+          .then(async response => {
+            let data = null
+            try { data = await response.json() } catch {}
+            if (!response.ok || data === null || data.ok !== true) {
+              throw new Error(data && data.error ? data.error : `HTTP ${response.status}`)
+            }
+            setFeedbackState('opened')
+          })
+          .catch(() => {
+            setFeedbackState('failed')
+          })
+          .finally(() => {
+            feedbackBusyRef.current = false
+          })
+      }
+      const copyFeedbackPart = (part) => {
+        const value = part === 'email' ? FEEDBACK_EMAIL : feedback.body
+        Promise.resolve(copyFeedbackText(value))
+          .then(copied => { setFeedbackCopied(copied === true ? part : 'failed') })
+          .catch(() => { setFeedbackCopied('failed') })
+      }
+      const feedbackStatus = feedbackState === 'opening'
+        ? h('div', { style: S.feedbackNote, role: 'status', 'data-feedback-status': 'opening' }, t('feedbackOpening'))
+        : feedbackState === 'opened'
+          ? h('div', { style: S.feedbackNote, role: 'status', 'data-feedback-status': 'opened' }, t('feedbackOpened'))
+          : feedbackState === 'failed'
+            ? h('div', { style: S.feedbackFallback, role: 'alert', 'data-feedback-fallback': 'true' },
+                h('div', null, t('feedbackOpenFailed')),
+                h('div', { style: S.feedbackFallbackActions },
+                  h('button', {
+                    type: 'button',
+                    style: S.feedbackFallbackBtn,
+                    'data-feedback-copy': 'email',
+                    onClick: () => copyFeedbackPart('email'),
+                  }, feedbackCopied === 'email' ? t('feedbackCopiedEmail') : t('feedbackCopyEmail')),
+                  h('button', {
+                    type: 'button',
+                    style: S.feedbackFallbackBtn,
+                    'data-feedback-copy': 'template',
+                    onClick: () => copyFeedbackPart('template'),
+                  }, feedbackCopied === 'template' ? t('feedbackCopiedTemplate') : t('feedbackCopyTemplate')),
+                  h('span', { style: S.feedbackFallbackEmail }, FEEDBACK_EMAIL),
+                ),
+                feedbackCopied === 'failed'
+                  ? h('div', { style: S.feedbackNote, role: 'status' }, t('feedbackCopyFailed'))
+                  : null,
+              )
+            : null
+      const feedbackCtaStyle = feedbackState === 'opening'
+        ? { ...S.feedbackCta, opacity: 0.72, cursor: 'progress' }
+        : S.feedbackCta
       const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const footer = h('div', { style: S.footer },
@@ -1452,14 +1522,17 @@
           h('span', null, `v${RADAR_VERSION}`),
           h('a', {
             href: feedback.href,
-            style: S.feedbackCta,
+            style: feedbackCtaStyle,
             title: t('feedbackMailHint'),
             'data-feedback-cta': 'true',
+            'aria-busy': feedbackState === 'opening' ? 'true' : undefined,
+            onClick: feedbackInDesktop ? onFeedbackClick : undefined,
           },
             h('span', null, `✉️ ${t('feedbackCta')}`),
             h('span', { style: S.feedbackCtaEmail }, FEEDBACK_EMAIL),
           ),
         ),
+        feedbackStatus,
         h('div', { style: S.feedbackGithub },
           h('span', null, t('feedbackGithubHint')),
           h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),

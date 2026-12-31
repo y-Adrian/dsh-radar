@@ -59,6 +59,8 @@ window.__ModuleLoader__.load({
     const SEARCH_ROUTE = '/plugins/dsh-radar/search'
     /** Today's token spend per workspace (host folds usage + price book). */
     const SPEND_ROUTE = '/plugins/dsh-radar/spend'
+    /** Desktop app: hand the feedback mailto to the OS mail client (the shell blocks mailto navigation). */
+    const OPEN_EMAIL_ROUTE = '/plugins/dsh-radar/open-email'
     /** Board -> root overlay: show this pending approval menu. */
     const MENU_EVENT = 'dsh-radar:approval-menu'
     /** Root overlay -> board: close the approval menu. */

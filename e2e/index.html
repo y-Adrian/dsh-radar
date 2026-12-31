@@ -89,10 +89,21 @@
     const headerProps = { t, useSessions, useSessionStatus, openSidebar: () => { openedSidebar = true; renderBoard() } }
     createRoot(document.getElementById('chip')).render(React.createElement(header.component, headerProps))
 
-    window.fetch = async () => ({
-      ok: true, status: 200,
-      json: async () => ({ sessions: [{ id: 'A', summary: 'e2e summary', firstPrompt: 'do the thing', outline: [{ turn: 1, prompt: 'do', response: 'done' }], messageCount: 4, turnCount: 4, updatedAt: 1 }] }),
-    })
+    window.__feedbackOpens = []
+    window.__feedbackFail = false
+    window.fetch = async (url, options) => {
+      if (typeof url === 'string' && url.includes('/plugins/dsh-radar/open-email')) {
+        window.__feedbackOpens.push({ url, method: options && options.method, body: options && options.body })
+        if (window.__feedbackFail) {
+          return { ok: false, status: 502, json: async () => ({ error: 'mail client unavailable' }) }
+        }
+        return { ok: true, status: 200, json: async () => ({ ok: true }) }
+      }
+      return {
+        ok: true, status: 200,
+        json: async () => ({ sessions: [{ id: 'A', summary: 'e2e summary', firstPrompt: 'do the thing', outline: [{ turn: 1, prompt: 'do', response: 'done' }], messageCount: 4, turnCount: 4, updatedAt: 1 }] }),
+      }
+    }
 
     const root = createRoot(document.getElementById('pane'))
     let boardMounted = false
