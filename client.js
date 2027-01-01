@@ -119,11 +119,14 @@ window.__ModuleLoader__.load({
         queueTarget: '目标会话',
         queueNewSession: '新建会话…',
         queueCwd: '工作区路径（新建会话时可选）',
+        queueCwdDefault: '默认当前工作区：{path}',
         queueAdd: '加入队列',
         queueStart: '▶ 开始',
         queuePause: '⏸ 暂停',
         queueClear: '清除已结束',
         queueEmpty: '队列为空',
+        queueIdleActive: '队列已启动，等待新任务；添加提示词后会自动开始。',
+        queueNetworkError: '无法连接到 DSH 宿主，请确认 dsh-radar 面板由 DSH 打开后重试。',
         queueQueued: '等待',
         queueRunning: '执行中',
         queueWaiting: '等待你处理',
@@ -310,6 +313,7 @@ window.__ModuleLoader__.load({
         snoozeRestore: '恢复搁置',
         doneShow: '已完成',
         doneHidden: '显示已完成',
+        doneHide: '隐藏已完成',
         doneClear: '清空已完成',
         doneClearHint: '移除所有「已完成」标记，让卡片回到真实状态',
         batchReadOnly: '批准只读',
@@ -337,7 +341,7 @@ window.__ModuleLoader__.load({
         prioMid: '中',
         prioLow: '低',
         prioLowest: '最低',
-        prioHint: '从左到右：最高 → 最低；点击色点设置优先级，越高 CFS 虚拟运行时间增长越慢、排得越靠前',
+        prioHint: '从左到右：最高 → 最低；点击色点设置显示优先级。只影响同一分组内的显示顺序，不改变实际执行、提醒或接力队列。运行越久排得越靠后，高优先级后移更慢，新建会话靠前，等待不后移',
         prioOrder: '色点顺序：左 = 最高，右 = 最低（红 → 橙 → 黄 → 蓝 → 灰）',
         keysHint: '快捷键：j/k 选择，Enter 打开，/ 搜索，Esc 取消',
         feedbackCta: '邮件反馈',
@@ -357,8 +361,8 @@ window.__ModuleLoader__.load({
         feedbackDiagPlatform: '浏览器 / 系统',
         feedbackDiagViewport: '视口',
         feedbackGithubHint: '习惯 GitHub 的开发者也可以：',
-        feedbackGithubBug: 'GitHub Bug 表单',
-        feedbackGithubIdea: 'GitHub 建议表单',
+        feedbackGithubBug: 'GitHub Bug',
+        feedbackGithubIdea: 'GitHub 建议',
         feedbackMailHint: '点击邮件反馈会直接打开系统默认邮件客户端，并自动生成反馈模板；请在邮件里选择 Bug 或功能建议。若未配置邮件客户端，可复制内容后发送到 dsh_radar@163.com。',
         feedbackOpening: '正在打开系统默认邮件客户端…',
         feedbackOpened: '已请求打开系统邮件客户端；若没有弹出写邮件窗口，请从程序坞或任务栏切到邮件应用。',
@@ -368,7 +372,7 @@ window.__ModuleLoader__.load({
         feedbackCopiedEmail: '已复制邮箱',
         feedbackCopiedTemplate: '已复制反馈模板',
         feedbackCopyFailed: '复制失败，请手动选择并复制。',
-        schedHint: '顺序按 CFS 虚拟运行时间：跑得越久越靠后，高优先级增长更慢，新建会话从最小 vruntime 起步；等待中的会话不累积虚拟时间。优先级色点左起最高、右至最低。',
+        schedHint: '色点仅影响同组显示，不改变实际执行、提醒或接力队列；运行越久越靠后，高优先级后移更慢。',
         kanbanDoing: '进行中',
         kanbanReview: '待你处理',
         kanbanDone: '已完成',
@@ -379,12 +383,27 @@ window.__ModuleLoader__.load({
         manualTag: '手动',
         manualTagTitle: '已手动拖动归类，30 分钟后自动恢复真实状态；点右上角 ↺ 立即恢复',
         openToHandle: '打开会话处理',
-        runTimeTitle: '累计执行时间（调度器统计）',
+        runTimeTitle: '累计执行时间（本插件统计）',
         commandTitle: '指挥视图',
         commandHide: '收起指挥视图',
         commandShow: '展开指挥视图',
         commandRefresh: '刷新团队与子代理状态',
-        commandSummary: '{teams} 个团队 · {agents} 个子代理',
+        commandSummary: '{teams} 个团队 · {agents} 个子代理 · {workspaces} 个工作区',
+        commandCurrentSession: '当前会话',
+        commandActiveWorkspace: '当前活跃',
+        commandWorkspaceTeams: '{n} 个团队',
+        commandWorkspaceAgents: '{n} 个子代理',
+        commandWorkspaceSessions: '{n} 个会话',
+        commandWorkspaceEmpty: '暂无未归档的可见会话',
+        commandUnknownWorkspace: '其他工作区',
+        commandScopeLabel: '监控工作区',
+        commandScopeAll: '全部 {n} 个',
+        commandScopeCount: '{selected} / {total} 个',
+        commandScopeTitle: '选择要纳入指挥视图的工作区',
+        commandScopeSelectAll: '全选',
+        commandScopeClear: '清空',
+        commandScopeNone: '未选择工作区。展开「监控工作区」勾选要纳入的工作区。',
+        commandScopeActiveHidden: '当前活跃工作区未纳入',
         commandTeamsError: '团队状态读取失败',
         commandLineageError: '子代理谱系读取失败',
         teamFallback: '未命名团队',
@@ -499,11 +518,14 @@ window.__ModuleLoader__.load({
         queueTarget: 'Target session',
         queueNewSession: 'New session…',
         queueCwd: 'Workspace path (optional for a new session)',
+        queueCwdDefault: 'Default current workspace: {path}',
         queueAdd: 'Add to queue',
         queueStart: '▶ Start',
         queuePause: '⏸ Pause',
         queueClear: 'Clear finished',
         queueEmpty: 'The queue is empty',
+        queueIdleActive: 'Queue is running. Add a prompt and it will start automatically.',
+        queueNetworkError: 'Could not reach the DSH host. Open dsh-radar inside DSH and try again.',
         queueQueued: 'Queued',
         queueRunning: 'Running',
         queueWaiting: 'Needs you',
@@ -690,6 +712,7 @@ window.__ModuleLoader__.load({
         snoozeRestore: 'Unsnooze',
         doneShow: 'Done',
         doneHidden: 'Show done',
+        doneHide: 'Hide done',
         doneClear: 'Clear done',
         doneClearHint: 'Remove every finished marker and fall back to the real status',
         batchReadOnly: 'Approve read-only',
@@ -717,7 +740,7 @@ window.__ModuleLoader__.load({
         prioMid: 'Normal',
         prioLow: 'Low',
         prioLowest: 'Lowest',
-        prioHint: 'Left to right: highest -> lowest; click a dot to set the priority. Higher burns CFS virtual run time slower, so it sorts earlier',
+        prioHint: 'Left to right: highest -> lowest; click a dot to set display priority. It only changes the display order within the same group — not actual execution, alerts or the task queue. Longer runs drift back, higher priority drifts slower, new sessions start near the front, and waiting sessions stop drifting',
         prioOrder: 'Dot order: left = highest, right = lowest (red -> orange -> yellow -> blue -> grey)',
         keysHint: 'Keys: j/k select, Enter open, / search, Esc clear',
         feedbackCta: 'Email feedback',
@@ -737,8 +760,8 @@ window.__ModuleLoader__.load({
         feedbackDiagPlatform: 'Browser / OS',
         feedbackDiagViewport: 'Viewport',
         feedbackGithubHint: 'GitHub contributors can also use:',
-        feedbackGithubBug: 'GitHub bug form',
-        feedbackGithubIdea: 'GitHub idea form',
+        feedbackGithubBug: 'GitHub bug',
+        feedbackGithubIdea: 'GitHub idea',
         feedbackMailHint: 'Clicking Email feedback opens your default mail app with a ready-to-fill template; choose Bug report or Feature idea inside the email. If no mail app is configured, copy the content and send it to dsh_radar@163.com.',
         feedbackOpening: 'Opening your default mail app…',
         feedbackOpened: 'Asked your system mail app to open. If no compose window appears, switch to your mail app from the Dock or taskbar.',
@@ -748,7 +771,7 @@ window.__ModuleLoader__.load({
         feedbackCopiedEmail: 'Email copied',
         feedbackCopiedTemplate: 'Template copied',
         feedbackCopyFailed: 'Copy failed; please select and copy manually.',
-        schedHint: 'Ordered by CFS virtual run time: the longer it ran the later it sorts, higher priority accrues slower, and a new session starts at the smallest vruntime; waiting sessions accrue nothing. Priority dots read highest (left) to lowest (right).',
+        schedHint: 'Dots only change display order within a group — not execution, alerts or the task queue. Longer runs drift back; higher priority drifts slower.',
         kanbanDoing: 'Doing',
         kanbanReview: 'Needs you',
         kanbanDone: 'Done',
@@ -759,12 +782,27 @@ window.__ModuleLoader__.load({
         manualTag: 'Manual',
         manualTagTitle: 'Moved by hand; snaps back to the real state after 30 minutes (or use ↺)',
         openToHandle: 'Open session to respond',
-        runTimeTitle: 'Accumulated execution time (scheduler)',
+        runTimeTitle: 'Accumulated execution time (tracked by the plugin)',
         commandTitle: 'Command view',
         commandHide: 'Collapse command view',
         commandShow: 'Expand command view',
         commandRefresh: 'Refresh teams and subagents',
-        commandSummary: '{teams} teams · {agents} subagents',
+        commandSummary: '{teams} teams · {agents} subagents · {workspaces} workspaces',
+        commandCurrentSession: 'Current session',
+        commandActiveWorkspace: 'Active now',
+        commandWorkspaceTeams: '{n} teams',
+        commandWorkspaceAgents: '{n} subagents',
+        commandWorkspaceSessions: '{n} sessions',
+        commandWorkspaceEmpty: 'No visible unarchived sessions yet',
+        commandUnknownWorkspace: 'Other workspace',
+        commandScopeLabel: 'Monitored workspaces',
+        commandScopeAll: 'All {n}',
+        commandScopeCount: '{selected} / {total}',
+        commandScopeTitle: 'Choose which workspaces appear in the command view',
+        commandScopeSelectAll: 'Select all',
+        commandScopeClear: 'Clear',
+        commandScopeNone: 'No workspaces selected. Open Monitored workspaces and tick the ones to include in the command view.',
+        commandScopeActiveHidden: 'Active workspace excluded',
         commandTeamsError: 'Could not read team status',
         commandLineageError: 'Could not read subagent lineage',
         teamFallback: 'Untitled team',
@@ -893,9 +931,20 @@ function formatRunTime(ms) {
       return `${days}d`
     }
 
-    const SHOW_DONE_KEY = 'dsh-radar:show-done'
+    const SHOW_DONE_KEY = 'dsh-radar:done-visible'
+    const LEGACY_SHOW_DONE_KEY = 'dsh-radar:show-done'
     function loadShowDone() {
-      try { return window.localStorage.getItem(SHOW_DONE_KEY) !== '0' } catch { return true }
+      try {
+        const current = window.localStorage.getItem(SHOW_DONE_KEY)
+        if (current === '0') return false
+        if (current === '1') return true
+        // Older builds persisted hidden Done under another key. Ignore that
+        // stale preference so upgrading never leaves completed Sessions hidden.
+        try {
+          if (typeof window.localStorage.removeItem === 'function') window.localStorage.removeItem(LEGACY_SHOW_DONE_KEY)
+        } catch { /* storage may be unavailable */ }
+        return true
+      } catch { return true }
     }
     function storeShowDone(value) {
       try { window.localStorage.setItem(SHOW_DONE_KEY, value ? '1' : '0') } catch { /* storage may be unavailable */ }
@@ -2016,7 +2065,7 @@ function formatRunTime(ms) {
         flex: '0 0 auto',
         display: 'flex',
         flexDirection: 'column',
-        gap: '6px',
+        gap: '4px',
         paddingTop: '8px',
         borderTop: '1px solid var(--dsw-alias-border-l1)',
       },
@@ -2034,36 +2083,12 @@ function formatRunTime(ms) {
         cursor: 'pointer',
       },
       feedbackCta: {
-        display: 'inline-flex',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '8px',
-        padding: '9px 16px',
-        borderRadius: '999px',
-        border: '1px solid transparent',
-        background: 'var(--dsw-alias-state-business-primary)',
-        color: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-secondary)',
         fontFamily: 'inherit',
-        fontSize: '13px',
-        fontWeight: 600,
-        lineHeight: 1.25,
-        textDecoration: 'none',
-        cursor: 'pointer',
-        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
-      },
-      feedbackCtaEmail: {
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        fontSize: '12px',
-        fontWeight: 500,
-        opacity: 0.9,
-      },
-      feedbackGithub: {
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '6px',
         fontSize: '11px',
-        color: 'var(--dsw-alias-label-tertiary)',
+        textDecoration: 'underline',
+        textUnderlineOffset: '2px',
+        cursor: 'pointer',
       },
       feedbackNote: {
         fontSize: '11px',
@@ -3182,6 +3207,116 @@ function formatRunTime(ms) {
         cursor: 'pointer',
       },
       commandBody: { display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '6px' },
+      commandScopeBar: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' },
+      commandScopeToggle: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '5px',
+        padding: '3px 8px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '7px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'inherit',
+        fontSize: '11.5px',
+        cursor: 'pointer',
+      },
+      commandScopeLabel: { color: 'var(--dsw-alias-label-secondary)' },
+      commandScopeValue: { fontWeight: 600, color: 'var(--dsw-alias-brand-primary, #4150B8)' },
+      commandScopePanel: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+        padding: '7px 8px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '9px',
+        background: 'var(--dsw-alias-bg-base)',
+      },
+      commandScopeTop: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' },
+      commandScopeHeading: { flex: '1 1 auto', minWidth: 0, fontSize: '11.5px', fontWeight: 600 },
+      commandScopeActions: { display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '0 0 auto' },
+      commandScopeAction: {
+        padding: '2px 7px',
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '6px',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-secondary)',
+        fontFamily: 'inherit',
+        fontSize: '11px',
+        cursor: 'pointer',
+      },
+      commandScopeList: { display: 'flex', flexDirection: 'column', gap: '3px', maxHeight: '220px', overflowY: 'auto' },
+      commandScopeItem: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        minWidth: 0,
+        padding: '4px 6px',
+        borderRadius: '6px',
+        fontSize: '11.5px',
+        cursor: 'pointer',
+      },
+      commandScopeItemName: {
+        flex: '1 1 auto',
+        minWidth: 0,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      commandScopeItemMeta: { flex: '0 0 auto', fontSize: '10.5px', color: 'var(--dsw-alias-label-tertiary)' },
+      commandWorkspace: {
+        border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '10px',
+        background: 'var(--dsw-alias-bg-base)',
+        overflow: 'hidden',
+      },
+      commandWorkspaceActive: { borderColor: 'var(--dsw-alias-brand-primary, #4150B8)' },
+      commandWorkspaceHead: {
+        width: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '6px',
+        padding: '7px 9px',
+        border: 'none',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontFamily: 'inherit',
+        textAlign: 'left',
+        cursor: 'pointer',
+        boxSizing: 'border-box',
+      },
+      commandWorkspaceTitle: {
+        flex: '0 1 auto',
+        minWidth: 0,
+        fontSize: '12px',
+        fontWeight: 600,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      commandWorkspaceMeta: {
+        flex: '0 1 auto',
+        minWidth: 0,
+        marginLeft: 'auto',
+        fontSize: '10.5px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      },
+      commandWorkspaceBody: { display: 'flex', flexDirection: 'column', gap: '6px', padding: '7px' },
+      commandCurrentChip: {
+        flex: '0 0 auto',
+        fontSize: '10.5px',
+        fontWeight: 600,
+        padding: '1px 6px',
+        borderRadius: '999px',
+        color: '#4150B8',
+        background: 'rgba(65, 80, 184, 0.10)',
+        border: '1px solid rgba(65, 80, 184, 0.25)',
+        whiteSpace: 'nowrap',
+      },
       commandError: {
         fontSize: '11px',
         color: 'var(--dsw-alias-state-error-primary)',
@@ -3190,6 +3325,12 @@ function formatRunTime(ms) {
       },
       commandRoot: {
         border: '1px solid var(--dsw-alias-border-secondary)',
+        borderRadius: '9px',
+        background: 'var(--dsw-alias-bg-base)',
+        overflow: 'hidden',
+      },
+      commandRootCurrent: {
+        border: '1px solid var(--dsw-alias-brand-primary, #4150B8)',
         borderRadius: '9px',
         background: 'var(--dsw-alias-bg-base)',
         overflow: 'hidden',
@@ -4672,6 +4813,12 @@ function formatRunTime(ms) {
 
     const pendingIn = rows => rows.filter(row => row.status !== undefined && pendingKind(row.status) !== undefined).length
 
+    function queueFailureMessage(error, t) {
+      const raw = error instanceof Error ? error.message : String(error ?? '')
+      if (/^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/i.test(raw)) return t('queueNetworkError')
+      return raw === '' ? t('queueFailed') : raw
+    }
+
     function AlertsLayer(props) {
       const node = h('div', {
         ref: props.menuRef,
@@ -4686,12 +4833,32 @@ function formatRunTime(ms) {
     }
 
     function BoardPage(props) {
-      const { t, useSessions, useSessionStatus, openSession, sessionId } = props
+      const { t, useSessions, useSessionStatus, useWorkspaces, openSession, sessionId } = props
       if (typeof useSessions !== 'function' || typeof useSessionStatus !== 'function') {
         return h('div', { style: S.page }, h('div', { style: S.empty }, t('unsupported')))
       }
       const sessions = useSessions(state => state)
       const statuses = useSessionStatus(state => state)
+      const workspaceSnapshot = typeof useWorkspaces === 'function' ? useWorkspaces(state => state) : undefined
+      const archivedSessionIds = Array.isArray(workspaceSnapshot)
+        ? workspaceSnapshot
+        : workspaceSnapshot !== null && workspaceSnapshot !== undefined && Array.isArray(workspaceSnapshot.archivedSessionIds)
+          ? workspaceSnapshot.archivedSessionIds
+          : undefined
+      const workspaceItems = workspaceSnapshot !== null && workspaceSnapshot !== undefined && Array.isArray(workspaceSnapshot.items)
+        ? workspaceSnapshot.items
+        : []
+      const activeWorkspacePath = useMemo(() => {
+        if (!Array.isArray(workspaceItems) || typeof sessionId !== 'string' || sessionId === '') return ''
+        const own = workspaceItems.find(item => Array.isArray(item.sessionIds) && item.sessionIds.includes(sessionId))
+        if (own !== undefined && typeof own.path === 'string') return own.path
+        const cwd = sessions !== undefined && sessions.byId !== undefined && sessions.byId[sessionId] !== undefined
+          ? sessions.byId[sessionId].cwd
+          : undefined
+        if (typeof cwd !== 'string' || cwd === '') return ''
+        const matched = workspaceItems.find(item => item.path === cwd)
+        return matched !== undefined && typeof matched.path === 'string' ? matched.path : ''
+      }, [workspaceItems, sessions, sessionId])
       // The left Sidebar already lists every Session, so this board is the work
       // queue instead: Sessions that are running, queued, waiting for the user,
       // or finished and unchecked. The Session whose right Sidebar hosts the
@@ -4742,6 +4909,8 @@ function formatRunTime(ms) {
       const [commandOpen, setCommandOpen] = useState(loadCommandOpen)
       const queueRef = useRef(queue)
       queueRef.current = queue
+      const queueDefaultCwdRef = useRef(activeWorkspacePath)
+      queueDefaultCwdRef.current = activeWorkspacePath
       const queueBusyRef = useRef(false)
       const feedbackBusyRef = useRef(false)
       const searchRef = useRef(null)
@@ -4944,7 +5113,12 @@ function formatRunTime(ms) {
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
       const finishedCount = ordered.filter(row => rowIsDone(row)).length
-      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || !rowIsDone(row))), [ordered, query, showDone])
+      const matching = useMemo(() => {
+        // An explicit status:done search must always find completed Sessions,
+        // even when the Done column is temporarily hidden.
+        const wantsDone = parseQuery(query).status === 'done'
+        return ordered.filter(row => matches(row, query) && (showDone || wantsDone || !rowIsDone(row)))
+      }, [ordered, query, showDone])
       // Cross-session content search: free-text tokens are also matched against
       // prompts and answers on the host (debounced; host caches per-fold corpus).
       const searchText = useMemo(() => parseQuery(query).terms.join(' ').trim(), [query])
@@ -5772,10 +5946,11 @@ function formatRunTime(ms) {
         }, selecting ? `✓ ${t('batchCancel')}` : `☐ ${t('select')}`),
         finishedCount > 0
           ? h('button', {
-            style: { ...S.chip, ...(showDone ? null : { opacity: 0.6 }) },
-            title: t('doneShow'),
+            style: S.chip,
+            title: t(showDone ? 'doneHide' : 'doneHidden'),
+            'data-done-toggle': '1',
             onClick: toggleShowDone,
-          }, `${showDone ? '◨' : '◻'} ${t('doneShow')} (${finishedCount})`)
+          }, `${showDone ? '◨' : '◻'} ${t(showDone ? 'doneHide' : 'doneHidden')} (${finishedCount})`)
           : null,
         finishedCount > 0
           ? h('button', { style: S.chip, title: t('doneClearHint'), onClick: clearFinished }, `⌫ ${t('doneClear')}`)
@@ -5886,7 +6061,8 @@ function formatRunTime(ms) {
       const queueAdd = () => {
         const prompt = queueText.trim()
         if (prompt === '') return
-        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim(), parseChainSteps(queueThenText))].slice(0, MAX_QUEUE_ITEMS))
+        const targetCwd = queueCwd.trim() !== '' ? queueCwd.trim() : activeWorkspacePath
+        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueTarget === '' ? targetCwd : '', parseChainSteps(queueThenText))].slice(0, MAX_QUEUE_ITEMS))
         setQueueText('')
         setQueueThenText('')
       }
@@ -5925,7 +6101,7 @@ function formatRunTime(ms) {
             }
             patchQueueItem(activeItem.id, { status: 'running', startedAt: Date.now(), seenRunning: false, error: '' })
           } catch (error) {
-            patchQueueItem(activeItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+            patchQueueItem(activeItem.id, { status: 'failed', error: queueFailureMessage(error, t), endedAt: Date.now() })
           } finally {
             queueBusyRef.current = false
             setQueueTick(n => n + 1)
@@ -5952,7 +6128,7 @@ function formatRunTime(ms) {
           queueBusyRef.current = true
           const payload = nextItem.sessionId !== ''
             ? { prompt: nextItem.prompt, sessionId: nextItem.sessionId }
-            : { prompt: nextItem.prompt, cwd: nextItem.cwd }
+            : { prompt: nextItem.prompt, cwd: typeof nextItem.cwd === 'string' && nextItem.cwd !== '' ? nextItem.cwd : queueDefaultCwdRef.current }
           ;(async () => {
             try {
               const response = await fetch(QUEUE_ROUTE, {
@@ -5966,7 +6142,7 @@ function formatRunTime(ms) {
               }
               patchQueueItem(nextItem.id, { status: 'running', sessionId: data.sessionId, startedAt: Date.now(), seenRunning: false, error: '' })
             } catch (error) {
-              patchQueueItem(nextItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+              patchQueueItem(nextItem.id, { status: 'failed', error: queueFailureMessage(error, t), endedAt: Date.now() })
             } finally {
               queueBusyRef.current = false
               setQueueTick(n => n + 1)
@@ -6188,10 +6364,10 @@ function formatRunTime(ms) {
       const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const footer = h('div', { style: S.footer },
-        h('div', { style: S.schedHint }, t('schedHint')),
-        h('div', { style: S.schedHint }, t('keysHint')),
+        h('div', { style: S.schedHint }, `${t('schedHint')} · ${t('keysHint')}`),
         h('div', { style: S.footerMeta },
           h('span', null, `v${RADAR_VERSION}`),
+          h('span', null, '·'),
           h('a', {
             href: feedback.href,
             style: feedbackCtaStyle,
@@ -6199,18 +6375,13 @@ function formatRunTime(ms) {
             'data-feedback-cta': 'true',
             'aria-busy': feedbackState === 'opening' ? 'true' : undefined,
             onClick: feedbackInDesktop ? onFeedbackClick : undefined,
-          },
-            h('span', null, `✉️ ${t('feedbackCta')}`),
-            h('span', { style: S.feedbackCtaEmail }, FEEDBACK_EMAIL),
-          ),
-        ),
-        feedbackStatus,
-        h('div', { style: S.feedbackGithub },
-          h('span', null, t('feedbackGithubHint')),
+          }, t('feedbackCta')),
+          h('span', null, '·'),
           h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),
           h('span', null, '·'),
           h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubIdea')),
         ),
+        feedbackStatus,
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'
@@ -6230,6 +6401,7 @@ function formatRunTime(ms) {
         setTarget: setQueueTarget,
         cwd: queueCwd,
         setCwd: setQueueCwd,
+        defaultCwd: activeWorkspacePath,
         thenText: queueThenText,
         setThenText: setQueueThenText,
         thenOpen: queueThenOpen,
@@ -6258,6 +6430,8 @@ function formatRunTime(ms) {
         teamsError: command.teamsError,
         lineageError: command.lineageError,
         updatedAt: command.updatedAt,
+        activeSessionId: sessionId,
+        archivedSessionIds,
         openRow,
       })
       const askSection = h(AskPanel, { t, openRow })
@@ -6416,7 +6590,7 @@ function formatRunTime(ms) {
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }
 
     function QueuePanel(props) {
-      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, thenText, setThenText, thenOpen, setThenOpen, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
+      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, defaultCwd, thenText, setThenText, thenOpen, setThenOpen, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
       const sorted = sortQueueItems(queue)
       const thenCount = parseChainSteps(thenText).length
       const finishedCount = sorted.filter(item => item.status === 'done').length
@@ -6463,7 +6637,9 @@ function formatRunTime(ms) {
                 ? h('input', {
                   style: S.queueInput,
                   value: cwd,
-                  placeholder: t('queueCwd'),
+                  placeholder: cwd === '' && typeof defaultCwd === 'string' && defaultCwd !== ''
+                    ? t('queueCwdDefault').replace('{path}', shortPath(defaultCwd) || defaultCwd)
+                    : t('queueCwd'),
                   onChange: event => setCwd(event.target.value),
                 })
                 : null,
@@ -6500,7 +6676,10 @@ function formatRunTime(ms) {
               }, t('queueAdd')),
               finishedCount > 0 ? h('button', { style: S.queueButton, onClick: onClear }, t('queueClear')) : null,
             ),
-            sorted.length === 0 ? h('div', { style: S.queueHintText }, t('queueEmpty')) : null,
+            sorted.length === 0 && active !== true ? h('div', { style: S.queueHintText }, t('queueEmpty')) : null,
+            active === true && activeItem === undefined && queuedCount === 0
+              ? h('div', { style: S.queueHintText, 'data-queue-idle': '1' }, t('queueIdleActive'))
+              : null,
             sorted.map(item => {
               const chain = queueChainOf(item)
               return h('div', { key: item.id, style: S.queueRow, 'data-queue-item': item.status },
@@ -6553,7 +6732,10 @@ function formatRunTime(ms) {
     /** Radar host fallback for DSH hosts where AgentTeams' state route fails. */
     const COMMAND_TEAMS_FALLBACK_ROUTE = '/plugins/dsh-radar/teams'
     const COMMAND_POLL_MS = 8_000
+    /** Entries with no activity in this rolling window are hidden. */
+    const COMMAND_RECENT_WINDOW_MS = 5 * 24 * 60 * 60 * 1000
     const COMMAND_OPEN_KEY = 'dsh-radar:command-open'
+    const COMMAND_MONITORED_KEY = 'dsh-radar:command-monitored-workspaces'
     const COMMAND_ACTIVITY_STYLE = {
       danger: STATUS_STYLE.danger,
       plan: STATUS_STYLE.plan,
@@ -6569,6 +6751,35 @@ function formatRunTime(ms) {
 
     function storeCommandOpen(open) {
       try { window.localStorage.setItem(COMMAND_OPEN_KEY, open ? '1' : '0') } catch { /* optional */ }
+    }
+
+    /** null means every workspace (the default); an array is an explicit allow-list. */
+    function loadCommandMonitoredWorkspaces() {
+      try {
+        const raw = window.localStorage.getItem(COMMAND_MONITORED_KEY)
+        if (raw === null) return null
+        const parsed = JSON.parse(raw)
+        if (!Array.isArray(parsed)) return null
+        const keys = []
+        for (const key of parsed) {
+          if (typeof key === 'string' && key !== '' && !keys.includes(key)) keys.push(key)
+        }
+        return keys
+      } catch { return null }
+    }
+
+    function storeCommandMonitoredWorkspaces(keys) {
+      try {
+        if (keys === null || keys === undefined) {
+          window.localStorage.removeItem(COMMAND_MONITORED_KEY)
+          return
+        }
+        const clean = []
+        for (const key of Array.isArray(keys) ? keys : []) {
+          if (typeof key === 'string' && key !== '' && !clean.includes(key)) clean.push(key)
+        }
+        window.localStorage.setItem(COMMAND_MONITORED_KEY, JSON.stringify(clean))
+      } catch { /* optional */ }
     }
 
     function commandTeamKey(team) {
@@ -6735,13 +6946,146 @@ function formatRunTime(ms) {
     }
 
     /**
+     * DSH archives a session and every subagent descendant, following only
+     * subagent-origin parent links. Fold `archivedSessionIds` into that same
+     * effective hidden set so the command view never renders archived cards.
+     */
+    function commandArchivedSessionIds(lineage, sessions, archivedSessionIds) {
+      const archived = new Set()
+      if (archivedSessionIds instanceof Set || Array.isArray(archivedSessionIds)) {
+        for (const id of archivedSessionIds) if (typeof id === 'string' && id !== '') archived.add(id)
+      }
+      if (archived.size === 0) return archived
+      const records = new Map()
+      for (const summary of commandSessionMap(sessions).values()) {
+        records.set(summary.id, { parentSession: summary.parentSession, origin: summary.origin })
+      }
+      for (const record of Array.isArray(lineage) ? lineage : []) {
+        if (record === null || typeof record !== 'object' || typeof record.id !== 'string' || record.id === '') continue
+        const previous = records.get(record.id) || {}
+        records.set(record.id, {
+          parentSession: typeof record.parentSession === 'string' && record.parentSession !== ''
+            ? record.parentSession
+            : previous.parentSession,
+          origin: record.origin === 'subagent' ? 'subagent' : previous.origin,
+        })
+      }
+      for (const id of records.keys()) {
+        if (archived.has(id)) continue
+        const visited = new Set()
+        let current = id
+        while (typeof current === 'string' && current !== '' && !visited.has(current)) {
+          if (archived.has(current)) {
+            archived.add(id)
+            break
+          }
+          visited.add(current)
+          const record = records.get(current)
+          if (record === undefined || record.origin !== 'subagent' || typeof record.parentSession !== 'string' || record.parentSession === '') break
+          current = record.parentSession
+        }
+      }
+      return archived
+    }
+
+    function commandWorkspaceKey(cwd) {
+      return cwdGroup(cwd) || '__unknown__'
+    }
+
+    function commandRootCwd(root) {
+      const queue = [root]
+      const seen = new Set()
+      while (queue.length > 0) {
+        const node = queue.shift()
+        if (node === null || typeof node !== 'object' || seen.has(node.id)) continue
+        seen.add(node.id)
+        if (typeof node.cwd === 'string' && node.cwd !== '') return node.cwd
+        for (const team of Array.isArray(node.teams) ? node.teams : []) {
+          if (team !== null && typeof team === 'object' && typeof team.workspace === 'string' && team.workspace !== '') return team.workspace
+        }
+        for (const child of Array.isArray(node.children) ? node.children : []) queue.push(child)
+      }
+      return undefined
+    }
+
+    function commandNodesContain(root, id) {
+      if (typeof id !== 'string' || id === '') return false
+      const queue = [root]
+      const seen = new Set()
+      while (queue.length > 0) {
+        const node = queue.shift()
+        if (node === null || typeof node !== 'object' || seen.has(node.id)) continue
+        seen.add(node.id)
+        if (node.id === id) return true
+        if (node.originalId === id) return true
+        for (const team of Array.isArray(node.teams) ? node.teams : []) {
+          if (team === null || typeof team !== 'object') continue
+          if (team.captainSessionId === id) return true
+          for (const member of Array.isArray(team.members) ? team.members : []) {
+            if (member !== null && typeof member === 'object' && member.id === id) return true
+          }
+        }
+        for (const child of Array.isArray(node.children) ? node.children : []) queue.push(child)
+      }
+      return false
+    }
+
+    /**
+     * Latest observable activity for a team: its lifecycle timestamps, task
+     * activity, and the captain/member session streams. AgentTeams state has
+     * no single updatedAt, so use every trustworthy timestamp we already read.
+     */
+    function commandTeamLastActivity(team, sessionMap, activeSessionId, now) {
+      let latest = 0
+      const consider = (value) => {
+        if (typeof value === 'number' && Number.isFinite(value) && value > latest) latest = value
+      }
+      if (team === null || typeof team !== 'object') return latest
+      for (const key of ['createdAt', 'updatedAt', 'approvedAt', 'haltedAt']) consider(team[key])
+      if (Array.isArray(team.tasks)) {
+        for (const task of team.tasks) {
+          if (task === null || typeof task !== 'object') continue
+          consider(task.updatedAt)
+          consider(task.createdAt)
+        }
+      }
+      const considerSession = (id) => {
+        if (typeof id !== 'string' || id === '') return
+        const summary = sessionMap.get(id)
+        if (summary !== undefined) consider(summary.updatedAt)
+        if (id === activeSessionId) consider(now)
+      }
+      considerSession(team.captainSessionId)
+      if (Array.isArray(team.members)) {
+        for (const member of team.members) {
+          if (member !== null && typeof member === 'object') considerSession(member.id)
+        }
+      }
+      return latest
+    }
+
+    /**
      * Merge teams, session summaries and persisted lineage into root cards.
      * Team members shown inside a team card are removed from the generic
      * subagent branches (their own children are promoted, never lost).
      */
-    function buildCommandRoots(teams, lineage, sessions) {
-      const teamList = (Array.isArray(teams) ? teams : []).filter(team => team !== null && typeof team === 'object')
+    function buildCommandRoots(teams, lineage, sessions, options) {
+      const archivedSessionIds = options !== null && options !== undefined ? options.archivedSessionIds : undefined
+      const requestedNow = options !== null && options !== undefined ? options.now : undefined
+      const currentTime = typeof requestedNow === 'number' && Number.isFinite(requestedNow) ? requestedNow : Date.now()
+      const recentCutoff = currentTime - COMMAND_RECENT_WINDOW_MS
+      const activeSession = options !== null && options !== undefined && typeof options.activeSessionId === 'string'
+        ? options.activeSessionId
+        : ''
+      const archived = commandArchivedSessionIds(lineage, sessions, archivedSessionIds)
+      const teamList = (Array.isArray(teams) ? teams : []).filter(team => {
+        if (team === null || typeof team !== 'object') return false
+        return !(typeof team.captainSessionId === 'string' && archived.has(team.captainSessionId))
+      })
       const sessionMap = commandSessionMap(sessions)
+      const includeSessionIds = options !== null && options !== undefined && options.includeSessionIds instanceof Set
+        ? options.includeSessionIds
+        : null
       const nodes = new Map()
       const ensure = (id) => {
         if (!nodes.has(id)) {
@@ -6755,15 +7099,22 @@ function formatRunTime(ms) {
       }
       for (const record of Array.isArray(lineage) ? lineage : []) {
         if (record === null || typeof record !== 'object' || typeof record.id !== 'string' || record.id === '') continue
+        if (archived.has(record.id)) continue
         const node = ensure(record.id)
         if (typeof record.parentSession === 'string' && record.parentSession !== '') node.parentSession = record.parentSession
         if (record.origin === 'subagent') node.origin = 'subagent'
         if (typeof record.delegationDepth === 'number' && Number.isFinite(record.delegationDepth)) node.delegationDepth = record.delegationDepth
         if (typeof record.createdAt === 'number') node.createdAt = record.createdAt
+        if (typeof record.updatedAt === 'number' && Number.isFinite(record.updatedAt)) node.updatedAt = record.updatedAt
         if (typeof record.cwd === 'string' && record.cwd !== '') node.cwd = record.cwd
       }
       for (const summary of sessionMap.values()) {
-        if (!nodes.has(summary.id) && summary.origin !== 'subagent' && (summary.delegationDepth === undefined || summary.delegationDepth <= 0) && summary.parentSession === undefined) continue
+        if (archived.has(summary.id)) continue
+        const linked = summary.origin === 'subagent'
+          || (summary.delegationDepth !== undefined && summary.delegationDepth > 0)
+          || summary.parentSession !== undefined
+        const requested = includeSessionIds !== null && includeSessionIds.has(summary.id)
+        if (!nodes.has(summary.id) && !linked && !requested) continue
         const node = ensure(summary.id)
         if (summary.title) node.title = summary.title
         if (summary.cwd) node.cwd = summary.cwd
@@ -6776,6 +7127,7 @@ function formatRunTime(ms) {
       for (const snapshot of [...nodes.values()]) {
         let parentId = snapshot.parentSession
         for (let guard = 0; typeof parentId === 'string' && parentId !== '' && guard < 64; guard += 1) {
+          if (archived.has(parentId)) break
           const parentSummary = sessionMap.get(parentId)
           if (parentSummary === undefined) break
           const parentNode = ensure(parentId)
@@ -6806,6 +7158,8 @@ function formatRunTime(ms) {
         }
       }
       for (const captainId of teamsByCaptain.keys()) excluded.delete(captainId)
+      const teamLatest = new Map()
+      for (const team of teamList) teamLatest.set(team, commandTeamLastActivity(team, sessionMap, activeSession, currentTime))
 
       const childrenByParent = new Map()
       for (const node of nodes.values()) {
@@ -6836,23 +7190,29 @@ function formatRunTime(ms) {
           for (const childId of childIds) promoted.push(...buildVisible(childId, next))
           return promoted
         }
-        const children = []
-        for (const childId of childIds) children.push(...buildVisible(childId, next))
-        let latestAt = Math.max(node.updatedAt || 0, node.createdAt || 0)
-        let teamCount = teamForNode.length
-        for (const child of children) {
+        const allChildren = []
+        for (const childId of childIds) allChildren.push(...buildVisible(childId, next))
+        const selfAt = Math.max(
+          node.updatedAt || 0,
+          node.createdAt || 0,
+          node.id === activeSession ? currentTime : 0,
+        )
+        let latestAt = selfAt
+        for (const child of allChildren) {
           latestAt = Math.max(latestAt, child.latestAt)
-          teamCount += child.teamCount
         }
         for (const team of teamForNode) {
-          const info = teamCommandInfo(team)
-          for (const task of info.tasks) if (typeof task.updatedAt === 'number') latestAt = Math.max(latestAt, task.updatedAt)
+          latestAt = Math.max(latestAt, teamLatest.get(team) || 0)
         }
+        const teamsVisible = teamForNode.filter(team => Math.max(selfAt, teamLatest.get(team) || 0) >= recentCutoff)
+        const children = allChildren.filter(child => child.latestAt >= recentCutoff)
+        let teamCount = teamsVisible.length
+        for (const child of children) teamCount += child.teamCount
         return [{
           id: node.id, title: node.title, cwd: node.cwd, updatedAt: node.updatedAt,
           origin: node.origin, parentSession: node.parentSession, isCaptain: node.isCaptain,
           synthetic: typeof node.id === 'string' && node.id.startsWith('__team__:'),
-          teams: teamForNode, children, latestAt, teamCount,
+          teams: teamsVisible, children, latestAt, teamCount,
         }]
       }
 
@@ -6869,7 +7229,141 @@ function formatRunTime(ms) {
         for (const view of buildVisible(id, new Set())) roots.push(view)
       }
       roots.sort((a, b) => (b.teamCount > 0 ? 1 : 0) - (a.teamCount > 0 ? 1 : 0) || b.latestAt - a.latestAt || String(a.id).localeCompare(String(b.id)))
-      return roots
+      return roots.filter(root => root.latestAt >= recentCutoff)
+    }
+
+    /**
+     * Group every non-archived session page by workspace and keep every known
+     * workspace header, including the current active workspace.
+     */
+    function buildCommandWorkspaces(teams, lineage, sessions, statuses, activeSessionId, archivedSessionIds, now) {
+      const requestedNow = typeof now === 'number' && Number.isFinite(now) ? now : Date.now()
+      const archived = commandArchivedSessionIds(lineage, sessions, archivedSessionIds)
+      const sessionMap = commandSessionMap(sessions)
+      const activeArchived = typeof activeSessionId === 'string' && archived.has(activeSessionId)
+      const currentActive = typeof activeSessionId === 'string' && !activeArchived ? activeSessionId : ''
+      // archivedSessionIds is applied inside buildCommandRoots as well, so
+      // every remaining summary (idle and completed included) yields a page.
+      const includedIds = new Set(sessionMap.keys())
+      const roots = buildCommandRoots(teams, lineage, sessions, {
+        includeSessionIds: includedIds,
+        archivedSessionIds: archived,
+        activeSessionId: currentActive,
+        now: requestedNow,
+      })
+      const workspaces = new Map()
+      const ensure = (cwd) => {
+        const key = commandWorkspaceKey(cwd)
+        if (!workspaces.has(key)) {
+          workspaces.set(key, {
+            key,
+            label: cwdGroup(cwd) || '',
+            cwd: typeof cwd === 'string' ? cwd : '',
+            active: false,
+            sessionIds: new Set(),
+            sessionCount: 0,
+            roots: [],
+            teamCount: 0,
+            agentCount: 0,
+            latestAt: 0,
+          })
+        }
+        const workspace = workspaces.get(key)
+        if (typeof cwd === 'string' && cwd !== '' && workspace.cwd === '') workspace.cwd = cwd
+        return workspace
+      }
+      for (const summary of sessionMap.values()) {
+        if (archived.has(summary.id)) continue
+        ensure(summary.cwd)
+      }
+      for (const record of Array.isArray(lineage) ? lineage : []) {
+        if (record === null || typeof record !== 'object') continue
+        if (typeof record.id === 'string' && archived.has(record.id)) continue
+        if (typeof record.cwd === 'string' && record.cwd !== '') ensure(record.cwd)
+      }
+      for (const team of Array.isArray(teams) ? teams : []) {
+        if (team === null || typeof team !== 'object') continue
+        if (typeof team.captainSessionId === 'string' && archived.has(team.captainSessionId)) continue
+        if (typeof team.workspace === 'string' && team.workspace !== '') ensure(team.workspace)
+      }
+      for (const root of roots) {
+        const workspace = ensure(commandRootCwd(root))
+        workspace.roots.push(root)
+        if (root.origin !== 'subagent' && root.synthetic !== true && (root.parentSession === undefined || root.parentSession === '')) {
+          workspace.sessionIds.add(root.id)
+          workspace.sessionCount += 1
+        }
+      }
+
+      const activeSummary = typeof activeSessionId === 'string' && !activeArchived ? sessionMap.get(activeSessionId) : undefined
+      const activeRecord = typeof activeSessionId === 'string' && !activeArchived && Array.isArray(lineage)
+        ? lineage.find(record => record !== null && typeof record === 'object' && record.id === activeSessionId)
+        : undefined
+      const activeCwd = activeSummary !== undefined && typeof activeSummary.cwd === 'string' && activeSummary.cwd !== ''
+        ? activeSummary.cwd
+        : activeRecord !== undefined && typeof activeRecord.cwd === 'string' ? activeRecord.cwd : undefined
+
+      for (const workspace of workspaces.values()) {
+        if (activeCwd !== undefined && commandWorkspaceKey(activeCwd) === workspace.key) workspace.active = true
+        if (workspace.roots.some(root => commandNodesContain(root, activeSessionId))) workspace.active = true
+        const agents = new Set()
+        let teamCount = 0
+        const visit = (node) => {
+          if (node.origin === 'subagent') agents.add(node.id)
+          for (const team of Array.isArray(node.teams) ? node.teams : []) {
+            teamCount += 1
+            for (const member of Array.isArray(team.members) ? team.members : []) {
+              if (member !== null && typeof member === 'object' && typeof member.id === 'string' && member.id !== '') agents.add(member.id)
+            }
+          }
+          for (const child of Array.isArray(node.children) ? node.children : []) visit(child)
+        }
+        for (const root of workspace.roots) {
+          visit(root)
+          workspace.latestAt = Math.max(workspace.latestAt, root.latestAt || 0)
+        }
+        workspace.teamCount = teamCount
+        workspace.agentCount = agents.size
+      }
+      const list = [...workspaces.values()].filter(workspace => workspace.roots.length > 0).sort((a, b) =>
+        Number(b.active) - Number(a.active)
+        || b.latestAt - a.latestAt
+        || String(a.label).localeCompare(String(b.label)))
+      const counts = { teams: 0, agents: 0 }
+      for (const workspace of list) {
+        counts.teams += workspace.teamCount || 0
+        counts.agents += workspace.agentCount || 0
+      }
+      return {
+        workspaces: list,
+        roots,
+        counts,
+        activeKey: (list.find(workspace => workspace.active) || {}).key || '',
+      }
+    }
+
+    /**
+     * Apply the user's workspace allow-list without touching the underlying
+     * sources. null/undefined means monitor every workspace.
+     */
+    function filterCommandWorkspaces(view, monitoredKeys) {
+      const all = Array.isArray(view && view.workspaces) ? view.workspaces : []
+      const selected = monitoredKeys === null || monitoredKeys === undefined
+        ? null
+        : new Set(Array.isArray(monitoredKeys) || monitoredKeys instanceof Set ? monitoredKeys : [])
+      if (selected === null) return view
+      const workspaces = all.filter(workspace => selected.has(workspace.key))
+      const counts = { teams: 0, agents: 0 }
+      for (const workspace of workspaces) {
+        counts.teams += workspace.teamCount || 0
+        counts.agents += workspace.agentCount || 0
+      }
+      return {
+        workspaces,
+        roots: workspaces.flatMap(workspace => workspace.roots),
+        counts,
+        activeKey: (workspaces.find(workspace => workspace.active) || {}).key || '',
+      }
     }
 
     async function commandFetchJson(url, fetchImpl) {
@@ -6966,7 +7460,7 @@ function formatRunTime(ms) {
     }
 
     function CommandNodeRow(props) {
-      const { node, t, statuses, openRow, root } = props
+      const { node, t, statuses, openRow, root, activeSessionId } = props
       const status = statuses !== undefined && statuses !== null && typeof statuses.get === 'function' ? statuses.get(node.id) : undefined
       const label = status !== undefined ? statusLabel(t, status, false) : undefined
       const meta = []
@@ -6978,6 +7472,7 @@ function formatRunTime(ms) {
         h('span', { key: 'icon', style: S.commandNodeIcon }, root === true ? '▸' : '↳'),
         h('span', { key: 'title', style: S.commandNodeTitle }, title),
         node.isCaptain === true ? h('span', { key: 'captain', style: S.commandCaptainChip }, t('teamCaptain')) : null,
+        node.id === activeSessionId ? h('span', { key: 'current', style: S.commandCurrentChip, 'data-command-current': '1' }, t('commandCurrentSession')) : null,
         label !== undefined
           ? h(StatusPill, { key: 'status', label })
           : node.origin === 'subagent'
@@ -7093,29 +7588,162 @@ function formatRunTime(ms) {
     }
 
     function CommandNodeView(props) {
-      const { node, t, statuses, openRow, root, depth } = props
-      return h('div', { style: root === true ? S.commandRoot : S.commandBranch, 'data-command-root': root === true ? node.id : undefined },
-        h(CommandNodeRow, { node, t, statuses, openRow, root }),
+      const { node, t, statuses, openRow, root, depth, activeSessionId } = props
+      return h('div', { style: root === true ? (node.id === activeSessionId ? S.commandRootCurrent : S.commandRoot) : S.commandBranch, 'data-command-root': root === true ? node.id : undefined },
+        h(CommandNodeRow, { node, t, statuses, openRow, root, activeSessionId }),
         node.teams.length > 0 || node.children.length > 0
           ? h('div', { style: root === true ? S.commandRootBody : S.commandBranchBody },
             node.teams.map(team => h(CommandTeamCard, { key: commandTeamKey(team), team, t, statuses, openRow })),
             node.children.length > 0
-              ? h('div', { style: S.commandChildren }, node.children.map(child => h(CommandNodeView, { key: child.id, node: child, t, statuses, openRow, root: false, depth: depth + 1 })))
+              ? h('div', { style: S.commandChildren }, node.children.map(child => h(CommandNodeView, { key: child.id, node: child, t, statuses, openRow, root: false, depth: depth + 1, activeSessionId })))
               : null,
           )
           : null,
       )
     }
 
+    function CommandWorkspaceSection(props) {
+      const { workspace, t, statuses, openRow, activeSessionId, collapsed, onToggle } = props
+      const label = workspace.label || t('commandUnknownWorkspace')
+      const stats = [
+        t('commandWorkspaceTeams').replace('{n}', String(workspace.teamCount)),
+        t('commandWorkspaceAgents').replace('{n}', String(workspace.agentCount)),
+        t('commandWorkspaceSessions').replace('{n}', String(workspace.sessionCount)),
+      ].join(' · ')
+      return h('div', {
+        style: { ...S.commandWorkspace, ...(workspace.active === true ? S.commandWorkspaceActive : null) },
+        'data-command-workspace': workspace.key,
+        'data-workspace-active': workspace.active === true ? '1' : '0',
+      },
+        h('button', {
+          type: 'button',
+          style: S.commandWorkspaceHead,
+          onClick: onToggle,
+          'aria-expanded': collapsed !== true,
+          'data-command-workspace-toggle': workspace.key,
+          title: workspace.cwd || label,
+        },
+          h('span', { style: S.commandChevron }, collapsed === true ? '▸' : '▾'),
+          h('span', { style: S.commandWorkspaceTitle }, label),
+          workspace.active === true
+            ? h('span', { style: S.commandCurrentChip, 'data-active-workspace-chip': '1' }, t('commandActiveWorkspace'))
+            : null,
+          h('span', { style: S.commandWorkspaceMeta }, stats),
+        ),
+        collapsed === true
+          ? null
+          : h('div', { style: S.commandWorkspaceBody },
+            workspace.roots.length === 0
+              ? h('div', { style: S.commandEmptyLine }, t('commandWorkspaceEmpty'))
+              : workspace.roots.map(root => h(CommandNodeView, {
+                key: root.id,
+                node: root,
+                t,
+                statuses,
+                openRow,
+                activeSessionId,
+                root: true,
+                depth: 0,
+              })),
+          ),
+      )
+    }
+
+    function CommandWorkspacePicker(props) {
+      const { t, workspaces, monitored, onToggle, onSelectAll, onClear } = props
+      const selected = monitored === null || monitored === undefined ? null : new Set(monitored)
+      const checkedCount = selected === null ? workspaces.length : workspaces.filter(workspace => selected.has(workspace.key)).length
+      return h('div', { style: S.commandScopePanel, 'data-command-scope-panel': '1' },
+        h('div', { style: S.commandScopeTop },
+          h('span', { style: S.commandScopeHeading }, t('commandScopeTitle')),
+          h('div', { style: S.commandScopeActions },
+            h('button', {
+              type: 'button',
+              style: S.commandScopeAction,
+              disabled: checkedCount === workspaces.length,
+              onClick: onSelectAll,
+              'data-command-scope-action': 'all',
+            }, t('commandScopeSelectAll')),
+            h('button', {
+              type: 'button',
+              style: S.commandScopeAction,
+              disabled: checkedCount === 0,
+              onClick: onClear,
+              'data-command-scope-action': 'clear',
+            }, t('commandScopeClear')),
+          ),
+        ),
+        h('div', { style: S.commandScopeList }, workspaces.map(workspace => {
+          const checked = selected === null || selected.has(workspace.key)
+          const label = workspace.label || t('commandUnknownWorkspace')
+          const meta = [
+            t('commandWorkspaceTeams').replace('{n}', String(workspace.teamCount)),
+            t('commandWorkspaceAgents').replace('{n}', String(workspace.agentCount)),
+          ].join(' · ')
+          return h('label', {
+            key: workspace.key,
+            style: S.commandScopeItem,
+            'data-command-scope-workspace': workspace.key,
+          },
+            h('input', {
+              type: 'checkbox',
+              checked,
+              onChange: () => { if (typeof onToggle === 'function') onToggle(workspace.key, !checked) },
+              'data-command-scope-checkbox': workspace.key,
+            }),
+            h('span', { style: S.commandScopeItemName, title: workspace.cwd || label }, label),
+            workspace.active === true ? h('span', { style: S.commandCurrentChip }, t('commandActiveWorkspace')) : null,
+            h('span', { style: S.commandScopeItemMeta }, meta),
+          )
+        })),
+      )
+    }
+
     function CommandPanel(props) {
-      const { t, teams, lineage, sessions, statuses, open, setOpen, reload, teamsError, lineageError, updatedAt } = props
-      const roots = useMemo(() => buildCommandRoots(teams, lineage, sessions), [teams, lineage, sessions])
-      const counts = useMemo(() => commandCounts(teams, lineage), [teams, lineage])
-      if (roots.length === 0) return null
+      const { t, teams, lineage, sessions, statuses, open, setOpen, reload, teamsError, lineageError, updatedAt, activeSessionId, archivedSessionIds, now } = props
+      const clock = typeof now === 'number' && Number.isFinite(now) ? now : Date.now()
+      const source = useMemo(
+        () => buildCommandWorkspaces(teams, lineage, sessions, statuses, activeSessionId, archivedSessionIds, clock),
+        [teams, lineage, sessions, statuses, activeSessionId, archivedSessionIds, clock],
+      )
+      const [monitored, setMonitored] = useState(() => loadCommandMonitoredWorkspaces())
+      const monitoredList = Array.isArray(monitored) ? monitored : null
+      const view = useMemo(
+        () => filterCommandWorkspaces(source, monitoredList),
+        [source, monitoredList],
+      )
+      const [collapsedWorkspaces, setCollapsedWorkspaces] = useState({})
+      const [scopeOpen, setScopeOpen] = useState(false)
+      // Keep hook order stable while team/lineage/session sources load.
+      if (source.workspaces.length === 0) return null
+      const counts = view.counts
+      const totalWorkspaces = source.workspaces.length
+      const monitoredSet = monitoredList === null ? null : new Set(monitoredList)
+      const activeWorkspace = source.workspaces.find(workspace => workspace.active === true)
+      const activeHidden = activeWorkspace !== undefined && monitoredSet !== null && !monitoredSet.has(activeWorkspace.key)
       const toggle = () => {
         if (typeof setOpen === 'function') setOpen(open !== true)
       }
-      const summary = t('commandSummary').replace('{teams}', String(counts.teams)).replace('{agents}', String(counts.agents))
+      const toggleWorkspace = (key) => setCollapsedWorkspaces(previous => ({ ...previous, [key]: previous[key] !== true }))
+      const updateMonitored = (keys) => {
+        setMonitored(keys)
+        storeCommandMonitoredWorkspaces(keys)
+      }
+      const toggleMonitored = (key, checked) => {
+        const known = source.workspaces.map(workspace => workspace.key)
+        const next = new Set(monitoredSet === null ? known : monitoredSet)
+        if (checked) next.add(key)
+        else next.delete(key)
+        const selectedKeys = known.filter(item => next.has(item))
+        updateMonitored(selectedKeys.length === known.length ? null : selectedKeys)
+      }
+      const scopeValue = monitoredSet === null
+        ? t('commandScopeAll').replace('{n}', String(totalWorkspaces))
+        : t('commandScopeCount').replace('{selected}', String(view.workspaces.length)).replace('{total}', String(totalWorkspaces))
+      const summary = t('commandSummary')
+        .replace('{teams}', String(counts.teams))
+        .replace('{agents}', String(counts.agents))
+        .replace('{workspaces}', String(view.workspaces.length))
       return h('div', { style: S.commandWrap, 'data-command-panel': '1' },
         h('div', { style: S.commandHead },
           h('button', {
@@ -7141,7 +7769,45 @@ function formatRunTime(ms) {
           ? h('div', { style: S.commandBody },
             teamsError ? h('div', { style: S.commandError }, `${t('commandTeamsError')} · ${teamsError}`) : null,
             lineageError ? h('div', { style: S.commandError }, `${t('commandLineageError')} · ${lineageError}`) : null,
-            roots.map(root => h(CommandNodeView, { key: root.id, node: root, t, statuses, openRow: props.openRow, root: true, depth: 0 })),
+            h('div', { style: S.commandScopeBar, 'data-command-scope-bar': '1' },
+              h('button', {
+                type: 'button',
+                style: S.commandScopeToggle,
+                onClick: () => setScopeOpen(previous => !previous),
+                'aria-expanded': scopeOpen === true,
+                'data-command-scope-toggle': '1',
+                title: t('commandScopeTitle'),
+              },
+                h('span', { style: S.commandScopeLabel }, t('commandScopeLabel')),
+                h('span', { style: S.commandScopeValue }, scopeValue),
+                h('span', { style: S.commandChevron }, scopeOpen === true ? '▴' : '▾'),
+              ),
+              activeHidden
+                ? h('span', { style: commandChipStyle('warn'), 'data-command-active-hidden': '1' }, t('commandScopeActiveHidden'))
+                : null,
+            ),
+            scopeOpen === true
+              ? h(CommandWorkspacePicker, {
+                t,
+                workspaces: source.workspaces,
+                monitored: monitoredList,
+                onToggle: toggleMonitored,
+                onSelectAll: () => updateMonitored(null),
+                onClear: () => updateMonitored([]),
+              })
+              : null,
+            view.workspaces.length === 0
+              ? h('div', { style: S.commandEmptyLine, 'data-command-scope-empty': '1' }, t('commandScopeNone'))
+              : view.workspaces.map(workspace => h(CommandWorkspaceSection, {
+                key: workspace.key,
+                workspace,
+                t,
+                statuses,
+                openRow: props.openRow,
+                activeSessionId,
+                collapsed: collapsedWorkspaces[workspace.key] === true,
+                onToggle: () => toggleWorkspace(workspace.key),
+              })),
           )
           : null,
       )

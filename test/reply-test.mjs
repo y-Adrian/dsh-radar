@@ -2,6 +2,7 @@
 // without switching to the conversation page.
 import fs from 'node:fs'
 import { resolveReact } from './react-env.mjs'
+import { foldSession } from '../index.js'
 
 const { React, jsxRuntime } = resolveReact()
 const raw = fs.readFileSync(new URL('../client.js', import.meta.url).pathname, 'utf8')
@@ -62,6 +63,29 @@ send.props.onClick()
 await new Promise(resolve => setTimeout(resolve, 20))
 check('posted to route', calls.length === 1 && calls[0].url === '/plugins/dsh-radar/reply')
 check('posted session and text', calls[0].body.session === 'A' && calls[0].body.text === 'hello there')
+
+// The card detail reads the folded summary, which must follow the latest real
+// user instruction rather than staying on the first prompt.
+const base = Date.now() - 1000
+const folded = foldSession({ events: [
+  { type: 'user/message', time: base, data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'first request' }] } },
+  { type: 'assistant/message', time: base + 100, data: { message: { content: [{ type: 'text', text: 'first answer' }] } } },
+  { type: 'user/message', time: base + 200, data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'latest instruction' }] } },
+  { type: 'user/message', time: base + 300, data: { source: { kind: 'time-context' }, content: [{ type: 'text', text: '<system-reminder>Time sampled.</system-reminder>' }] } },
+] })
+const textOf = node => {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join(' ')
+  if (typeof node.type === 'function') return textOf(node.type(node.props))
+  return textOf(node.props?.children)
+}
+hookIndex = 0; slots = []
+const latestTree = SessionRow({ ...props, expanded: false, row: { ...row, title: 'stable title', extras: folded } })
+const latestText = textOf(latestTree)
+check('card detail shows latest user instruction', latestText.includes('latest instruction'))
+check('card detail does not keep the first prompt', !latestText.includes('first request'))
+check('card detail does not show synthetic framework context', !latestText.includes('Time sampled'))
 
 console.log(JSON.stringify({ passes, total }))
 process.exit(passes === total ? 0 : 1)

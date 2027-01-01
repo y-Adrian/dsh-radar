@@ -1,5 +1,11 @@
     const pendingIn = rows => rows.filter(row => row.status !== undefined && pendingKind(row.status) !== undefined).length
 
+    function queueFailureMessage(error, t) {
+      const raw = error instanceof Error ? error.message : String(error ?? '')
+      if (/^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/i.test(raw)) return t('queueNetworkError')
+      return raw === '' ? t('queueFailed') : raw
+    }
+
     function AlertsLayer(props) {
       const node = h('div', {
         ref: props.menuRef,
@@ -14,12 +20,32 @@
     }
 
     function BoardPage(props) {
-      const { t, useSessions, useSessionStatus, openSession, sessionId } = props
+      const { t, useSessions, useSessionStatus, useWorkspaces, openSession, sessionId } = props
       if (typeof useSessions !== 'function' || typeof useSessionStatus !== 'function') {
         return h('div', { style: S.page }, h('div', { style: S.empty }, t('unsupported')))
       }
       const sessions = useSessions(state => state)
       const statuses = useSessionStatus(state => state)
+      const workspaceSnapshot = typeof useWorkspaces === 'function' ? useWorkspaces(state => state) : undefined
+      const archivedSessionIds = Array.isArray(workspaceSnapshot)
+        ? workspaceSnapshot
+        : workspaceSnapshot !== null && workspaceSnapshot !== undefined && Array.isArray(workspaceSnapshot.archivedSessionIds)
+          ? workspaceSnapshot.archivedSessionIds
+          : undefined
+      const workspaceItems = workspaceSnapshot !== null && workspaceSnapshot !== undefined && Array.isArray(workspaceSnapshot.items)
+        ? workspaceSnapshot.items
+        : []
+      const activeWorkspacePath = useMemo(() => {
+        if (!Array.isArray(workspaceItems) || typeof sessionId !== 'string' || sessionId === '') return ''
+        const own = workspaceItems.find(item => Array.isArray(item.sessionIds) && item.sessionIds.includes(sessionId))
+        if (own !== undefined && typeof own.path === 'string') return own.path
+        const cwd = sessions !== undefined && sessions.byId !== undefined && sessions.byId[sessionId] !== undefined
+          ? sessions.byId[sessionId].cwd
+          : undefined
+        if (typeof cwd !== 'string' || cwd === '') return ''
+        const matched = workspaceItems.find(item => item.path === cwd)
+        return matched !== undefined && typeof matched.path === 'string' ? matched.path : ''
+      }, [workspaceItems, sessions, sessionId])
       // The left Sidebar already lists every Session, so this board is the work
       // queue instead: Sessions that are running, queued, waiting for the user,
       // or finished and unchecked. The Session whose right Sidebar hosts the
@@ -70,6 +96,8 @@
       const [commandOpen, setCommandOpen] = useState(loadCommandOpen)
       const queueRef = useRef(queue)
       queueRef.current = queue
+      const queueDefaultCwdRef = useRef(activeWorkspacePath)
+      queueDefaultCwdRef.current = activeWorkspacePath
       const queueBusyRef = useRef(false)
       const feedbackBusyRef = useRef(false)
       const searchRef = useRef(null)
@@ -272,7 +300,12 @@
       const sched = useSched(rows)
       const ordered = useMemo(() => sortSched(visibleRows, sched.byId), [visibleRows, sched.byId])
       const finishedCount = ordered.filter(row => rowIsDone(row)).length
-      const matching = useMemo(() => ordered.filter(row => matches(row, query) && (showDone || !rowIsDone(row))), [ordered, query, showDone])
+      const matching = useMemo(() => {
+        // An explicit status:done search must always find completed Sessions,
+        // even when the Done column is temporarily hidden.
+        const wantsDone = parseQuery(query).status === 'done'
+        return ordered.filter(row => matches(row, query) && (showDone || wantsDone || !rowIsDone(row)))
+      }, [ordered, query, showDone])
       // Cross-session content search: free-text tokens are also matched against
       // prompts and answers on the host (debounced; host caches per-fold corpus).
       const searchText = useMemo(() => parseQuery(query).terms.join(' ').trim(), [query])
@@ -1100,10 +1133,11 @@
         }, selecting ? `✓ ${t('batchCancel')}` : `☐ ${t('select')}`),
         finishedCount > 0
           ? h('button', {
-            style: { ...S.chip, ...(showDone ? null : { opacity: 0.6 }) },
-            title: t('doneShow'),
+            style: S.chip,
+            title: t(showDone ? 'doneHide' : 'doneHidden'),
+            'data-done-toggle': '1',
             onClick: toggleShowDone,
-          }, `${showDone ? '◨' : '◻'} ${t('doneShow')} (${finishedCount})`)
+          }, `${showDone ? '◨' : '◻'} ${t(showDone ? 'doneHide' : 'doneHidden')} (${finishedCount})`)
           : null,
         finishedCount > 0
           ? h('button', { style: S.chip, title: t('doneClearHint'), onClick: clearFinished }, `⌫ ${t('doneClear')}`)
@@ -1214,7 +1248,8 @@
       const queueAdd = () => {
         const prompt = queueText.trim()
         if (prompt === '') return
-        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueCwd.trim(), parseChainSteps(queueThenText))].slice(0, MAX_QUEUE_ITEMS))
+        const targetCwd = queueCwd.trim() !== '' ? queueCwd.trim() : activeWorkspacePath
+        patchQueue([...queueRef.current, makeQueueItem(prompt, queueTarget, queueTarget === '' ? targetCwd : '', parseChainSteps(queueThenText))].slice(0, MAX_QUEUE_ITEMS))
         setQueueText('')
         setQueueThenText('')
       }
@@ -1253,7 +1288,7 @@
             }
             patchQueueItem(activeItem.id, { status: 'running', startedAt: Date.now(), seenRunning: false, error: '' })
           } catch (error) {
-            patchQueueItem(activeItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+            patchQueueItem(activeItem.id, { status: 'failed', error: queueFailureMessage(error, t), endedAt: Date.now() })
           } finally {
             queueBusyRef.current = false
             setQueueTick(n => n + 1)
@@ -1280,7 +1315,7 @@
           queueBusyRef.current = true
           const payload = nextItem.sessionId !== ''
             ? { prompt: nextItem.prompt, sessionId: nextItem.sessionId }
-            : { prompt: nextItem.prompt, cwd: nextItem.cwd }
+            : { prompt: nextItem.prompt, cwd: typeof nextItem.cwd === 'string' && nextItem.cwd !== '' ? nextItem.cwd : queueDefaultCwdRef.current }
           ;(async () => {
             try {
               const response = await fetch(QUEUE_ROUTE, {
@@ -1294,7 +1329,7 @@
               }
               patchQueueItem(nextItem.id, { status: 'running', sessionId: data.sessionId, startedAt: Date.now(), seenRunning: false, error: '' })
             } catch (error) {
-              patchQueueItem(nextItem.id, { status: 'failed', error: error instanceof Error ? error.message : String(error), endedAt: Date.now() })
+              patchQueueItem(nextItem.id, { status: 'failed', error: queueFailureMessage(error, t), endedAt: Date.now() })
             } finally {
               queueBusyRef.current = false
               setQueueTick(n => n + 1)
@@ -1516,10 +1551,10 @@
       const bugUrl = `${ISSUE_BASE}?template=bug_report.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const ideaUrl = `${ISSUE_BASE}?template=feature_request.yml&version=${encodeURIComponent(RADAR_VERSION)}`
       const footer = h('div', { style: S.footer },
-        h('div', { style: S.schedHint }, t('schedHint')),
-        h('div', { style: S.schedHint }, t('keysHint')),
+        h('div', { style: S.schedHint }, `${t('schedHint')} · ${t('keysHint')}`),
         h('div', { style: S.footerMeta },
           h('span', null, `v${RADAR_VERSION}`),
+          h('span', null, '·'),
           h('a', {
             href: feedback.href,
             style: feedbackCtaStyle,
@@ -1527,18 +1562,13 @@
             'data-feedback-cta': 'true',
             'aria-busy': feedbackState === 'opening' ? 'true' : undefined,
             onClick: feedbackInDesktop ? onFeedbackClick : undefined,
-          },
-            h('span', null, `✉️ ${t('feedbackCta')}`),
-            h('span', { style: S.feedbackCtaEmail }, FEEDBACK_EMAIL),
-          ),
-        ),
-        feedbackStatus,
-        h('div', { style: S.feedbackGithub },
-          h('span', null, t('feedbackGithubHint')),
+          }, t('feedbackCta')),
+          h('span', null, '·'),
           h('a', { href: bugUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubBug')),
           h('span', null, '·'),
           h('a', { href: ideaUrl, target: '_blank', rel: 'noopener noreferrer', style: S.feedbackLink }, t('feedbackGithubIdea')),
         ),
+        feedbackStatus,
         persisted.phase === 'unavailable'
           ? h('div', { style: S.error }, t('routeUnavailable'))
           : persisted.phase === 'error'
@@ -1558,6 +1588,7 @@
         setTarget: setQueueTarget,
         cwd: queueCwd,
         setCwd: setQueueCwd,
+        defaultCwd: activeWorkspacePath,
         thenText: queueThenText,
         setThenText: setQueueThenText,
         thenOpen: queueThenOpen,
@@ -1586,6 +1617,8 @@
         teamsError: command.teamsError,
         lineageError: command.lineageError,
         updatedAt: command.updatedAt,
+        activeSessionId: sessionId,
+        archivedSessionIds,
         openRow,
       })
       const askSection = h(AskPanel, { t, openRow })

@@ -338,4 +338,46 @@ const retried = readQueue()[0]
 assert(fetchCalls.length === 3 && fetchCalls[2].body.prompt === 'retry second' && fetchCalls[2].body.sessionId === 'S2', 'retry sends the failed next step to the original session')
 assert(retried.status === 'running' && retried.error === '' && retried.prompt === 'retry second' && retried.step === 1 && retried.followUps.length === 0, 'retry resumes relay running')
 
+// --- active queue explains its idle state, defaults new sessions to the active workspace, and reports network failures clearly ---
+resetBoard([])
+storeQueueActive(true)
+const workspaceProps = {
+  ...props,
+  sessionId: 'A',
+  useWorkspaces: selector => selector({
+    items: [{ workspaceId: 'W1', title: 'api', path: '/work/api', sessionIds: ['A'] }],
+    archivedSessionIds: [],
+  }),
+}
+tree = renderTree(workspaceProps)
+qview = queueView(tree)
+buttonWithText(qview, 'queueTitle').props.onClick()
+tree = renderTree(workspaceProps)
+qview = queueView(tree)
+text = textOf(qview)
+assert(text.includes('queueIdleActive'), 'running queue with no queued work explains how to add a task')
+assert(collectElements(qview, node => node.type === 'input' && typeof node.props.placeholder === 'string' && node.props.placeholder.includes('queueCwdDefault')).length === 1, 'new-session path field shows the default active workspace')
+let queueAreas = collectElements(qview, node => node.type === 'textarea')
+queueAreas.find(node => node.props.placeholder === 'queuePlaceholder').props.onChange({ target: { value: 'default cwd task' } })
+tree = renderTree(workspaceProps)
+qview = queueView(tree)
+buttonWithText(qview, 'queueAdd', true).props.onClick()
+assert(readQueue()[0].cwd === '/work/api', 'new queue item defaults to the active workspace path')
+storeQueueActive(false)
+
+resetBoard([makeQueueItem('legacy blank cwd', '', '')])
+fetchCalls = []; queueReplies = []; mockFetch()
+tree = renderTree(workspaceProps)
+runDriver()
+await flush()
+assert(fetchCalls.length === 1 && fetchCalls[0].body.cwd === '/work/api', 'driver fills a blank legacy cwd from the active workspace at run time')
+
+resetBoard([makeQueueItem('network failure', '', '/w')])
+globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+tree = renderTree(driverProps)
+runDriver()
+await flush()
+failed = readQueue()[0]
+assert(failed.status === 'failed' && failed.error === 'queueNetworkError', 'network failures show an actionable localized message')
+
 console.log('PASS task queue ordering, relay parsing, persistence, host enqueueRun, board relay UI and driver')

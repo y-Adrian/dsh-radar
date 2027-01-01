@@ -62,9 +62,20 @@ function formatRunTime(ms) {
       return `${days}d`
     }
 
-    const SHOW_DONE_KEY = 'dsh-radar:show-done'
+    const SHOW_DONE_KEY = 'dsh-radar:done-visible'
+    const LEGACY_SHOW_DONE_KEY = 'dsh-radar:show-done'
     function loadShowDone() {
-      try { return window.localStorage.getItem(SHOW_DONE_KEY) !== '0' } catch { return true }
+      try {
+        const current = window.localStorage.getItem(SHOW_DONE_KEY)
+        if (current === '0') return false
+        if (current === '1') return true
+        // Older builds persisted hidden Done under another key. Ignore that
+        // stale preference so upgrading never leaves completed Sessions hidden.
+        try {
+          if (typeof window.localStorage.removeItem === 'function') window.localStorage.removeItem(LEGACY_SHOW_DONE_KEY)
+        } catch { /* storage may be unavailable */ }
+        return true
+      } catch { return true }
     }
     function storeShowDone(value) {
       try { window.localStorage.setItem(SHOW_DONE_KEY, value ? '1' : '0') } catch { /* storage may be unavailable */ }

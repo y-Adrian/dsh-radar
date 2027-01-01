@@ -48,13 +48,16 @@ try {
     description: 'Ship compatibility',
     captainSessionId: 'C1',
     phase: 'running',
+    createdAt: 1700000000000,
+    updatedAt: 1700000000020,
+    approvedAt: 1700000000010,
     members: [
       { id: 'M1', name: 'worker', role: 'implementer', status: 'working' },
       { id: 'M2', name: 'Reviewer QA', role: 'reviewer', status: 'idle' },
       { id: 'M3', name: 'removed-one', role: 'old', status: 'removed' },
     ],
     tasks: [
-      { id: 't1', subject: 'Build', status: 'completed', assignee: 'worker', dependencies: [], kind: 'implementation', updatedAt: 10 },
+      { id: 't1', subject: 'Build', status: 'completed', assignee: 'worker', dependencies: [], kind: 'implementation', createdAt: 1700000000030, updatedAt: 10 },
       { id: 't2', subject: 'Review', status: 'in_progress', assignee: 'worker', dependencies: ['t1'], kind: 'review', updatedAt: 20 },
       { id: 't3', subject: 'Deploy', status: 'pending', assignee: 'worker', dependencies: ['t2', 'missing'], kind: 'integration', updatedAt: 30 },
       { id: 't4', subject: 'Cancelled', status: 'cancelled', assignee: 'Reviewer QA', dependencies: [], updatedAt: 40 },
@@ -115,6 +118,7 @@ try {
   check('deduplicates workspaces sharing a directory', snapshots.filter(item => item.teamId === teamId).length === 1)
   check('skips removed members and junk team directories', snapshot.members.length === 2 && !snapshot.members.some(member => member.name === 'removed-one') && !snapshots.some(item => item.teamId === 'mismatch' || item.teamId === 'broken'))
   check('projects task dependencies, kinds and statuses', snapshot.tasks.length === 4 && snapshot.tasks[2].dependencies.join(',') === 't2,missing' && snapshot.tasks[1].kind === 'review' && snapshot.tasks[3].status === 'cancelled')
+  check('projects timestamps used by the command-view activity window', snapshot.createdAt === 1700000000000 && snapshot.updatedAt === 1700000000020 && snapshot.approvedAt === 1700000000010 && snapshot.tasks[0].createdAt === 1700000000030 && snapshot.tasks[0].updatedAt === 10)
   check('live agent activity drives member status', worker.activity === 'working' && reviewer.activity === 'idle' && worker.status === 'working')
   check('member progress and current task match AgentTeams', worker.done === 1 && worker.total === 3 && worker.progress === 33 && worker.currentTask === 't2' && reviewer.total === 1 && reviewer.done === 0)
   check('counts unread mail and ignores read/discarded/malformed lines', worker.unread === 2 && reviewer.unread === 1)

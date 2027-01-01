@@ -89,12 +89,18 @@ window.__ready = (async () => {
   const T = (a, b) => (zh ? a : b)
   const statuses = new Map()
   const costShot = window.__shot === 'cost'
-  const ids = window.__shot === 'command' ? ['C', 'D'] : ['A', 'B', 'C', 'D']
+  const commandShot = window.__shot === 'command'
+  const ids = commandShot ? ['C', 'D', 'F'] : ['A', 'B', 'C', 'D']
   const byId = {
     A: { displayTitle: T('竞品调研', 'Competitor research'), cwd: '/work/market', updatedAt: now - 120000, blank: false },
     B: { displayTitle: T('修复登录页样式', 'Fix login page layout'), cwd: '/work/web', updatedAt: now - (costShot ? 660000 : 300000), blank: false },
     C: { displayTitle: T('发布准备', 'Release checklist'), cwd: '/work/dsh-radar', updatedAt: now - 60000, blank: false },
     D: { displayTitle: T('README 校对', 'README proofread'), cwd: '/work/docs', updatedAt: now - 3600000, blank: false },
+  }
+  if (commandShot) {
+    byId.E = { displayTitle: T('已归档的历史会话', 'Archived historical session'), cwd: '/work/archived', updatedAt: now - 7200000, blank: false }
+    byId.E1 = { displayTitle: T('已归档的历史子代理', 'Archived historical subagent'), cwd: '/work/archived', updatedAt: now - 7300000, blank: false }
+    byId.F = { displayTitle: T('旧版发布说明整理', 'Release notes cleanup'), cwd: '/work/docs', updatedAt: now - 5400000, blank: false }
   }
   statuses.set('A', { running: true, pendingInteraction: undefined, completionUnread: false })
   statuses.set('B', { running: true, pendingInteraction: undefined, completionUnread: false })
@@ -108,6 +114,11 @@ window.__ready = (async () => {
     completionUnread: false,
   })
   statuses.set('D', { running: false, pendingInteraction: undefined, completionUnread: false })
+  if (commandShot) {
+    statuses.set('E', { running: true, pendingInteraction: undefined, completionUnread: false })
+    statuses.set('E1', { running: true, pendingInteraction: undefined, completionUnread: false })
+    statuses.set('F', { running: false, pendingInteraction: undefined, completionUnread: false })
+  }
   if (window.__shot === 'command') {
     statuses.set('m-worker', { running: true, pendingInteraction: undefined, completionUnread: false })
     statuses.set('m-reviewer', {
@@ -145,12 +156,28 @@ window.__ready = (async () => {
   const commandLineage = [
     { id: 'C', cwd: '/work/dsh-radar', createdAt: now - 3600000 },
     { id: 'D', cwd: '/work/docs', createdAt: now - 7200000 },
-    { id: 'D1', parentSession: 'D', origin: 'subagent', delegationDepth: 1, cwd: '/work/docs' },
-    { id: 'D2', parentSession: 'D1', origin: 'subagent', delegationDepth: 2, cwd: '/work/docs' },
+    { id: 'D1', parentSession: 'D', origin: 'subagent', delegationDepth: 1, cwd: '/work/docs', createdAt: now - 6000000, updatedAt: now - 3000000 },
+    { id: 'D2', parentSession: 'D1', origin: 'subagent', delegationDepth: 2, cwd: '/work/docs', createdAt: now - 5400000, updatedAt: now - 1800000 },
+    // Older than five days: must stay out of the command view.
+    { id: 'H', cwd: '/work/historical', createdAt: now - 7 * 86400000, updatedAt: now - 6 * 86400000 },
+    { id: 'H1', parentSession: 'H', origin: 'subagent', delegationDepth: 1, cwd: '/work/historical', createdAt: now - 6.5 * 86400000, updatedAt: now - 6.2 * 86400000 },
+    ...(commandShot ? [
+      { id: 'E', cwd: '/work/archived', createdAt: now - 7200000 },
+      { id: 'E1', parentSession: 'E', origin: 'subagent', delegationDepth: 1, cwd: '/work/archived' },
+    ] : []),
   ]
   const sessions = { phase: 'ready', ids, byId }
   const useSessions = selector => selector(sessions)
   const useSessionStatus = selector => selector(statuses)
+  const useWorkspaces = selector => selector({
+    archivedSessionIds: commandShot ? ['E'] : [],
+    items: [
+      { workspaceId: 'w1', title: 'market', path: '/work/market', sessionIds: ['A'] },
+      { workspaceId: 'w2', title: 'web', path: '/work/web', sessionIds: ['B'] },
+      { workspaceId: 'w3', title: 'dsh-radar', path: '/work/dsh-radar', sessionIds: ['C'] },
+      { workspaceId: 'w4', title: 'docs', path: '/work/docs', sessionIds: ['D', 'F'] },
+    ],
+  })
   const persisted = {
     sessions: [
       { id: 'A', summary: T('调研 DAG 调度器：对比 Airflow 与 Dagster 的失败重试策略，并整理出适合会话调度的方案。', 'Survey DAG schedulers: compare failure retry policies in Airflow and Dagster and summarise what fits session scheduling.'), firstPrompt: T('调研 DAG 调度器…', 'Survey DAG schedulers…'), messageCount: 8, turnCount: 8, updatedAt: now - 120000, outlineCount: 8, usage: { input: 182000, output: 41000, cacheRead: 120000, cacheWrite: 12000, total: 223000, costUsd: 0.84, priced: 3, unpriced: 0 } },
@@ -168,7 +195,7 @@ window.__ready = (async () => {
   window.localStorage.setItem('dsh-radar:finished', JSON.stringify({ D: now - 3000000 }))
   if (window.__shot === 'queue') window.localStorage.setItem('dsh-radar:queue', JSON.stringify(queue))
   if (window.__shot === 'command') window.localStorage.setItem('dsh-radar:command-open', '1')
-  if (costShot || window.__shot === 'ask') window.localStorage.setItem('dsh-radar:command-open', '0')
+  if (costShot || window.__shot === 'ask' || window.__shot === 'queue') window.localStorage.setItem('dsh-radar:command-open', '0')
   if (window.__shot === 'ask') window.localStorage.setItem('dsh-radar:ask-open', '1')
   if (costShot) {
     window.localStorage.setItem('dsh-radar:alert-prefs', JSON.stringify({
@@ -253,11 +280,11 @@ window.__ready = (async () => {
   if (!main) throw new Error('board slot not registered: ' + registered.map(r => r.name).join(','))
   const pane = document.getElementById('pane')
   if (window.__shot === 'queue') pane.style.height = '1240px'
-  if (window.__shot === 'command') pane.style.height = '1560px'
+  if (window.__shot === 'command') pane.style.height = '1640px'
   if (window.__shot === 'cost') pane.style.height = '980px'
   if (window.__shot === 'ask') pane.style.height = '1340px'
   const root = createRoot(pane)
-  root.render(React.createElement(main.component, { t, useSessions, useSessionStatus, openSession: function () {}, sessionId: 'A' }))
+  root.render(React.createElement(main.component, { t, useSessions, useSessionStatus, useWorkspaces, openSession: function () {}, sessionId: commandShot ? 'C' : 'A' }))
   await new Promise(resolve => setTimeout(resolve, 900))
   return true
 })()
@@ -273,7 +300,7 @@ try {
     for (const shot of ['overview', 'queue', 'reminders', 'command', 'cost', 'ask']) {
       const htmlPath = path.join(tmp, `${lang}-${shot}.html`)
       fs.writeFileSync(htmlPath, pageHtml(lang))
-      const height = shot === 'queue' ? 1240 : shot === 'command' ? 1560 : shot === 'cost' ? 980 : shot === 'ask' ? 1340 : 900
+      const height = shot === 'queue' ? 1240 : shot === 'command' ? 1640 : shot === 'cost' ? 980 : shot === 'ask' ? 1340 : 900
       const page = await browser.newPage({ viewport: { width: 760, height }, deviceScaleFactor: 2 })
       page.on('pageerror', error => console.error(`[${lang}/${shot}] pageerror: ${error}`))
       await page.goto(pathToFileURL(htmlPath).href + '?shot=' + shot)

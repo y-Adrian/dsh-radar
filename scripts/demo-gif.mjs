@@ -108,7 +108,7 @@ const frame1 = frame([
     rect(W - 76, 440, 62, 22, C.panel, 6, C.ok) + text(W - 45, 455, 11, C.ok, '批准一次', 600, 'text-anchor="middle"')),
   group(500, '已完成', 1,
     card({ y: 510, tone: 'ok', label: '已完成', title: 'README 校对', meta: '/w/docs · 6 轮 · 更新 1h', summary: '校对安装步骤与截图链接，尚无未读。' })),
-  text(18, 786, 11, C.muted, '就绪队列按 CFS 虚拟运行时间排序 · 底部提示行展示调度说明'),
+  text(18, 786, 11, C.muted, '同组内按显示优先级排序 · 色点只影响显示顺序'),
 ].join(''))
 
 const frame2 = frame([
@@ -131,7 +131,7 @@ const frame2 = frame([
   rect(14, 596, W - 28, 44, C.panel, 10, C.info),
   text(26, 616, 11.5, C.text, '只读工具的待批准请求，可一次性批准', 600),
   rect(26, 624, 132, 22, C.info, 6) + text(92, 639, 11, '#fff', '确认批准 (1)', 600, 'text-anchor="middle"'),
-  text(18, 786, 11, C.muted, '就绪队列按 CFS 虚拟运行时间排序 · 底部提示行展示调度说明'),
+  text(18, 786, 11, C.muted, '同组内按显示优先级排序 · 色点只影响显示顺序'),
 ].join(''))
 
 const frame3 = frame([
@@ -145,7 +145,7 @@ const frame3 = frame([
     card({ y: 396, tone: 'ok', label: '已完成', title: 'README 校对', meta: '/w/docs · 6 轮 · 更新 1h', summary: '校对安装步骤与截图链接，尚无未读。' })),
   rect(14, 486, W - 28, 44, C.okBg, 10, C.ok),
   text(26, 506, 11.5, C.ok, '批准已完成 · 该会话继续执行，卡片自动移入「已完成」', 600),
-  text(18, 786, 11, C.muted, '就绪队列按 CFS 虚拟运行时间排序 · 底部提示行展示调度说明'),
+  text(18, 786, 11, C.muted, '同组内按显示优先级排序 · 色点只影响显示顺序'),
 ].join(''))
 
 const outDir = new URL('../docs/demo/', import.meta.url).pathname

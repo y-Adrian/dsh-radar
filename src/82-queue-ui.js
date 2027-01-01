@@ -1,7 +1,7 @@
     const QUEUE_STATUS_COLOR = { running: '#4150B8', waiting: '#A9540E', done: '#1D7A3C', failed: '#B73535' }
 
     function QueuePanel(props) {
-      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, thenText, setThenText, thenOpen, setThenOpen, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
+      const { t, queue, active, open, setOpen, text, setText, target, setTarget, cwd, setCwd, defaultCwd, thenText, setThenText, thenOpen, setThenOpen, onAdd, onToggleActive, onPatch, onRemove, onClear, sessions, openRow } = props
       const sorted = sortQueueItems(queue)
       const thenCount = parseChainSteps(thenText).length
       const finishedCount = sorted.filter(item => item.status === 'done').length
@@ -48,7 +48,9 @@
                 ? h('input', {
                   style: S.queueInput,
                   value: cwd,
-                  placeholder: t('queueCwd'),
+                  placeholder: cwd === '' && typeof defaultCwd === 'string' && defaultCwd !== ''
+                    ? t('queueCwdDefault').replace('{path}', shortPath(defaultCwd) || defaultCwd)
+                    : t('queueCwd'),
                   onChange: event => setCwd(event.target.value),
                 })
                 : null,
@@ -85,7 +87,10 @@
               }, t('queueAdd')),
               finishedCount > 0 ? h('button', { style: S.queueButton, onClick: onClear }, t('queueClear')) : null,
             ),
-            sorted.length === 0 ? h('div', { style: S.queueHintText }, t('queueEmpty')) : null,
+            sorted.length === 0 && active !== true ? h('div', { style: S.queueHintText }, t('queueEmpty')) : null,
+            active === true && activeItem === undefined && queuedCount === 0
+              ? h('div', { style: S.queueHintText, 'data-queue-idle': '1' }, t('queueIdleActive'))
+              : null,
             sorted.map(item => {
               const chain = queueChainOf(item)
               return h('div', { key: item.id, style: S.queueRow, 'data-queue-item': item.status },

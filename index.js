@@ -413,6 +413,19 @@ function blockText(blocks) {
   return out.replace(/\s+/g, ' ').trim()
 }
 
+/**
+ * Text of a real user-authored prompt. DSH logs framework context (time
+ * reminders, memory recall, skill catalogues, ...) as extra `user/message`
+ * events whose `data.source.kind` is not `user`. Older logs and fixtures may
+ * omit `source`, so a missing kind still counts as a user prompt.
+ */
+function userPromptText(event) {
+  if (event === null || typeof event !== 'object' || event.type !== 'user/message' || event.ignorable === true) return ''
+  const kind = event.data?.source?.kind
+  if (kind !== undefined && kind !== null && kind !== 'user') return ''
+  return blockText(event.data?.content)
+}
+
 function numberOrZero(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
@@ -537,13 +550,15 @@ export async function loadPriceBook(options = {}) {
 }
 
 /**
- * Fold one persisted log into the board's view: first request, latest answer,
- * turn count and a user-message outline. `ignorable` events (framework
- * reminders, transcript noise) never become prompts.
+ * Fold one persisted log into the board's view: first and latest requests,
+ * latest answer, turn count and a user-message outline. Both `ignorable`
+ * events and synthetic `user/message` framework context (for example time
+ * reminders or memory recall) never become prompts.
  */
 export function foldSession(snapshot, priceBook) {
   const events = Array.isArray(snapshot?.events) ? snapshot.events : []
   let firstPrompt = ''
+  let latestPrompt = ''
   let lastAnswer = ''
   let messageCount = 0
   let updatedAt = 0
@@ -556,10 +571,11 @@ export function foldSession(snapshot, priceBook) {
     if (typeof event.time === 'number' && event.time > updatedAt) updatedAt = event.time
     if (event.ignorable === true) continue
     if (event.type === 'user/message') {
-      const text = blockText(event.data?.content)
+      const text = userPromptText(event)
       if (text === '') continue
       messageCount += 1
       if (firstPrompt === '') firstPrompt = text
+      latestPrompt = text
       messages.push({
         role: 'user',
         text: clip(text, 160),
@@ -622,8 +638,9 @@ export function foldSession(snapshot, priceBook) {
   }
   const header = snapshot?.session ?? {}
   return {
-    summary: clip(firstPrompt === '' ? lastAnswer : firstPrompt, 220),
+    summary: clip(latestPrompt === '' ? lastAnswer : latestPrompt, 220),
     firstPrompt: clip(firstPrompt, 220),
+    latestPrompt: clip(latestPrompt, 220),
     lastAnswer: clip(lastAnswer, 220),
     messageCount,
     turnCount: turns.length,
@@ -686,6 +703,7 @@ export function collectLineage(records) {
       delegationDepth: depth,
       origin: header.origin === 'subagent' ? 'subagent' : undefined,
       createdAt: typeof header.createdAt === 'number' ? header.createdAt : undefined,
+      updatedAt: typeof header.updatedAt === 'number' ? header.updatedAt : undefined,
       cwd: typeof header.cwd === 'string' ? header.cwd : undefined,
     })
   }
@@ -786,6 +804,7 @@ async function assembleRadarTeamSnapshot(stateRoot, workspaceName, state, agents
       assignee: typeof task.assignee === 'string' ? task.assignee : '',
       dependencies: Array.isArray(task.dependencies) ? task.dependencies.filter(id => typeof id === 'string') : [],
       ...(typeof task.kind === 'string' ? { kind: task.kind } : {}),
+      ...(typeof task.createdAt === 'number' && Number.isFinite(task.createdAt) ? { createdAt: task.createdAt } : {}),
       updatedAt: typeof task.updatedAt === 'number' && Number.isFinite(task.updatedAt) ? task.updatedAt : 0,
     })
   }
@@ -830,6 +849,10 @@ async function assembleRadarTeamSnapshot(stateRoot, workspaceName, state, agents
     ...(typeof state.description === 'string' ? { description: state.description } : {}),
     captainSessionId: state.captainSessionId,
     phase: state.phase === 'staged' ? 'staged' : 'running',
+    ...(typeof state.createdAt === 'number' && Number.isFinite(state.createdAt) ? { createdAt: state.createdAt } : {}),
+    ...(typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt) ? { updatedAt: state.updatedAt } : {}),
+    ...(typeof state.approvedAt === 'number' && Number.isFinite(state.approvedAt) ? { approvedAt: state.approvedAt } : {}),
+    ...(typeof state.haltedAt === 'number' && Number.isFinite(state.haltedAt) ? { haltedAt: state.haltedAt } : {}),
     ...(state.phase === 'staged' ? { planReviewState: typeof state.planReviewState === 'string' ? state.planReviewState : 'awaiting_review' } : {}),
     ...(state.halted === true ? { halted: true } : {}),
     members,
@@ -911,8 +934,9 @@ export function collectSearchItems(snapshot) {
     let role
     let text
     if (event.type === 'user/message') {
+      text = userPromptText(event)
+      if (text === '') continue
       role = 'user'
-      text = blockText(event.data?.content)
       turn += 1
     } else if (event.type === 'assistant/message') {
       role = 'assistant'

@@ -204,7 +204,7 @@ check('github issue base retained', ISSUE_BASE === 'https://github.com/y-Adrian/
 }
 
 // ----------------------------------------------------------------------
-// Board footer: prominent direct mailto link, no dialog, GitHub secondary
+// Board footer: quiet direct mailto link, no dialog, GitHub secondary
 // ----------------------------------------------------------------------
 {
   const sessions = { phase: 'ready', ids: ['A'], byId: { A: { displayTitle: 'alpha-task', cwd: '/w', updatedAt: 1000, blank: false } } }
@@ -231,9 +231,11 @@ check('github issue base retained', ISSUE_BASE === 'https://github.com/y-Adrian/
   check('CTA href is a complete mailto template', zhAnchor !== undefined && zhAnchor.props.href.startsWith('mailto:dsh_radar@163.com?subject=') && zhAnchor.props.href.includes('&body='))
   check('CTA is a native anchor with no JS dialog handler', zhAnchor !== undefined && zhAnchor.type === 'a' && zhAnchor.props.onClick === undefined)
   const zhLabel = textOf(zhAnchor)
-  check('CTA shows the email feedback label and address', zhLabel.includes('邮件反馈') && zhLabel.includes('dsh_radar@163.com'))
+  check('CTA uses the concise email feedback label without the address', zhLabel === tZh('feedbackCta') && !zhLabel.includes('dsh_radar@163.com'))
   check('CTA tooltip explains direct mail template', String(zhAnchor.props.title || '').includes('直接打开系统默认邮件客户端') && String(zhAnchor.props.title || '').includes('Bug 或功能建议'))
-  check('CTA is visually enlarged pill button', S.feedbackCta.display === 'inline-flex' && S.feedbackCta.padding === '9px 16px' && S.feedbackCta.fontSize === '13px' && S.feedbackCta.fontWeight === 600 && S.feedbackCta.borderRadius === '999px' && S.feedbackCta.background.includes('state-business-primary'))
+  check('CTA is a quiet inline text link, not a pill button', S.feedbackCta.display === undefined && S.feedbackCta.padding === undefined && S.feedbackCta.borderRadius === undefined && S.feedbackCta.background === undefined && S.feedbackCta.fontSize === '11px' && S.feedbackCta.textDecoration === 'underline')
+  const zhHintNodes = zhNodes.filter(node => node.props && node.props.style === S.schedHint)
+  check('footer keeps a single compact hint line with shortcuts', zhHintNodes.length === 1 && textOf(zhHintNodes[0]) === `${tZh('schedHint')} · ${tZh('keysHint')}`)
   const zhComposed = decodeMailto(zhAnchor.props.href)
   check('board CTA template has both type choices and version', zhComposed.body.includes('[ ] Bug / 问题反馈') && zhComposed.body.includes('[ ] 功能建议') && zhComposed.subject.includes(`v${RADAR_VERSION}`))
   check('no feedback dialog or old footer buttons remain', zhNodes.every(node => node.props['data-feedback-dialog'] !== 'true' && node.props.role !== 'dialog') && zhNodes.every(node => !(node.type === 'button' && (textOf(node) === '报告 Bug' || textOf(node) === '功能建议'))))
@@ -247,7 +249,7 @@ check('github issue base retained', ISSUE_BASE === 'https://github.com/y-Adrian/
   const enCta = enNodes.find(node => node.type === 'a' && node.props['data-feedback-cta'] === 'true')
   check('English board has exactly one CTA', enNodes.filter(node => node.type === 'a' && String(node.props.href || '').startsWith('mailto:')).length === 1)
   const enLabel = textOf(enCta)
-  check('English CTA shows email feedback and address', enLabel.includes('Email feedback') && enLabel.includes('dsh_radar@163.com') && !CJK.test(enLabel))
+  check('English CTA uses the concise label without the address', enLabel === tEn('feedbackCta') && !enLabel.includes('dsh_radar@163.com') && !CJK.test(enLabel))
   const enComposed = decodeMailto(enCta.props.href)
   check('English board CTA body offers both type choices', enComposed.body.includes('[ ] Bug report') && enComposed.body.includes('[ ] Feature idea') && enComposed.body.includes('Feedback type (choose one'))
   check('English board CTA subject is generic', enComposed.subject.toLowerCase().includes('feedback') && enComposed.subject.includes(`v${RADAR_VERSION}`) && !enComposed.subject.toLowerCase().includes('bug') && !enComposed.subject.toLowerCase().includes('feature'))

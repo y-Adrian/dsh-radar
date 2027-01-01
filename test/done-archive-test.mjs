@@ -78,17 +78,25 @@ function assert (cond, msg) { if (!cond) { console.error('FAIL', msg); process.e
 
 let tree = renderBoard()
 assert(countKey(tree, 'A') === 1, 'finished card starts visible')
-assert(textOf(tree).includes('doneShow'), 'done toggle chip present')
+assert(textOf(tree).includes('doneHide'), 'done hide action present')
 
-const toggle = findButton(tree, 'doneShow')
+const toggle = findButton(tree, 'doneHide')
 assert(toggle !== null, 'toggle clickable')
 toggle.props.onClick()
-assert(store['dsh-radar:show-done'] === '0', 'toggle persists hidden state')
+assert(store['dsh-radar:done-visible'] === '0', 'toggle persists hidden state')
 
 // Re-render with the hidden preference: done cards disappear.
 slots = []; hookIndex = 0; effects.length = 0
 tree = renderBoard()
 assert(countKey(tree, 'A') === 0, 'hidden done card not rendered')
+assert(textOf(tree).includes('doneHidden'), 'hidden state offers an explicit show action')
+
+// A stale hide preference from older builds must not hide Done after upgrade.
+delete store['dsh-radar:done-visible']
+store['dsh-radar:show-done'] = '0'
+slots = []; hookIndex = 0; effects.length = 0
+tree = renderBoard()
+assert(countKey(tree, 'A') === 1, 'legacy hidden preference is ignored')
 
 const clear = findButton(tree, 'doneClear')
 assert(clear !== null, 'clear chip present')

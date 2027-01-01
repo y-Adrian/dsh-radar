@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>dsh-radar · DeepSeek Harness 的跨会话调度台</title>
-<meta name="description" content="dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、CFS 优先级、摘要提纲、就地批准与回答、任务队列与接力、跨会话回答、花费守门、跨窗提醒中心、多代理指挥视图。" />
+<meta name="description" content="dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、显示优先级、摘要提纲、就地批准与回答、任务队列与接力、跨会话回答、花费守门、跨窗提醒中心、多代理指挥视图。" />
 <meta property="og:title" content="dsh-radar · DeepSeek Harness 跨会话调度台" />
 <meta property="og:description" content="把同时开着的会话排成就绪队列：摘要、提纲、就地批准、任务队列、跨会话回答、跨窗提醒中心、多代理指挥视图与子代理谱系。" />
 <meta property="og:image" content="https://y-adrian.github.io/dsh-radar/screenshots/zh-overview.png" />
@@ -86,6 +86,7 @@
 
   .shots { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 6px; }
   .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .two-col > div { min-width: 0; }
 
   pre { margin: 0; background: var(--code); color: var(--code-fg); border-radius: 12px; padding: 16px 18px; overflow-x: auto; font: 13.5px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .93em; }
@@ -103,6 +104,25 @@
   .faq details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 10px; }
   .faq summary { cursor: pointer; font-weight: 650; }
   .faq details p { margin: 8px 0 2px; color: var(--muted); font-size: 14px; }
+
+  /* ---------- detailed user manual ---------- */
+  .manual { display: grid; gap: 10px; margin-top: 14px; }
+  .manual details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0; }
+  .manual summary { cursor: pointer; font-weight: 650; padding: 13px 16px; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .manual summary::-webkit-details-marker { display: none; }
+  .manual summary::after { content: '+'; flex: 0 0 auto; color: var(--accent); font-size: 18px; line-height: 1; }
+  .manual details[open] summary::after { content: '−'; }
+  .manual details[open] summary { border-bottom: 1px dashed var(--line); margin-bottom: 2px; }
+  .manual .body { padding: 4px 16px 14px; color: var(--muted); font-size: 14px; }
+  .manual .body p { margin: 8px 0; }
+  .manual .body strong { color: var(--fg); font-weight: 650; }
+  .manual h4 { color: var(--fg); margin: 16px 0 4px; font-size: 14.2px; }
+  .manual ul { margin: 6px 0; padding-left: 20px; }
+  .manual li { margin: 5px 0; }
+  .manual dl { display: grid; grid-template-columns: minmax(118px, 168px) minmax(0, 1fr); gap: 7px 14px; margin: 8px 0 10px; }
+  .manual dt { color: var(--fg); font-weight: 650; }
+  .manual dd { margin: 0; }
+  .manual .tip { background: var(--accent-soft); color: var(--fg); border-radius: 9px; padding: 9px 12px; margin: 10px 0 2px; font-size: 13.5px; }
 
   .lang-foot { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 18px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; color: var(--muted); }
   .lang-foot a { color: var(--muted); }
@@ -123,6 +143,10 @@
     .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 34px; }
     .two-col { grid-template-columns: 1fr; }
     .top-links > a { display: none; }
+  }
+  @media (max-width: 560px) {
+    .manual dl { grid-template-columns: 1fr; gap: 2px; }
+    .manual dd { margin-bottom: 8px; }
   }
 </style>
 </head>
@@ -158,7 +182,7 @@
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">44 个测试文件 + Playwright e2e</span>
+        <span class="badge">47 个测试文件 + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm 本月与累计下载量（来自 npm 官方接口）">⬇ 本月下载 <b data-dl-month>—</b> · 累计 <b data-dl-total>—</b></a>
       </div>
       <div class="cta">
@@ -167,6 +191,7 @@
       </div>
       <nav class="toc" aria-label="页内导航">
         <a href="#features-zh">功能</a>
+        <a href="#guide-zh">详细使用手册</a>
         <a href="#install-zh">安装与使用</a>
         <a href="#shots-zh">界面截图</a>
         <a href="#updates-zh">最近更新</a>
@@ -186,8 +211,8 @@
     <div class="features">
       <div class="feature">
         <div class="ic">⚡</div>
-        <h3>就绪队列与 CFS 优先级</h3>
-        <p>按 CFS 虚拟运行时间排序：跑得越久越靠后，高优先级增长更慢，新会话从最小 vruntime 起步；P1–P5 五档，色点从高到低排列，且可手动拖拽换列（保留 30 分钟）。</p>
+        <h3>就绪队列与显示优先级</h3>
+        <p>同一状态分组内按「用户想先看到什么」排列：运行越久越靠后，高优先级往后移动更慢，新建会话先排在前面，等待中的会话不会继续后移。五档色点左高右低、点击可调；它只影响同组显示顺序，不改变实际执行、提醒或接力队列。也可手动拖拽换列（保留 30 分钟）。</p>
       </div>
       <div class="feature">
         <div class="ic">🎯</div>
@@ -197,7 +222,7 @@
       <div class="feature">
         <div class="ic">📝</div>
         <h3>成稿摘要 + 按需提纲</h3>
-        <p>每条会话给出首条提问、最后一条回答、轮数、工作区与更新时间；点开「提纲」再加载每轮提问/回答的索引，想细看就继续往下钻，不浪费带宽。</p>
+        <p>每条会话给出首条提问、最新一条用户指令（显示在卡片详情里）、最后一条回答、轮数、工作区与更新时间；点开「提纲」再加载每轮提问/回答的索引，想细看就继续往下钻，不浪费带宽。时间提醒、记忆召回等框架附加上下文不会覆盖当前指令。</p>
       </div>
       <div class="feature">
         <div class="ic">✅</div>
@@ -217,7 +242,7 @@
       <div class="feature new">
         <div class="ic">🧭</div>
         <h3>多代理指挥视图<span class="new-pill">v0.5.14</span></h3>
-        <p>面板顶部新增指挥视图：自动读取 AgentTeams 的团队、成员、任务与阻塞瓶颈，一眼看出「卡在哪个任务、在等谁的哪一步」；当前任务被依赖卡住的成员带上「等待依赖」标签，子代理会话按父子关系折进统一谱系，点击队长、成员或子代理节点即可打开对应会话，缺插件或单路失败时静默降级。v0.5.17 起，如果 AgentTeams 自己的状态路由在新版 DSH 上报错，指挥视图会自动改用本机只读兼容读取，团队、成员和任务仍正常显示。</p>
+        <p>面板顶部新增指挥视图：自动读取 AgentTeams 的团队、成员、任务与阻塞瓶颈，一眼看出「卡在哪个任务、在等谁的哪一步」；当前任务被依赖卡住的成员带上「等待依赖」标签，子代理会话按父子关系折进统一谱系，点击队长、成员、子代理或普通会话节点即可打开对应会话。视图按工作区分组并覆盖所有已有会话的工作区，当前活跃工作区置顶并标出「当前活跃」；所有未归档会话页都会展示，空闲、运行中、等待处理与已完成的普通会话作为根节点。指挥视图只显示最近五天（滚动 5×24 小时）有活动的内容：会话按更新时间判断，团队综合自身生命周期、任务活动与队长及成员的会话更新时间判断；当前活跃会话或成员即使时间戳较旧也保持可见。超出窗口的子代理会从谱系中裁剪；旧父会话若仍有近期子代理则保留为连接节点，完全没有可见内容的工作区连同计数一起隐藏。缺插件或单路失败时静默降级。已被 DSH 归档的会话及其子代理后代不会出现在指挥视图中，归档的队长连团队一起隐藏，独立 fork 仍按正常规则保留。展开「监控工作区」可勾选要纳入指挥视图的工作区，默认全部监控，选择保存在本机；全部取消时仍保留入口，当前活跃工作区被排除时会明确提示。v0.5.17 起，如果 AgentTeams 自己的状态路由在新版 DSH 上报错，指挥视图会自动改用本机只读兼容读取，团队、成员和任务仍正常显示。</p>
       </div>
       <div class="feature new">
         <div class="ic">📮</div>
@@ -242,7 +267,7 @@
       <div class="feature new">
         <div class="ic">✉️</div>
         <h3>邮件反馈渠道<span class="new-pill">v0.5.20</span></h3>
-        <p>面板底部是醒目的「✉️ 邮件反馈」按钮并显示 <code>dsh_radar@163.com</code>。点一下拉起系统默认邮件客户端并生成主题和正文模板：浏览器走原生 <code>mailto:</code>，DSH 桌面应用由本机 Host 路由调用（修复桌面端拦截 <code>mailto:</code> 导致按钮点不动的问题）。模板同时列出「Bug / 问题反馈」和「功能建议」，由用户自己保留需要的那一项；已带好反馈内容、复现步骤、期望结果、可选联系方式和可删除的运行信息（仅版本、浏览器 / 系统和视口，不读取或上传会话内容）。打开失败或未配置客户端时，面板会就地提供「复制邮箱」「复制反馈模板」兜底；GitHub Issue 表单继续作为次要入口。</p>
+        <p>面板底部用低调的「邮件反馈」文字链接提供邮件入口，和版本号、GitHub 入口排在同一行，不再占用醒目的大按钮；反馈邮箱 <code>dsh_radar@163.com</code> 在悬停提示与失败兜底中可见。点一下拉起系统默认邮件客户端并生成主题和正文模板：浏览器走原生 <code>mailto:</code>，DSH 桌面应用由本机 Host 路由调用（修复桌面端拦截 <code>mailto:</code> 导致入口点不动的问题）。模板同时列出「Bug / 问题反馈」和「功能建议」，由用户自己保留需要的那一项；已带好反馈内容、复现步骤、期望结果、可选联系方式和可删除的运行信息（仅版本、浏览器 / 系统和视口，不读取或上传会话内容）。打开失败或未配置客户端时，面板会就地提供「复制邮箱」「复制反馈模板」兜底；GitHub Issue 表单继续作为次要入口。</p>
       </div>
       <div class="feature">
         <div class="ic">🗂</div>
@@ -297,6 +322,279 @@
     </div>
   </section>
 
+  <section class="block" id="guide-zh">
+    <h2>详细使用手册</h2>
+    <p class="sub">下面的说明按界面从上到下组织：每个区域是什么、每种颜色和徽标代表什么、按钮点了会发生什么，以及队列、接力、指挥视图、提醒和花费之间如何配合。点击标题即可展开对应章节。</p>
+    <div class="manual">
+      <details open>
+        <summary>1. 打开面板与整体布局</summary>
+        <div class="body">
+          <p>打开任意会话后，点击右上角的 <strong>dsh-radar</strong> 按钮，或在右侧栏的标签菜单里选择 <strong>dsh-radar</strong>。面板始终只占右侧栏，不会改变会话本身的内容。</p>
+          <p>面板从上到下分为五层，内容为空或未启用时某些区块会自动隐藏：</p>
+          <ul>
+            <li><strong>顶栏</strong>：面板标题、🔔 提醒中心、刷新、缩放（− 100% +）与搜索框。</li>
+            <li><strong>筛选与批量工具条</strong>：工作区筛选、选择模式、已完成开关、清空已完成、导出队列（有只读审批时还会出现批量批准入口）。</li>
+            <li><strong>花费守门条</strong>：今日花费按工作区汇总；如果设置过日预算，会看到「$已用 / $预算」，超支时标红。</li>
+            <li><strong>可折叠功能区</strong>：「问所有会话」「指挥视图」「⚡ 任务队列」。它们用于提问、看全局结构和批量派活，不影响下方会话卡片。</li>
+            <li><strong>会话区</strong>：按「进行中 / 待你处理 / 已完成」分组的会话卡片；最底部是排序说明、快捷键、版本号与邮件反馈 / GitHub 入口。</li>
+          </ul>
+          <p>折叠区块的展开状态、缩放比例、优先级、筛选和提醒设置保存在当前浏览器本机；它们不会写入任何 DSH 会话。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>2. 顶栏：提醒、刷新、缩放与搜索</summary>
+        <div class="body">
+          <dl>
+            <dt>🔔 提醒中心</dt>
+            <dd>打开通知与花费相关设置，不改变会话状态。里面的项目在第 10 节逐项说明。</dd>
+            <dt>↻ 刷新</dt>
+            <dd>立即重新读取会话、状态和摘要。正常情况下面板会自动更新，不必一直手动刷新。</dd>
+            <dt>− 100% +</dt>
+            <dd>只缩放 dsh-radar 面板的显示比例，方便在窄侧栏里看更多字；不缩放 DSH 其他区域。</dd>
+            <dt>搜索框</dt>
+            <dd>输入关键词后，卡片会立刻筛选。普通词匹配会话标题、ID、工作区路径、摘要，以及已加载的提纲；搜索提示还支持把自由词发给 Host，在会话的用户提示与助手回答里做正文全文匹配并返回命中片段。多个词用空格分隔，表示同时满足。</dd>
+          </dl>
+          <h4>搜索语法</h4>
+          <ul>
+            <li><code>@工作区名</code>：只看某个工作区，例如 <code>@market 预算</code>。工作区名就是会话路径的最后一段目录名。</li>
+            <li><code>status:running</code> 运行中、<code>status:approval</code> 等待批准、<code>status:question</code> 等待回答、<code>status:plan</code> 等待计划确认、<code>status:stalled</code> 被标为卡住、<code>status:waiting</code> 等你在处理、<code>status:done</code> 已完成。</li>
+            <li><code>p:1</code> 到 <code>p:5</code>：按会话当前的内部紧急度数值精确筛选，1 表示靠前、5 表示靠后；它和卡片上可点击的「显示优先级」色点不是同一个设置。需要你批准的请求始终最高优先级。</li>
+            <li>点搜索框右侧的清除或把内容删空即可恢复完整列表；按 <code>/</code> 可聚焦搜索，<kbd>Esc</kbd> 取消。</li>
+          </ul>
+          <p class="tip">搜索是「过滤当前看板」，不会改变会话、移除队列项或清除已完成记录。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>3. 工作区筛选、批量选择、已完成与导出</summary>
+        <div class="body">
+          <dl>
+            <dt>全部工作区 N</dt>
+            <dd>每个胶囊代表一个工作区（会话目录的最后一段），数字是当前口径下属于它的会话数。「全部工作区」恢复不按目录过滤。按住或点选某个工作区只显示该目录的卡片。</dd>
+            <dt>☐ 选择</dt>
+            <dd>进入批量模式后，每张卡片左上角出现复选框。勾选若干会话后会出现：<strong>⏸ 批量暂缓</strong>（把这些卡片暂时从看板隐藏 30 分钟）；<strong>最高 / 中 / 低</strong>显示优先级快捷键；以及只读审批的批量入口。再点一次退出批量并清空勾选。</dd>
+            <dt>◨ 隐藏已完成 / ◻ 显示已完成</dt>
+            <dd>只折叠或显示「已完成」分组；被隐藏时仍可通过搜索或筛选找到。这个开关只影响显示。</dd>
+            <dt>⌫ 清空已完成</dt>
+            <dd>清除本机对已完成卡片的完成标记，让卡片回到它们真实的会话状态（例如仍运行则回「进行中」）。不会删除 DSH 会话或历史文件。</dd>
+            <dt>⤓ 导出队列</dt>
+            <dd>把当前筛选结果按 Markdown 清单复制到剪贴板，按钮短暂变成「已复制」。适合把待办贴到文档或发给别人；不会修改任何会话。</dd>
+            <dt>批准只读 (N) / 确认批准 (N)</dt>
+            <dd>只有当等待你处理的请求中有只读操作时出现。为避免误触，需要先点一次进入确认态，再点一次才真正全部批准；写文件、执行命令、联网等非只读权限永远不会被批量批准。</dd>
+          </dl>
+        </div>
+      </details>
+
+      <details>
+        <summary>4. 看懂一张会话卡片</summary>
+        <div class="body">
+          <h4>状态标签与所在分组</h4>
+          <dl>
+            <dt>运行中</dt>
+            <dd>DSH 报告该会话正在执行任务，归入「进行中」。卡片带彩色边框表示它需要你处理或很紧急。</dd>
+            <dt>等待批准 / 等待计划 / 等待回答</dt>
+            <dd>会话被一个需要你决定的交互暂停，全部归入「待你处理」。等待批准是工具调用需要权限；等待计划是计划等待你审核；等待回答是助手向你提问。它们不会自己继续，直到你在卡片或原会话中处理。</dd>
+            <dt>已完成</dt>
+            <dd>DSH 标记为完成但尚未查看，或本机观测到刚完成的卡片，位于「已完成」。查看会话后未读状态会消失；可用上方开关控制这一组显示。</dd>
+            <dt>空闲</dt>
+            <dd>当前既没运行也没等你处理，通常是没有开着的历史会话。它仍会出现在面板里，方便随时点开继续。</dd>
+          </dl>
+          <h4>卡片上每一段信息</h4>
+          <ul>
+            <li><strong>#N</strong>：它在你当前筛选、排序后列表中的序号，会随排序和筛选变化，不是会话名称或永久编号。</li>
+            <li><strong>标题</strong>：DSH 展示的会话标题；<strong>路径与「N 轮」</strong>：所属工作区短路径与记录的对话轮数；<strong>更新</strong>：距离最近一次会话活动过了多久。</li>
+            <li><strong>子代理</strong>：该卡是另一个会话派生出的子代理会话，而不是普通根会话。</li>
+            <li><strong>手动</strong>：你曾把它拖到别的分组，当前归类会暂时保留；约 30 分钟后自动恢复到真实状态；卡片旁的重置按钮可立即恢复。</li>
+            <li><strong>⏱ 时间</strong>：雷达观察到的该会话累计运行时间，不是从创建到现在的挂钟时间；它用于下方 CFS 排序，不代表账单时长。</li>
+            <li><strong>N tok 与金额</strong>：该会话累计输入 / 输出 / 缓存 token 总数及按本机价目表估算的美元花费；悬停可看明细。模型不在价目表里时显示「未定价」且不计入估算。</li>
+            <li><strong>摘要行</strong>：不是固定标题，而是该会话当前工作的简短概括，让你不用打开就能判断它在做什么；没有可用摘要时显示「（无摘要）」。</li>
+            <li><strong>「卡住?」</strong>：运行中且超过设定时长没有新输出的温和提醒，不一定真的卡死；可在 🔔 设置里调整阈值。</li>
+            <li><strong>「烧钱?」</strong>：运行中的会话 token 消耗已超过设定阈值，且约 10 分钟没有新活动，提示可能花了较多钱却没产出；阈值可在 🔔 设置里调整，设为 0 可关闭。</li>
+            <li><strong>「超预算」</strong>：该工作区当天的估算花费已达到或超过你设定的日预算。预算只做提醒，不会暂停会话。</li>
+          </ul>
+          <h4>五个彩色圆点：显示优先级</h4>
+          <p>从左到右是红（最高）、橙（高）、黄（中）、蓝（低）、灰（最低）。当前档位会放大并带白色间隔与彩色光圈，最右侧显示中文档位名。点任意圆点即可设置这张卡的<strong>显示优先级</strong>。</p>
+          <p>它采用类似 CFS 的虚拟运行时间排序：同一分组内，运行越久越靠后，高优先级后移得更慢，新建会话从靠前位置开始，正在等你处理的会话不再后移。因此它<strong>只影响同一分组内的显示顺序</strong>，不会改变 DSH 的实际执行顺序、提醒过滤或任务队列优先级；任务队列的 P1–P5 是另一套独立设置。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>5. 卡片操作、就地处理与提纲</summary>
+        <div class="body">
+          <dl>
+            <dt>打开会话</dt>
+            <dd>切换到对应的 DSH 原会话。卡片标题、提纲里的轮次也能点击跳转。</dd>
+            <dt>↩ 回复</dt>
+            <dd>在卡片上直接向该会话追加一条消息，无需先切换会话。只在会话运行中或正在等你处理时出现；点开小输入框后输入内容，按 <code>Ctrl/⌘+Enter</code> 或点「发送」。发送成功、发送中、失败都会就地提示。它适合快速补充说明，不用于排队执行多步任务（那用任务队列）。</dd>
+            <dt>⏸ 暂缓</dt>
+            <dd>把这张卡从看板暂时隐藏 30 分钟，适合「知道它完成了但现在不想看」。顶部出现「恢复搁置 (N)」可全部恢复，时间到后卡片自动回来。</dd>
+            <dt>提纲 · N ▸</dt>
+            <dd>N 是可用提纲轮数。点一下展开该卡片，首次展开会按需读取；里面按 <code>#轮次</code> 列出每一轮的用户提示，并在有记录时显示最近消息时间线（👤 你、🤖 助手）。再点一次收起。它只是读取历史的快捷目录，不会重新运行会话。</dd>
+          </dl>
+          <h4>「待你处理」里的红框</h4>
+          <p>卡片下方展开的红框就是需要你决定的请求，不用切到原会话：</p>
+          <ul>
+            <li><strong>批准类</strong>：显示工具名（如 Bash）、要执行的命令或变更摘要、权限类别、申请说明。按按钮即可「拒绝」或「批准一次」；只有在工具支持时才会提供持续授权选项。风险越高的权限越需要你逐项确认。</li>
+            <li><strong>计划类</strong>：显示待审计划及批准 / 拒绝操作，对应「等待计划」。</li>
+            <li><strong>提问类</strong>：显示助手的问题与可选项，可用鼠标选择或直接输入答案后提交，对应「等待回答」。</li>
+          </ul>
+          <p class="tip">批准、回答或回复后，状态会随 DSH 回传自动刷新；如果请求已经在原会话里被处理或过期，卡片上的操作可能失败并给出提示，此时点「打开会话」查看最新状态。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>6. ⚡ 任务队列与接力步骤</summary>
+        <div class="body">
+          <p><strong>任务队列是什么</strong>：它不是给会话排显示顺序，而是由雷达在后台把多条提示词按批次真正发送给 DSH 的会话。它位于卡片列表上方，展开后可以添加、暂停和重试任务。</p>
+          <h4>添加一条任务</h4>
+          <ol>
+            <li><strong>目标下拉框</strong>：默认「新建会话…」，会新建一个会话并执行提示词；也可以选一个已有会话，让提示词直接发给它。</li>
+            <li><strong>工作区路径</strong>：只对新建会话有意义。留空时使用你添加任务时当前打开会话所在的工作区（输入框提示「默认当前工作区：…」）；要跑在别的目录可填绝对路径。给已有会话发消息时路径不生效。</li>
+            <li><strong>提示词</strong>：写要发送的第一条指令；空白时「加入队列」不可用。</li>
+            <li><strong>优先级 P1–P5</strong>：P1 最先执行，P5 最后；同一优先级按加入顺序（FIFO）执行。任务执行中也可调整该行优先级，但不会打断正在运行的一步。</li>
+            <li><strong>接力步骤（可选）</strong>：展开后每行输入一条后续提示。第 1 步是上面的提示词，完成后第 2 步自动发回同一个会话，依次类推；任务行显示「接力 x/y」表示进度。</li>
+          </ol>
+          <h4>开始、暂停与状态</h4>
+          <p>点右上角 <strong>▶ 开始</strong> 后队列进入运行状态，按钮变成 <strong>⏸ 暂停</strong>。暂停只阻止队列继续派发下一项，不会终止已经发出的那一轮。队列已启动但暂时没有任务时，面板会显示「队列已启动，等待新任务；添加提示词后会自动开始」，并列出「添加队列」「清除已结束」按钮。</p>
+          <dl>
+            <dt>等待</dt>
+            <dd>还没轮到，按优先级排队。</dd>
+            <dt>执行中</dt>
+            <dd>提示词已发送，正在等待该轮结束；有接力时同时显示 x/y。</dd>
+            <dt>等待你处理</dt>
+            <dd>目标会话停下来等批准、计划确认或回答，队列不会越过它；处理后自动继续。</dd>
+            <dt>已完成</dt>
+            <dd>所有步骤已成功发送并完成；接力任务会在最后一步完成后才标完成。</dd>
+            <dt>失败</dt>
+            <dd>显示失败原因与「重试」。接力中某一步失败时，重试只重发失败的那一步，不会重跑已完成步骤。</dd>
+          </dl>
+          <p><strong>清除已结束</strong>清理已完成、失败、取消等终态项；不影响等待或执行中的项。</p>
+          <p class="tip">队列调度运行在 dsh-radar 面板页面里：执行期间请保持面板打开、页面不要关闭或刷新中途；如果刷新恰好打断正在发送的请求，任务可能显示失败，刷新完成后点「重试」即可从该步继续。队列项、优先级与暂停状态保存在本机浏览器存储中。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>7. 指挥视图：工作区、团队、任务、子代理与五日窗口</summary>
+        <div class="body">
+          <p><strong>它解决什么问题</strong>：当会话很多、甚至还有多代理团队和子代理时，它把所有可见工作区放在同一个结构视图里，告诉你当前活跃在哪里、团队卡在哪一步、谁在等谁，而不需要逐个打开卡片。它是只读观察视图，不改变任务状态，也不是下方的任务队列。</p>
+          <h4>标题行与监控工作区</h4>
+          <ul>
+            <li>标题显示「✕ 个团队 · ✕ 个子代理 · ✕ 个工作区」，统计的是当前监控范围内可见的内容。</li>
+            <li><strong>监控工作区 全部 N ▾</strong>：点开可选勾哪些工作区纳入指挥视图，支持全选、清空；默认全部监控，选择保存在本机。取消勾选也不会删任何会话或队列项。全部取消时仍保留入口，并在当前活跃工作区被排除时提示你。</li>
+          </ul>
+          <h4>工作区标题行</h4>
+          <p>每个工作区是一块可折叠区域，显示「当前活跃」标签、该工作区最近的可见活动以及若干计数。排序把<strong>当前会话所在工作区置顶</strong>；其内根节点优先当前会话、等你处理、运行中和最近更新。没有可见内容的工作区连标题一起隐藏。</p>
+          <h4>团队卡片（来自 AgentTeams）</h4>
+          <ul>
+            <li><strong>标题与徽标</strong>：队长 / 当前会话标记；团队状态显示「执行中」「空闲」「已暂停」等。若你正在看的会话就是团队队长，会带「当前会话」。</li>
+            <li><strong>瓶颈一句提示</strong>：例如「卡在『复核样式』，在等 @worker · 实现 …」，直接指出阻塞任务、承担者与依赖对象；其他状态文案会说明任务失败、等待审核、暂停、待领取或全部结束。</li>
+            <li><strong>计数行</strong>：运行中 / 受阻 / 已完成任务数以及未读消息数。</li>
+            <li><strong>成员列表</strong>：每位成员有角色、活动标签（执行中、空闲、等待依赖、等你批准、等你审核计划、等你回答等）、当前任务与完成步数 / 总步数、未读消息数。点击成员可打开其会话。</li>
+            <li><strong>任务列表</strong>：每项显示编号、主题、状态（已完成、进行中、等待中、受阻、已取消、失败）、负责人和类型；受阻任务下方列出「等待：@谁 · 哪个任务」。标签文字会因团队配置与语言而不同，但受阻任务一定显示其前置依赖。</li>
+          </ul>
+          <p>AgentTeams 未安装或不可用时，团队卡片自然为空，但下面的子代理谱系和普通会话仍显示；安装旧版 AgentTeams 遇到新版 DSH 路由不兼容时，雷达会只读回退到工作区的 <code>.agent-teams</code> 状态目录，不修改团队文件。</p>
+          <h4>子代理谱系与普通会话</h4>
+          <p>没有团队关系的会话也会显示：父会话是一行根节点，子代理向右缩进并带「子代理」标签，按父子关系与创建顺序排列。点击任意行打开对应会话。</p>
+          <h4>归档与五日窗口：为什么有些会话看不到</h4>
+          <ul>
+            <li><strong>归档隐藏</strong>：在 DSH 中归档的会话不显示；被归档的子代理也不显示，队长被归档则整个团队隐藏。独立 fork 的根会话仍按正常规则显示。</li>
+            <li><strong>最近五天（滚动 5×24 小时）</strong>：普通会话按最近更新时间判断；团队综合团队生命周期、任务活动和队长 / 成员的会话更新时间；当前活跃的会话或成员即使时间戳更旧也不会被隐藏。五天里没有任何可确认活动的会话 / 子代理 / 团队不显示；如果旧父会话还有近期子代理，它会保留为连接节点。</li>
+            <li>这些规则只过滤<strong>指挥视图的显示</strong>，不会删除会话、归档历史或停止后台任务。旧会话仍可在下方主看板（或打开原会话）找到。</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>8. 问所有会话：跨会话提问</summary>
+        <div class="body">
+          <p>展开顶部「问所有会话」，用自然语言询问多个会话里的进展或决定。它和搜索不同：搜索只列命中的会话，而提问会让模型综合多个会话的片段并给出带出处的回答。</p>
+          <ol>
+            <li>在输入框写下问题，按 <code>Enter</code> 提交；想换行用 <code>Shift+Enter</code>。</li>
+            <li>雷达先跨会话检索最相关的片段（优先使用 DSH 会话索引，不可用时回退到本地折叠摘要）。</li>
+            <li>问题与命中的少量片段会发送给当前 DSH 的默认模型。模型不可用或超时会在界面提示，已找到的来源仍可查看，可点取消或停止等待。</li>
+            <li>结果区显示回答、引用的片段数量、所用模型；正文里的 <code>[1]</code>、<code>[2]</code> 和下方「出处」卡片都能跳回原会话。</li>
+          </ol>
+          <p><strong>会写入会话吗？</strong>不会。问题、命中的片段和回答只用于这次问答，回答保存在页面内存里，不追加到任何 DSH 会话，也不会替你发消息。</p>
+          <p class="tip">这是唯一会把会话片段发给模型生成总结的区块之一（另一个是普通会话本身原本的模型调用）；如果不想发送，请改用顶部搜索。发送给默认模型可能产生相应模型用量。</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>9. 花费守门：金额、预算与省钱提示</summary>
+        <div class="body">
+          <p>花费条和卡片上的金额是<strong>估算值</strong>：雷达读取本机 DSH 会话记录的 token 用量，再按内置价目表折算成美元；不是运营商账单。模型不在价目表中时，该次调用会标为「未定价」并单独计数，提醒你估算不完整。</p>
+          <ul>
+            <li><strong>顶部「今日花费」</strong>：今天所有已定价调用的合计，后面每个胶囊是各工作区的今日估算；点 🔔 菜单可给每个工作区设「日预算 USD」。</li>
+            <li><strong>卡片金额芯片</strong>：该会话的估算花费。悬停可看输入 / 输出与是否含未定价调用。</li>
+            <li><strong>超预算</strong>：工作区今日花费达到或超过日预算时，顶部胶囊和相应卡片标红；每日达到预算时提醒一次。预算为空或 0 表示不限制。</li>
+            <li><strong>烧钱?</strong>：运行中且 token 超过 🔔 菜单中的「单会话触发 token 数」并且约 10 分钟没有新输出时出现。默认阈值为 50000，填 0 关闭。</li>
+            <li><strong>卡住?</strong>：运行中但超过「无输出视为卡住」阈值（10 / 15 / 30 分钟）没有新输出；只提示，不结束会话。</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>10. 🔔 提醒中心逐项说明</summary>
+        <div class="body">
+          <p>提醒中心把「什么时候通知你、通知发到哪里、哪些工作区不打扰」集中在一处。设置保存在本机。</p>
+          <h4>桌面通知</h4>
+          <ul>
+            <li><strong>桌面通知权限</strong>：显示已允许 / 被拒绝 / 尚未请求；没有权限时可点请求。被系统拒绝时需要到操作系统设置中允许 DSH。</li>
+            <li><strong>窗口聚焦时也弹系统通知</strong>：默认避免重复提醒；勾选后，即使你正看着 DSH 窗口也会发系统通知。</li>
+            <li><strong>应用角标 / 页签标题</strong>：有等待你处理的数量时同步到支持的应用图标角标，并在面板页签标题保留数量。</li>
+          </ul>
+          <h4>Webhook 远程推送</h4>
+          <ul>
+            <li>勾选启用后填入企业微信、飞书或钉钉机器人的官方 Webhook 地址，雷达自动识别服务商并显示「已识别」。</li>
+            <li><strong>保存</strong> 保存地址和开关；<strong>发送测试</strong> 立刻向该 Webhook 发一条测试消息，用来验证地址是否可用。</li>
+            <li>推送由本机 Host 转发，内容为雷达生成的事件摘要（例如哪个会话需要处理 / 已完成），不把会话全文交给前端或第三方；Webhook 密钥只保存在本机，请仍按团队安全规范保护机器人地址。</li>
+            <li>默认会合并同轮事件，遵守下方的勿扰、静音工作区和优先级过滤。</li>
+          </ul>
+          <h4>每日摘要</h4>
+          <p>勾选后每天向你推送一次摘要，内容为「昨日完成多少个 / 当前待处理多少个」，并显示今日是否已发送。只有真正发送成功才记为今日已推送；失败或跨天会按规则重试。</p>
+          <h4>声音、阈值、静音与优先级</h4>
+          <ul>
+            <li><strong>声音</strong>：「完成时播放提示音」「批准/提问到达时播放提示音」分别开关。</li>
+            <li><strong>无输出视为卡住</strong>：10 / 15 / 30 分钟三档，用于「卡住?」标记。</li>
+            <li><strong>勿扰模式（暂不弹系统通知与提示音）</strong>：总开关，打开后只安静记录，不弹桌面提醒和声音；Webhook 是否遵守由下方过滤规则决定。</li>
+            <li><strong>静音工作区</strong>：点击胶囊把某个工作区加入 / 移出静音，静音工作区的事件不发通知。</li>
+            <li><strong>只提醒这些优先级</strong>：全部 / P1–2 / 仅 P1，过滤提醒的紧急度（按状态计算，和卡片上可点击的显示优先级色点无关）。关闭提醒不会移除卡片，需要你处理的卡片仍在「待你处理」。</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>11. 推荐工作流与常见问题</summary>
+        <div class="body">
+          <h4>怎么用最省事</h4>
+          <ol>
+            <li><strong>日常巡检</strong>：先看顶部 🔔 与「待你处理」；红框里的批准、计划、提问可直接点按钮处理，不确定就点「打开会话」。</li>
+            <li><strong>专心干活时</strong>：点 ⏸ 暂缓暂时不想看的卡，或隐藏「已完成」；需要找回时用工作区筛选 / 搜索 / 恢复搁置。</li>
+            <li><strong>批量派活</strong>：展开任务队列，选目标或新建会话，写提示词，把多步流程写进「接力步骤」，设好 P1–P5，点开始，然后保持面板打开去做别的事。</li>
+            <li><strong>看全局</strong>：展开指挥视图确认工作区、团队阻塞点和子代理；用「监控工作区」去掉不关心的目录。想找旧会话超过五天，请在下方主看板或原会话里找。</li>
+            <li><strong>回顾</strong>：点「提纲 · N」逐轮看进展，或用「问所有会话」让模型汇总多个会话。</li>
+          </ol>
+          <h4>常见问题</h4>
+          <dl>
+            <dt>面板里看不到 dsh-radar</dt>
+            <dd>确认 npm 包 <code>dsh-radar-board</code> 已安装到正在使用的 profile；装好或升级后重启 DSH（Web 版刷新页面），再从右侧栏标签菜单选择 dsh-radar。</dd>
+            <dt>任务队列点了开始却不动 / 显示失败</dt>
+            <dd>先确认队列不是暂停状态且至少有一条「等待」任务；检查任务选的是新建会话还是已有会话，新建时工作区路径是否正确。保持 dsh-radar 面板打开，刷新中途打断的请求可在刷新后点「重试」。如果是目标会话在等你批准 / 回答，先处理该会话，队列会自动继续。</dd>
+            <dt>指挥视图里没有某个工作区或团队</dt>
+            <dd>检查「监控工作区」是否勾选它；确认会话、子代理、团队最近五天有可确认活动，并且没有在 DSH 中归档；当前活跃会话不受五天限制。AgentTeams 本身不可用时团队不显示，但普通会话和子代理仍在。可在下方主看板找旧会话。</dd>
+            <dt>没有收到提醒或声音</dt>
+            <dd>依次检查系统桌面通知权限、🔔 里的勿扰模式、静音工作区、优先级过滤和细项声音开关；Webhook 用「发送测试」验证。浏览器标签页在后台时系统通知依赖桌面权限。</dd>
+            <dt>金额显示未定价或与账单不一致</dt>
+            <dd>未定价模型不进入估算明细；估算按本机价目表折算，不包含未记录用量或第三方折扣，只用于趋势和超支提醒。</dd>
+            <dt>搜索不到正文里的词</dt>
+            <dd>普通词先匹配标题、摘要与已加载提纲；正文全文匹配依赖 Host 的会话搜索能力，若当前版本不可用会退化。可先展开提纲或使用「问所有会话」。</dd>
+          </dl>
+        </div>
+      </details>
+    </div>
+  </section>
+
   <section class="block" id="install-zh">
     <h2>安装、升级与使用</h2>
     <p class="sub">需要 DeepSeek Harness ≥ 0.2.2-rc.5 与 Node ≥ 22.15（已在 0.2.2-rc.5、0.4.0-rc.1 上实测）。</p>
@@ -341,8 +639,8 @@ dsh plugin remove dsh-radar-board</code></pre>
         <figcaption>花费守门（v0.5.15）：每张卡片标出本次花费，顶部按工作区汇总今日花费并显示日预算，超预算直接标红；运行中长时间无新活动且高 token 消耗的会话会提示「烧钱?」。</figcaption>
       </figure>
       <figure class="shot">
-        <div class="frame"><img src="./screenshots/zh-command.png" width="760" height="1560" alt="中文界面的多代理指挥视图：一个 AgentTeams 团队卡片显示执行中、队长会话、阻塞瓶颈「卡在复核样式，在等 worker 的实现任务」、成员活动与审批状态，以及带依赖等待说明的任务列表；下方是该树展开后的子代理谱系。" /></div>
-        <figcaption>多代理指挥视图（v0.5.14）：团队、成员、任务依赖与子代理谱系合并展示；带「受阻」标记的任务直接写明在等谁的哪一步。</figcaption>
+        <div class="frame"><img src="./screenshots/zh-command.png" width="760" height="1640" alt="中文界面的多代理指挥视图：工作区按当前活跃与最近活动排序，当前工作区带「当前活跃」标记，AgentTeams 团队卡片显示执行中、当前会话、阻塞瓶颈「卡在复核样式，在等 worker 的实现任务」、成员活动与审批状态，以及带依赖等待说明的任务列表；另一个工作区展示子代理谱系与多个未归档会话根节点。" /></div>
+        <figcaption>多代理指挥视图（v0.5.14）：按工作区分组展示团队、成员、任务依赖、子代理谱系与活跃会话，当前活跃工作区置顶；带「受阻」标记的任务直接写明在等谁的哪一步。</figcaption>
       </figure>
       <figure class="shot">
         <div class="frame"><img src="./screenshots/zh-queue.png" width="760" height="1240" alt="中文界面的任务队列展开：输入提示词、选择目标会话或新建会话，下方有「接力步骤」开关，列表里显示 P1、P3、P5 三条队列项、接力 1/3 进度芯片与开始按钮。" /></div>
@@ -359,8 +657,8 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>最近更新</h2>
     <p class="sub">每个版本都会同步更新本页的介绍与截图；完整记录见 <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>。</p>
     <ul class="updates">
-      <li><span class="ver">0.5.20</span><span class="txt"><strong>桌面端邮件反馈修复</strong>：DSH 桌面外壳会拦截原生 <code>mailto:</code>，导致「✉️ 邮件反馈」点击无反应。现在桌面端改由本机受保护 Host 路由调用系统邮件客户端，模板仍同时提供「Bug / 问题反馈」和「功能建议」选项；打开中显示状态，失败或未配置客户端时可就地「复制邮箱」「复制反馈模板」，并给出复制结果提示。浏览器端继续使用原生 <code>mailto:</code>。</span></li>
-      <li><span class="ver">0.5.19</span><span class="txt"><strong>邮件反馈直发</strong>：面板底部改为醒目的「✉️ 邮件反馈」胶囊按钮并显示 <code>dsh_radar@163.com</code>，点一下直接拉起默认邮件客户端并生成模板，模板同时列出「Bug / 问题反馈」和「功能建议」两项由用户自己保留需要的一项，自带复现步骤、可选联系方式与可删除的运行信息（不读取会话内容）；<strong>已完成未读修复</strong>：DSH 标记为已完成但尚未查看的会话现在会进入「已完成」列并计入数量，<code>status:done</code> 搜索与隐藏 / 清空已完成同步生效，不再从所有列消失。</span></li>
+      <li><span class="ver">0.5.20</span><span class="txt"><strong>邮件反馈与页脚精简</strong>：入口是面板底部低调的「邮件反馈」文字链接，和版本号、GitHub 并排。浏览器走原生 <code>mailto:</code>，DSH 桌面端由本机受保护 Host 路由调用系统邮件客户端，并预填同时含「Bug / 问题反馈」「功能建议」的模板；未能拉起时就地提供复制邮箱 / 模板兜底。<strong>指挥视图归档过滤、完整会话列表与最近五天窗口</strong>：归档会话及其子代理后代不显示，归档的队长隐藏整个团队，独立 fork 正常显示；所有未归档会话页（空闲、运行中、等待处理、已完成）都展示在各自工作区下；最近五天没有可确认活动的内容自动隐藏，当前活跃会话或成员保持可见，旧父节点会为近期子代理保留为连接，空工作区及计数收起。<strong>任务队列可靠性</strong>：新建会话任务默认落到当前活跃工作区，仍可手填其他路径；已启动但暂时为空时明确提示等待新任务；请求失败显示可读原因，重试只从失败步骤继续。<strong>文档</strong>：新增本页「详细使用手册」，逐项说明每个区域、徽标、状态和操作。</span></li>
+      <li><span class="ver">0.5.19</span><span class="txt"><strong>邮件反馈直发</strong>（入口在 0.5.20 已收敛为页脚低调文字链接）：面板底部提供 ✉️ 邮件反馈入口，点一下直接拉起默认邮件客户端并生成模板，模板同时列出「Bug / 问题反馈」和「功能建议」两项由用户自己保留需要的一项，自带复现步骤、可选联系方式与可删除的运行信息（不读取会话内容）；<strong>已完成未读修复</strong>：DSH 标记为已完成但尚未查看的会话现在会进入「已完成」列并计入数量，<code>status:done</code> 搜索与隐藏 / 清空已完成同步生效，不再从所有列消失。</span></li>
       <li><span class="ver">0.5.18</span><span class="txt"><strong>邮件反馈渠道</strong>：面板底部直接显示 <code>dsh_radar@163.com</code>，反馈弹窗支持问题 / 建议切换、可选联系方式与运行信息（不含会话内容），可一键用邮件发送或复制内容；<strong>提醒菜单窄栏适配</strong>：🔔 菜单自动适配侧栏与视口边界，窄侧栏下不再截断底部按钮，空间不足时可向上翻转或内部滚动。中英文界面与文档同步更新。</span></li>
       <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams 兼容修复</strong>：DSH 0.4+ 移除了旧的 <code>workspace.path</code>，旧版 AgentTeams 的状态路由因此报错，指挥视图只显示「Could not read team status · HTTP 400」。现在 AgentTeams 路由失败时，雷达会自动回退到本机只读兼容读取工作区 <code>.agent-teams</code> 状态，按同样结构投影团队、成员活动、任务依赖和未读数（邮箱只计数、不返回正文）；未安装 AgentTeams 时仍静默降级。</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>跨会话回答</strong>：顶部新增问答区，先用 DSH 会话索引（不可用时回退本地折叠）跨会话检索，再让当前 DSH 默认模型基于命中的有限摘录生成带编号引用的回答；引用和来源卡片可点击跳回原会话，模型不可用、超时或没有命中时会说明原因并保留已检索到的来源。支持取消与输入法组合输入，回答只保存在页面内存中，不写入任何会话。</span></li>
@@ -378,8 +676,8 @@ dsh plugin remove dsh-radar-board</code></pre>
       <p>自带的 Schedule 负责「到点触发一个会话」，dsh-radar 不做定时；它管的是此刻正在跑的这些会话——谁先谁后、谁在等你、谁好像卡住了。两者互补。</p>
     </details>
     <details>
-      <summary>CFS 优先级真的会限制 CPU 吗？</summary>
-      <p>不会。它是展示顺序的排序键：虚拟运行时间 vruntime 累积得越少越靠前，优先级越高累积越慢，新建会话从当前最小值起步，等待中的会话不累积。</p>
+      <summary>优先级色点会改变实际执行顺序吗？</summary>
+      <p>不会。色点只是「显示优先级」，只影响同一状态分组内的显示顺序，不改变会话的实际执行顺序、资源分配、提醒级别或接力队列。运行越久排得越靠后，高优先级只是往后移动得更慢，新建会话先排在前面，等待中的会话不会继续后移；点击色点即可调整，设置保存在本机。</p>
     </details>
     <details>
       <summary>数据会离开本机吗？</summary>
@@ -411,7 +709,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 GitHub 报告 Bug</a>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 GitHub 功能建议</a>
     </div>
-    <p class="note">dsh-radar 面板底部同样有醒目的「✉️ 邮件反馈」按钮和反馈邮箱；点一下打开默认邮件客户端并生成模板，模板同时提供「Bug / 问题反馈」和「功能建议」两项由你自行选择，并已带好复现步骤、可选联系方式和可删除的运行信息（仅插件 / DSH 版本、浏览器语言、系统和视口，不会读取或上传任何会话内容）。浏览器使用原生 <code>mailto:</code>，DSH 桌面应用由本机 Host 路由调用系统邮件客户端；如果本机没有配置邮件客户端或打开失败，面板会就地显示「复制邮箱」「复制反馈模板」按钮，复制后发到该邮箱即可。习惯 GitHub 的开发者仍可使用上方两个 Issue 表单，表单会要求填写插件版本、DSH 版本与系统环境，并预留截图 / 日志栏。</p>
+    <p class="note">dsh-radar 面板底部同样以低调的「邮件反馈」文字链接提供入口，和版本号、GitHub 链接排在同一行（邮箱 <code>dsh_radar@163.com</code> 在悬停提示和失败兜底中可见）；点一下打开默认邮件客户端并生成模板，模板同时提供「Bug / 问题反馈」和「功能建议」两项由你自行选择，并已带好复现步骤、可选联系方式和可删除的运行信息（仅插件 / DSH 版本、浏览器语言、系统和视口，不会读取或上传任何会话内容）。浏览器使用原生 <code>mailto:</code>，DSH 桌面应用由本机 Host 路由调用系统邮件客户端；如果本机没有配置邮件客户端或打开失败，面板会就地显示「复制邮箱」「复制反馈模板」按钮，复制后发到该邮箱即可。习惯 GitHub 的开发者仍可使用上方两个 Issue 表单，表单会要求填写插件版本、DSH 版本与系统环境，并预留截图 / 日志栏。</p>
   </section>
 
   <div class="lang-foot">
@@ -438,7 +736,7 @@ dsh plugin remove dsh-radar-board</code></pre>
         <span class="badge">DSH ≥ 0.2.2-rc.5</span>
         <span class="badge">Node ≥ 22.15</span>
         <span class="badge">MIT</span>
-        <span class="badge">44 test files + Playwright e2e</span>
+        <span class="badge">47 test files + Playwright e2e</span>
         <a class="badge badge-dl" href="https://www.npmjs.com/package/dsh-radar-board" title="npm downloads this month and all time (npm official API)">⬇ <b data-dl-month>—</b> downloads this month · <b data-dl-total>—</b> all time</a>
       </div>
       <div class="cta">
@@ -447,6 +745,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       </div>
       <nav class="toc" aria-label="On this page">
         <a href="#features-en">Features</a>
+        <a href="#guide-en">User manual</a>
         <a href="#install-en">Install &amp; usage</a>
         <a href="#shots-en">Screenshots</a>
         <a href="#updates-en">What's new</a>
@@ -466,8 +765,8 @@ dsh plugin remove dsh-radar-board</code></pre>
     <div class="features">
       <div class="feature">
         <div class="ic">⚡</div>
-        <h3>Ready queue with CFS priority</h3>
-        <p>Ordered by CFS virtual runtime: the longer a session has run the further back it goes, higher priority accrues more slowly, and new sessions start from the smallest vruntime. Five levels P1–P5 shown as colour dots, plus a manual column override that lasts 30 minutes.</p>
+        <h3>Ready queue with display priority</h3>
+        <p>Within the same status group, cards are ordered by what the user wants to see first: longer-running sessions drift further back, higher priority drifts back more slowly, new sessions start near the front, and waiting sessions stop drifting. Five clickable priority dots run highest (left) to lowest (right); they affect display order only, not actual execution, alerts or the task queue. You can also drag a card to another column (override lasts 30 minutes).</p>
       </div>
       <div class="feature">
         <div class="ic">🎯</div>
@@ -477,7 +776,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <div class="feature">
         <div class="ic">📝</div>
         <h3>Summary + outline on demand</h3>
-        <p>Each session card shows the first prompt, the last answer, turn count, workspace and update time. Expand "Outline" to load an index of every turn's prompt and answer — only when you want it.</p>
+        <p>Each session card shows the first prompt, the latest user instruction (as the card detail), the last answer, turn count, workspace and update time. Framework context such as time reminders and memory recall never overwrites the latest instruction. Expand "Outline" to load an index of every turn's prompt and answer — only when you want it.</p>
       </div>
       <div class="feature">
         <div class="ic">✅</div>
@@ -497,7 +796,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <div class="feature new">
         <div class="ic">🧭</div>
         <h3>Multi-agent command view<span class="new-pill">v0.5.14</span></h3>
-        <p>A command view at the top of the panel reads AgentTeams' teams, members, tasks and blocked bottleneck at a glance, showing which task is waiting on whose step; a member whose task is held up by a dependency gets a "Waiting on dependency" tag. Subagent sessions are folded into one parent/child lineage; click a captain, member or subagent node to open its session. It degrades silently when the plugin is absent or one source fails. Since v0.5.17, if AgentTeams' own state route fails on a newer DSH host, the command view automatically uses a local read-only compatibility reader so teams, members and tasks still appear.</p>
+        <p>A command view at the top of the panel reads AgentTeams' teams, members, tasks and blocked bottleneck at a glance, showing which task is waiting on whose step; a member whose task is held up by a dependency gets a "Waiting on dependency" tag. Subagent sessions are folded into one parent/child lineage; click a captain, member, subagent or ordinary session node to open its session. Roots are grouped across every workspace with session records, with the active workspace sorted first and marked "Active now"; every non-archived session page is shown, with idle, running, waiting and completed ordinary sessions as root nodes. The command view only shows items active within the last five rolling 24-hour days: session activity uses its update time, while teams combine lifecycle timestamps, task activity and captain/member session updates. The active session or member stays visible even with an old timestamp. Stale subagents are pruned; an old parent with a recent descendant stays as a connector, and workspaces with no visible roots are hidden together with their counts. Sessions archived in DSH, along with their subagent descendants, are omitted; an archived captain hides its team, while an independent fork stays visible. Open "Monitored workspaces" to choose which workspaces appear in the command view — all are monitored by default and the selection is saved locally; clearing every workspace keeps the control visible, and excluding the active workspace is flagged explicitly. It degrades silently when the plugin is absent or one source fails. Since v0.5.17, if AgentTeams' own state route fails on a newer DSH host, the command view automatically uses a local read-only compatibility reader so teams, members and tasks still appear.</p>
       </div>
       <div class="feature new">
         <div class="ic">📮</div>
@@ -522,7 +821,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <div class="feature new">
         <div class="ic">✉️</div>
         <h3>Email feedback<span class="new-pill">v0.5.20</span></h3>
-        <p>The board footer has a prominent "✉️ Email feedback" button showing <code>dsh_radar@163.com</code>. Clicking it opens your default mail client with a prefilled subject and body template: browsers use a native <code>mailto:</code> link, while DSH Desktop routes the click through the local host so the desktop shell no longer blocks it. Both "Bug report" and "Feature idea" are listed for you to keep whichever applies, with fields for details, steps to reproduce, expected behaviour, an optional contact and removable runtime info (versions, browser / OS and viewport only — no session content). If launch fails or no mail client is configured, the footer offers "Copy email" and "Copy template" fallbacks; GitHub issue forms remain a secondary route.</p>
+        <p>The board footer keeps the email route as a quiet "Email feedback" text link beside the version and GitHub links, instead of a prominent button; the address <code>dsh_radar@163.com</code> stays visible in the tooltip and fallback. Clicking it opens your default mail client with a prefilled subject and body template: browsers use a native <code>mailto:</code> link, while DSH Desktop routes the click through the local host so the desktop shell no longer blocks it. Both "Bug report" and "Feature idea" are listed for you to keep whichever applies, with fields for details, steps to reproduce, expected behaviour, an optional contact and removable runtime info (versions, browser / OS and viewport only — no session content). If launch fails or no mail client is configured, the footer offers "Copy email" and "Copy template" fallbacks; GitHub issue forms remain a secondary route.</p>
       </div>
       <div class="feature">
         <div class="ic">🗂</div>
@@ -577,6 +876,279 @@ dsh plugin remove dsh-radar-board</code></pre>
     </div>
   </section>
 
+  <section class="block" id="guide-en">
+    <h2>Detailed user manual</h2>
+    <p class="sub">This is the reference manual, not a feature list. It walks through the panel from top to bottom: what each region means, what every colour and badge tells you, what each button does, and how queue, relay, command view, alerts and costs fit together. Click a heading to expand it.</p>
+    <div class="manual">
+      <details open>
+        <summary>1. Opening the panel and overall layout</summary>
+        <div class="body">
+          <p>With any session open, click the <strong>dsh-radar</strong> button in the header, or choose <strong>dsh-radar</strong> from the right-sidebar tab menu. The panel lives in the right sidebar and never changes the conversation itself.</p>
+          <p>From top to bottom there are five layers; empty or disabled areas hide themselves:</p>
+          <ul>
+            <li><strong>Top bar</strong>: panel title, 🔔 reminder centre, refresh, zoom (− 100% +) and search.</li>
+            <li><strong>Filter and batch toolbar</strong>: workspace chips, selection mode, Done visibility, clear done, export queue; a batch-approval entry appears when read-only approvals exist.</li>
+            <li><strong>Spend-guard strip</strong>: today's spend by workspace; with budgets set you see "$used / $budget" and red over-budget chips.</li>
+            <li><strong>Collapsible tools</strong>: "Ask all sessions", "Command view" and "⚡ Task queue" for asking, seeing the big picture and dispatching work. They do not change the session cards below.</li>
+            <li><strong>Session area</strong>: cards grouped into Doing / Needs you / Done. At the bottom are ordering hints, shortcuts, version and the email-feedback / GitHub links.</li>
+          </ul>
+          <p>Expanded sections, zoom, display priorities, filters and alert preferences are stored locally in this browser; they are not written into any DSH session.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>2. Top bar: reminders, refresh, zoom and search</summary>
+        <div class="body">
+          <dl>
+            <dt>🔔 Reminder centre</dt>
+            <dd>Opens notification and spend-related settings. It does not change session state; every item is explained in section 10.</dd>
+            <dt>↻ Refresh</dt>
+            <dd>Immediately re-reads sessions, statuses and summaries. The board normally updates automatically, so you do not need to refresh routinely.</dd>
+            <dt>− 100% +</dt>
+            <dd>Zooms only the dsh-radar panel, useful for fitting more text in a narrow sidebar. It does not scale the rest of DSH.</dd>
+            <dt>Search</dt>
+            <dd>Typing filters cards live. Free terms match session titles, IDs, workspace paths, summaries and loaded outlines; the host also searches user prompts and assistant answers when content search is available and returns matching snippets. Separate terms all have to match.</dd>
+          </dl>
+          <h4>Search syntax</h4>
+          <ul>
+            <li><code>@workspace</code>: restrict to one workspace, for example <code>@market budget</code>. The workspace name is the last directory in the session path.</li>
+            <li><code>status:running</code>, <code>status:approval</code>, <code>status:question</code>, <code>status:plan</code>, <code>status:stalled</code>, <code>status:waiting</code>, <code>status:done</code> filter by state: running, awaiting approval, awaiting an answer, awaiting plan review, flagged stalled, waiting for you, or completed.</li>
+            <li><code>p:1</code> through <code>p:5</code> filter by the current internal urgency value, where 1 is nearer the front and 5 the back. This is not the clickable display-priority dots. Approval requests are always highest priority.</li>
+            <li>Clear the box to restore the full list; press <code>/</code> to focus search and <kbd>Esc</kbd> to clear.</li>
+          </ul>
+          <p class="tip">Search filters what you see. It never changes a session, removes a queue item or clears completed records.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>3. Workspace filter, batch selection, Done and export</summary>
+        <div class="body">
+          <dl>
+            <dt>All workspaces N</dt>
+            <dd>Each chip is a workspace (last directory of the session path) and its number is the sessions in it under the current scope. "All workspaces" removes the directory filter; click a workspace chip to show only that directory.</dd>
+            <dt>☐ Select</dt>
+            <dd>Batch mode adds a checkbox to every card. With cards checked you get <strong>⏸ Snooze selected</strong> (hide those cards for 30 minutes), <strong>Highest / Mid / Low</strong> display-priority shortcuts, and batch approval for read-only requests. Click again to leave batch mode and clear checks.</dd>
+            <dt>◨ Hide done / ◻ Show done</dt>
+            <dd>Only collapses or shows the Done group. Hidden cards can still be found by search or filters. This is display-only.</dd>
+            <dt>⌫ Clear done</dt>
+            <dd>Clears the local finished markers so cards return to their real session state (for example, still running goes back to Doing). It does not delete DSH sessions or history files.</dd>
+            <dt>⤓ Export</dt>
+            <dd>Copies the current filtered result to the clipboard as a Markdown list; the button briefly reads "Copied". Useful for pasting a to-do list into a document or chat. It modifies no session.</dd>
+            <dt>Approve read-only (N) / Confirm approval (N)</dt>
+            <dd>Appears only when some pending requests are read-only. To avoid accidents, the first click arms confirmation and the second actually approves them all. Writing files, running commands, network access and other non-read-only permissions are never batch-approved.</dd>
+          </dl>
+        </div>
+      </details>
+
+      <details>
+        <summary>4. Reading a session card</summary>
+        <div class="body">
+          <h4>Status pill and column</h4>
+          <dl>
+            <dt>Running</dt>
+            <dd>DSH reports the session is executing; it lives in Doing. A coloured border marks a card that needs you or is urgent.</dd>
+            <dt>Approval / Plan review / Question</dt>
+            <dd>The session is paused on an interaction that needs your decision, so it lives in Needs you. Awaiting approval means a tool call needs permission; plan review means a plan needs confirmation; question means the assistant is asking you. It will not continue by itself until you handle it on the card or in the original session.</dd>
+            <dt>Done</dt>
+            <dd>DSH marks it finished but not yet viewed, or the panel observed it just finish. It lives in Done; opening the session clears the unread state. The toolbar control hides or shows this group.</dd>
+            <dt>Idle</dt>
+            <dd>Neither running nor waiting on you — usually an older session you are not currently running. It remains on the board so you can open and continue it any time.</dd>
+          </dl>
+          <h4>What every piece of the card means</h4>
+          <ul>
+            <li><strong>#N</strong>: its position in your currently filtered and sorted list. It changes with sorting/filtering; it is not a session name or permanent ID.</li>
+            <li><strong>Title</strong>: the display title from DSH. <strong>Path and "N turns"</strong>: short workspace path and recorded conversation turns. <strong>Updated</strong>: time since the latest session activity.</li>
+            <li><strong>Subagent</strong>: this card is a child session spawned by another session, not an ordinary root.</li>
+            <li><strong>Manual</strong>: you dragged it to another group. That classification is kept temporarily; after about 30 minutes it returns to its real state automatically. The reset control beside the card restores it immediately.</li>
+            <li><strong>⏱ time</strong>: running time observed by radar for this session, not wall-clock age since creation. It feeds the CFS ordering below and is not billing time.</li>
+            <li><strong>N tok and cost chip</strong>: cumulative input / output / cached tokens and the estimated USD cost from the local price book; hover for details. A model absent from the price book shows "Unpriced" and is excluded from estimates.</li>
+            <li><strong>Summary line</strong>: not a fixed title, but a short summary of what the session is currently doing, so you can triage without opening it. It shows "(no summary)" when none is available.</li>
+            <li><strong>"Stalled?"</strong>: a gentle hint that a running session has produced no new output for longer than the configured threshold. It does not mean it is definitely hung; adjust the threshold in 🔔 settings.</li>
+            <li><strong>"Burning?"</strong>: a running session has exceeded the token threshold and has had no new activity for about 10 minutes, suggesting high spend with little progress. Adjust the threshold in 🔔 settings, or set 0 to disable.</li>
+            <li><strong>"Over budget"</strong>: this workspace's estimated spend today has reached its daily budget. Budgets only remind you; they never pause sessions.</li>
+          </ul>
+          <h4>The five coloured dots: display priority</h4>
+          <p>From left to right: red (highest), orange (high), yellow (mid), blue (low), grey (lowest). The selected dot is enlarged with a white gap and coloured halo, and the level name appears at the right. Click any dot to set this card's <strong>display priority</strong>.</p>
+          <p>Ordering uses a CFS-like virtual run time within a group: longer-running sessions drift back, higher display priority drifts back more slowly, new sessions start near the front, and sessions waiting on you stop drifting. It therefore changes <strong>only display order inside the same group</strong>, never DSH execution, alert filters or queue priority. Queue P1–P5 is a separate system.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>5. Card actions, inline handling and outline</summary>
+        <div class="body">
+          <dl>
+            <dt>Open</dt>
+            <dd>Switches to the original DSH session. The title and numbered outline turns are clickable too.</dd>
+            <dt>↩ Reply</dt>
+            <dd>Appends a message straight to that session without leaving the board. It appears for running sessions or sessions waiting on you. Open the small box, type, then press <code>Ctrl/⌘+Enter</code> or click Send; sending, sent and failed states are reported inline. Use this for quick clarifications; multi-step batch work belongs in Task queue.</dd>
+            <dt>⏸ Snooze</dt>
+            <dd>Hides this card for 30 minutes — for "I know it is done, but I do not want to look yet". A "Restore snoozed (N)" chip appears at the top to restore all; cards also return automatically when time expires.</dd>
+            <dt>Outline · N ▸</dt>
+            <dd>N is the number of outline turns. Clicking expands the card and lazy-loads the outline on first use: numbered <code>#turn</code> user prompts plus a recent-messages timeline (👤 you, 🤖 assistant) when available. Click again to collapse. It is a read-only index of history, not a re-run.</dd>
+          </dl>
+          <h4>The red box inside Needs you</h4>
+          <p>It is the pending decision itself, so you can act without switching tabs:</p>
+          <ul>
+            <li><strong>Approval</strong>: shows the tool name (for example Bash), the command or change summary, permission category and request reason. Click Reject or Allow once; persistent-grant choices appear only when the tool supports them. Higher-risk permissions require explicit per-request confirmation.</li>
+            <li><strong>Plan review</strong>: shows the plan waiting for review with approve / reject controls.</li>
+            <li><strong>Question</strong>: shows the assistant's question and choices; pick with the mouse or type a free-form answer and submit.</li>
+          </ul>
+          <p class="tip">After you approve, answer or reply, status refreshes from DSH automatically. If the request was already handled or expired in the original session, the card action may fail and explain why; click Open to see the latest state.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>6. ⚡ Task queue and relay steps</summary>
+        <div class="body">
+          <p><strong>What it is</strong>: not a display ordering for cards, but a batch dispatcher that actually sends prompts to DSH sessions. It sits above the card groups and supports adding, pausing and retrying tasks.</p>
+          <h4>Adding a task</h4>
+          <ol>
+            <li><strong>Target dropdown</strong>: defaults to "New session…", which creates a session and runs the prompt; choose an existing session to send the prompt directly to it.</li>
+            <li><strong>Workspace path</strong>: relevant only for a new session. Leave it blank to use the workspace of the session you had open when adding the task (the input hints "Default current workspace: …"); enter an absolute path to run elsewhere. Ignored when targeting an existing session.</li>
+            <li><strong>Prompt</strong>: the first instruction to send. "Add to queue" stays disabled while blank.</li>
+            <li><strong>Priority P1–P5</strong>: P1 runs first and P5 last; equal priorities run FIFO by when they were added. You can change an item's priority while running, which does not interrupt the current step.</li>
+            <li><strong>Relay steps (optional)</strong>: one follow-up prompt per line. Step 1 is the main prompt; when it finishes, step 2 is automatically sent to the same session, then step 3 and so on. The row shows "Relay x/y" progress.</li>
+          </ol>
+          <h4>Start, pause and states</h4>
+          <p>Click <strong>▶ Start</strong> at the top right to activate the queue; the button becomes <strong>⏸ Pause</strong>. Pausing stops dispatching further items but does not cancel a turn already sent. When the queue is active but empty, the panel says it is started and waiting for new tasks, automatically opening with "Add to queue" and "Clear finished" buttons.</p>
+          <dl>
+            <dt>Queued</dt>
+            <dd>Waiting its turn in priority order.</dd>
+            <dt>Running</dt>
+            <dd>The prompt has been sent and the turn is in progress; relay tasks also show x/y.</dd>
+            <dt>Needs you</dt>
+            <dd>The target session paused for approval, plan review or an answer. The queue will not skip past it; after you handle it, the queue continues automatically.</dd>
+            <dt>Done</dt>
+            <dd>All steps completed successfully. A relay task is marked done only after its last step.</dd>
+            <dt>Failed</dt>
+            <dd>Shows the failure reason and a Retry action. If one relay step failed, Retry resends only that step; earlier completed steps are not re-run.</dd>
+          </dl>
+          <p><strong>Clear finished</strong> removes terminal items (done, failed, cancelled) and leaves queued or running items alone.</p>
+          <p class="tip">The scheduler runs inside the dsh-radar page: keep the panel open, and avoid closing or reloading in the middle of a run. If a reload happens to interrupt an in-flight request, the task may show Failed; after the page is back, click Retry to continue from that step. Queue items, priorities and paused state are stored in this browser's local storage.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>7. Command view: workspaces, teams, tasks, subagents and the five-day window</summary>
+        <div class="body">
+          <p><strong>Why it exists</strong>: when many sessions — including multi-agent teams and subagents — are open, this view puts every visible workspace into one structure. It shows where you are active, which step a team is blocked on and who is waiting for whom, without opening cards. It is a read-only observation view: it does not change task state and is not the task queue below.</p>
+          <h4>Title row and monitored workspaces</h4>
+          <ul>
+            <li>The title shows "X teams · X subagents · X workspaces", counted within the currently monitored, visible scope.</li>
+            <li><strong>Monitored workspaces: All N ▾</strong> opens a checklist of workspaces to include, with Select all and Clear. Everything is monitored by default and the choice is saved locally. Unchecking removes nothing from sessions or queues. Clearing everything keeps the entry point and warns when the active workspace is excluded.</li>
+          </ul>
+          <h4>Workspace header</h4>
+          <p>Each workspace is a collapsible section showing an "Active now" badge, its latest visible activity and several counts. The workspace containing the current session is sorted to the top. Within a workspace roots put the current session first, then needs-you and running sessions, then most recent. Workspaces with nothing visible disappear together with their headers.</p>
+          <h4>Team cards (from AgentTeams)</h4>
+          <ul>
+            <li><strong>Title and badges</strong>: Captain / Current session markers and a team status such as Active or Idle. If the session you are viewing is the captain, it is marked "Current session".</li>
+            <li><strong>Bottleneck sentence</strong>: for example "Blocked on Review styles, waiting for @worker · Implement …", naming the blocked task, its owner and what it waits for. Other messages explain failed tasks, awaiting review, pause, queued work or all tasks finished.</li>
+            <li><strong>Counts</strong>: running / blocked / completed tasks and unread messages.</li>
+            <li><strong>Members</strong>: role, activity badge (Working, Idle, Waiting on dependency, Awaiting approval, Awaiting plan review, Awaiting answer…), current task plus done / total steps, and unread count. Click a member to open their session.</li>
+            <li><strong>Tasks</strong>: number, subject, status (Done, Running, Pending, Blocked, Cancelled, Failed), assignee and kind. A blocked task lists "Waiting on: @who · which task". Labels vary with team configuration and language, but a blocked task always names its prerequisite.</li>
+          </ul>
+          <p>When AgentTeams is absent or unavailable, team cards are simply empty while subagent lineage and ordinary sessions still render. If an older AgentTeams route breaks on a newer DSH, radar falls back to reading the workspace's <code>.agent-teams</code> state read-only; it never edits team files.</p>
+          <h4>Subagent lineage and ordinary sessions</h4>
+          <p>Sessions without teams still appear: a parent is a root row, children are indented with a "subagent" tag, ordered by parent/child relationships and creation. Click any row to open that session.</p>
+          <h4>Why some sessions are missing: archived items and the five-day window</h4>
+          <ul>
+            <li><strong>Archived items hidden</strong>: sessions archived in DSH do not appear, nor do their subagent descendants; archiving a captain hides the whole team. An independent fork root still follows the normal rules.</li>
+            <li><strong>Last five rolling days (5×24 hours)</strong>: an ordinary session is judged by its last update; a team combines its own lifecycle, task activity and the last update of captain/member sessions. The currently active session or member stays visible even with an older timestamp. Sessions, subagents or teams with no confirmed activity in five days are hidden. An older parent stays as a connector when it still has recent descendants.</li>
+            <li>These rules filter only <strong>what Command view displays</strong>. They never delete sessions, archive history or stop background tasks. Older sessions remain available on the main board below or by opening them directly.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>8. Ask all sessions: cross-session questions</summary>
+        <div class="body">
+          <p>Expand "Ask all sessions" at the top to ask about progress or decisions across sessions in natural language. Unlike search, which lists matching sessions, Ask has a model synthesise an answer from snippets and cite its sources.</p>
+          <ol>
+            <li>Type a question and press <code>Enter</code>; use <code>Shift+Enter</code> for a newline.</li>
+            <li>Radar retrieves the most relevant passages across sessions first, preferring the DSH session index and falling back to locally folded summaries when unavailable.</li>
+            <li>Your question and a small number of matched excerpts go to the current DSH default model. If the model is unavailable or times out, the UI reports it and keeps any retrieved sources; you can cancel or stop waiting.</li>
+            <li>The result shows the answer, the number of excerpts used and the model. Citations like <code>[1]</code>, <code>[2]</code> and the Sources cards open the original session.</li>
+          </ol>
+          <p><strong>Does it write to sessions?</strong> No. The question, excerpts and answer are only for this Q&amp;A; answers stay in page memory, are never appended to a DSH session, and no message is sent on your behalf.</p>
+          <p class="tip">This is one of the places where session excerpts are sent to a model to summarise (the other is the model work of your own sessions). Use search instead if you do not want that. Calling the default model may incur model usage.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>9. Spend guard: amounts, budgets and cost hints</summary>
+        <div class="body">
+          <p>Amounts on the strip and cards are <strong>estimates</strong>: radar reads token usage recorded in local DSH sessions and converts it to USD with its built-in price book. They are not a provider invoice. A call to an unpriced model is counted separately as unpriced so the estimate is not silently incomplete.</p>
+          <ul>
+            <li><strong>Today's spend</strong>: total of today's priced calls; each following chip is one workspace's estimate. Set each workspace's "Daily USD" budget in the 🔔 menu.</li>
+            <li><strong>Card cost chip</strong>: that session's estimated cost; hover for input/output detail and whether it includes unpriced calls.</li>
+            <li><strong>Over budget</strong>: when a workspace's spend today reaches its daily budget, the top chip and matching cards turn red; radar alerts once per day when reached. Blank or 0 means unlimited.</li>
+            <li><strong>Burning?</strong>: a running session has exceeded "Tokens per session" in 🔔 settings and produced no new output for about 10 minutes. The default threshold is 50000; 0 disables it.</li>
+            <li><strong>Stalled?</strong>: a running session has produced no new output for longer than the "Treat as stalled after" threshold (10 / 15 / 30 min). It is only a hint and never stops the session.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>10. 🔔 Reminder centre, item by item</summary>
+        <div class="body">
+          <p>The reminder centre centralises when to notify you, where notifications go and which workspaces are excluded. Preferences stay local.</p>
+          <h4>Desktop notifications</h4>
+          <ul>
+            <li><strong>Desktop permission</strong>: shows Allowed / denied / not yet requested, with a request action when possible. If the OS denied it, allow DSH in system settings.</li>
+            <li><strong>Also show system notifications while focused</strong>: off by default to avoid duplicates; enable it to get a system notification even while you are looking at DSH.</li>
+            <li><strong>App badge and tab title</strong>: pending-for-you counts sync to the app badge where supported and remain in the panel tab title.</li>
+          </ul>
+          <h4>Webhook push</h4>
+          <ul>
+            <li>Enable it, then paste an official WeCom, Feishu or DingTalk bot webhook URL. Radar detects and shows the provider.</li>
+            <li><strong>Save</strong> stores the URL and switch; <strong>Send test</strong> immediately sends a test message to verify the webhook.</li>
+            <li>The local Host forwards a radar-generated event summary (which session finished or needs you), not whole conversations. The webhook secret stays on this machine; still protect the bot URL according to your team's security policy.</li>
+            <li>Events in the same round are merged by default and the quiet mode, muted workspaces and priority rules below apply.</li>
+          </ul>
+          <h4>Daily digest</h4>
+          <p>When enabled, radar pushes one digest a day containing "finished yesterday / currently pending" and shows whether today's was sent. Only a successful delivery counts as sent today; failures or crossing midnight are retried under the delivery rules.</p>
+          <h4>Sounds, thresholds, quiet mode and priority</h4>
+          <ul>
+            <li><strong>Sounds</strong>: "Chime when a task finishes" and "Chime when an approval or question arrives" are separate switches.</li>
+            <li><strong>Treat as stalled after</strong>: choose 10 / 15 / 30 minutes for the "Stalled?" badge.</li>
+            <li><strong>Quiet mode (no desktop alerts or sounds)</strong>: a master switch for desktop alerts and sounds. It keeps recording but stops popping notifications and playing chimes; webhook delivery follows the filter rules.</li>
+            <li><strong>Muted workspaces</strong>: click a workspace chip to mute or unmute it; events there send no alerts.</li>
+            <li><strong>Only alert for these priorities</strong>: All / P1–2 / P1 only filters urgency computed from state. It is unrelated to the clickable display-priority dots. Muting alerts never removes a card; requests waiting on you stay in Needs you.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details>
+        <summary>11. Recommended workflows and troubleshooting</summary>
+        <div class="body">
+          <h4>Ways to use it</h4>
+          <ol>
+            <li><strong>Daily triage</strong>: start with 🔔 and Needs you. Handle approvals, plan reviews and questions directly in the red box; click Open when unsure.</li>
+            <li><strong>While concentrating</strong>: snooze cards you do not want to see yet or hide Done. Recover them via workspace filters, search, or Restore snoozed.</li>
+            <li><strong>Batch dispatch</strong>: open Task queue, choose a target or leave New session, write the prompt, put multi-step work into Relay steps, set P1–P5, click Start and keep the panel open while you do something else.</li>
+            <li><strong>See the whole picture</strong>: open Command view to check workspaces, team blockers and subagents; deselect workspaces you do not care about. For sessions older than five days use the main board below or open the original session.</li>
+            <li><strong>Review</strong>: use Outline · N to read turn by turn, or Ask all sessions to have a model summarise several sessions.</li>
+          </ol>
+          <h4>Troubleshooting</h4>
+          <dl>
+            <dt>dsh-radar is not in the panel</dt>
+            <dd>Confirm npm package <code>dsh-radar-board</code> is installed in the profile you use; restart DSH after install/upgrade (refresh for Web), then choose dsh-radar from the right-sidebar tab menu.</dd>
+            <dt>Task queue starts but nothing moves, or shows Failed</dt>
+            <dd>Check that the queue is not paused and has at least one Queued task; check whether the target is New session or existing and whether the workspace path is right. Keep the dsh-radar panel open; a request interrupted by a reload can be resumed with Retry afterwards. If the target session is waiting for your approval or answer, handle it and the queue continues automatically.</dd>
+            <dt>A workspace or team is missing from Command view</dt>
+            <dd>Check it is ticked under Monitored workspaces; confirm its sessions, subagents or team had confirmed activity in the last five days and were not archived in DSH. The currently active session is exempt from the window. If AgentTeams itself is unavailable, teams are hidden but ordinary sessions and subagents still appear. Older sessions remain on the main board below.</dd>
+            <dt>No alerts or chimes</dt>
+            <dd>Check OS desktop-notification permission, Quiet mode in 🔔, muted workspaces, priority filter and the individual sound switches; verify webhooks with Send test. Background browser tabs need desktop permission for system notifications.</dd>
+            <dt>Costs show unpriced or differ from my bill</dt>
+            <dd>Unpriced models stay out of the priced detail. Estimates use the local price book and omit unrecorded usage or provider discounts; treat them as trend and over-budget hints.</dd>
+            <dt>Search misses a word from message content</dt>
+            <dd>Free terms first match titles, summaries and loaded outlines; full-text matching depends on the host's session search and degrades if unavailable. Expand outlines first or use Ask all sessions.</dd>
+          </dl>
+        </div>
+      </details>
+    </div>
+  </section>
+
   <section class="block" id="install-en">
     <h2>Install, upgrade &amp; usage</h2>
     <p class="sub">Requires DeepSeek Harness ≥ 0.2.2-rc.5 and Node ≥ 22.15 (tested on 0.2.2-rc.5 and 0.4.0-rc.1).</p>
@@ -621,7 +1193,7 @@ dsh plugin remove dsh-radar-board</code></pre>
         <figcaption>Spend guard (v0.5.15): every card shows its run cost, the top bar groups today's spend by workspace against daily budgets and highlights over-budget workspaces; a running session with no new activity for 10 minutes and high token usage gets a "Burning?" tag.</figcaption>
       </figure>
       <figure class="shot">
-        <div class="frame"><img src="./screenshots/en-command.png" width="760" height="1560" alt="English multi-agent command view: one AgentTeams team card showing Active, the captain session, a blocked bottleneck naming the task waiting on the worker's step, member activity and approval states, and tasks with dependency wait lines; below it, subagent lineage branches." /></div>
+        <div class="frame"><img src="./screenshots/en-command.png" width="760" height="1640" alt="English multi-agent command view: one AgentTeams team card showing Active, the captain session, a blocked bottleneck naming the task waiting on the worker's step, member activity and approval states, and tasks with dependency wait lines; below it, subagent lineage branches and multiple unarchived session roots." /></div>
         <figcaption>The multi-agent command view (v0.5.14): teams, members, task dependencies and subagent lineage merged in one place; a Blocked task spells out who or what it is waiting for.</figcaption>
       </figure>
       <figure class="shot">
@@ -639,8 +1211,8 @@ dsh plugin remove dsh-radar-board</code></pre>
     <h2>What's new</h2>
     <p class="sub">Every release updates the copy and screenshots on this page; the full record is in the <a href="https://github.com/y-Adrian/dsh-radar/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
     <ul class="updates">
-      <li><span class="ver">0.5.20</span><span class="txt"><strong>Desktop email feedback fix</strong>: the DSH Desktop shell blocks native <code>mailto:</code>, so the "✉️ Email feedback" button did nothing there. The desktop button now asks an authenticated local Host route to open the system mail client, keeping the template with both Bug report and Feature idea options; it shows an opening state and offers in-place "Copy email" / "Copy template" fallbacks with result feedback if launch fails or no client is configured. Browsers keep the native <code>mailto:</code> link.</span></li>
-      <li><span class="ver">0.5.19</span><span class="txt"><strong>One-click email feedback</strong>: the board footer is now a prominent "✉️ Email feedback" pill showing <code>dsh_radar@163.com</code>. One click opens your default mail client with a prefilled template that lists both Bug report and Feature idea for you to keep whichever applies, with repro steps, an optional contact and removable runtime info (never session content). <strong>Finished-but-unread fix</strong>: sessions DSH reports as finished but not yet viewed now appear in Done and are counted; <code>status:done</code> search and hide / clear-done behave consistently, so they no longer vanish from every column.</span></li>
+      <li><span class="ver">0.5.20</span><span class="txt"><strong>Email feedback and quieter footer</strong>: the entry is now a quiet "Email feedback" text link beside the version and GitHub links. Browsers use native <code>mailto:</code>; DSH Desktop asks an authenticated local Host route to open the system mail client with a prefilled template offering both Bug report and Feature idea, with copy-email / copy-template fallbacks if launch fails. <strong>Command-view archive filtering, complete session list and five-day window</strong>: archived sessions and their subagent descendants are omitted, an archived captain hides its whole team while independent forks remain; every unarchived session page (idle, running, waiting or completed) appears under its workspace. Items without confirmed activity in the last five rolling days are hidden, while the active session or member stays visible; an old parent remains as a connector for a recent descendant, and empty workspaces and counts are dropped. <strong>Task-queue reliability</strong>: new-session tasks default to the currently active workspace while still accepting another path; an active-but-empty queue explains that it is waiting for work; request failures show a readable reason and Retry continues from the failed step. <strong>Documentation</strong>: this page now includes the detailed user manual explaining every region, badge, state and action.</span></li>
+      <li><span class="ver">0.5.19</span><span class="txt"><strong>One-click email feedback</strong> (later simplified to a quiet footer text link in 0.5.20): the board footer added a "✉️ Email feedback" entry. One click opens your default mail client with a prefilled template that lists both Bug report and Feature idea for you to keep whichever applies, with repro steps, an optional contact and removable runtime info (never session content). <strong>Finished-but-unread fix</strong>: sessions DSH reports as finished but not yet viewed now appear in Done and are counted; <code>status:done</code> search and hide / clear-done behave consistently, so they no longer vanish from every column.</span></li>
       <li><span class="ver">0.5.18</span><span class="txt"><strong>Email feedback</strong>: the board footer now shows <code>dsh_radar@163.com</code>, and the feedback dialog supports bug / idea switching, an optional contact and optional diagnostics (never session content), with one-click email or copy; <strong>narrow-sidebar reminder menu</strong>: the 🔔 menu now clamps to the sidebar and viewport, flips upward or scrolls internally when space is tight, and no longer clips its bottom buttons. Both Chinese and English UI and docs are updated.</span></li>
       <li><span class="ver">0.5.17</span><span class="txt"><strong>AgentTeams compatibility fix</strong>: DSH 0.4+ removed the old <code>workspace.path</code>, so AgentTeams' state route failed and the command view only showed "Could not read team status · HTTP 400". When that route fails, radar now falls back to a local read-only compatibility reader of the workspace's <code>.agent-teams</code> state, projecting teams, member activity, task dependencies and unread counts in the same shape (mailboxes contribute counts only, never message bodies). It still degrades silently when AgentTeams is not installed.</span></li>
       <li><span class="ver">0.5.16</span><span class="txt"><strong>Cross-session answers</strong>: a new ask section at the top searches across sessions with DSH's session index (falling back to locally folded sessions when unavailable), then sends the bounded matching excerpts to the current DSH default model for a grounded answer with numbered citations. Citations and source cards jump back to the original session; missing sources, no default model, timeouts or failures explain why while keeping retrieved sources. IME composition and cancellation are handled, answers live only in page memory, and no session is written.</span></li>
@@ -658,8 +1230,8 @@ dsh plugin remove dsh-radar-board</code></pre>
       <p>The built-in Schedule triggers a session at a set time; dsh-radar doesn't schedule anything. It is about the sessions running right now — which comes first, who is waiting on you, and which looks stuck. They complement each other.</p>
     </details>
     <details>
-      <summary>Does CFS priority actually throttle CPU?</summary>
-      <p>No. It is an ordering key: the session with less virtual runtime (vruntime) comes first, higher priority accrues more slowly, a new session starts from the current minimum, and waiting sessions accrue nothing.</p>
+      <summary>Do priority dots change what actually runs first?</summary>
+      <p>No. The dots are display priority only: they change the order within the same status group, not actual execution order, resource allocation, alert levels or the task queue. Longer-running sessions drift further back, higher priority only drifts back more slowly, new sessions start near the front, and waiting sessions stop drifting. Click a dot to adjust; the setting stays on this device.</p>
     </details>
     <details>
       <summary>Does any data leave my machine?</summary>
@@ -691,7 +1263,7 @@ dsh plugin remove dsh-radar-board</code></pre>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=bug_report.yml" target="_blank" rel="noopener">🐞 Report a bug on GitHub</a>
       <a class="btn" href="https://github.com/y-Adrian/dsh-radar/issues/new?template=feature_request.yml" target="_blank" rel="noopener">💡 Suggest a feature on GitHub</a>
     </div>
-    <p class="note">The dsh-radar board footer has the same prominent "✉️ Email feedback" button and address. Clicking it opens your default mail client with a prefilled template that offers both Bug report and Feature idea for you to pick yourself, plus sections for steps to reproduce, an optional contact and removable runtime info (plugin / DSH versions, browser language, OS / browser and viewport only — no session content is ever read or uploaded). Browsers use a native <code>mailto:</code> link; DSH Desktop asks the local host route to open the system mail client. If no mail client is configured or launch fails, the footer shows "Copy email" and "Copy template" buttons with inline feedback so you can send the report manually. Developers who prefer GitHub can still use the two issue forms above; they ask for plugin version, DSH version and environment, and leave room for screenshots and logs.</p>
+    <p class="note">The dsh-radar board footer keeps the same email route as a quiet "Email feedback" text link beside the version and GitHub links, with the address <code>dsh_radar@163.com</code> in its tooltip and fallback. Clicking it opens your default mail client with a prefilled template that offers both Bug report and Feature idea for you to pick yourself, plus sections for steps to reproduce, an optional contact and removable runtime info (plugin / DSH versions, browser language, OS / browser and viewport only — no session content is ever read or uploaded). Browsers use a native <code>mailto:</code> link; DSH Desktop asks the local host route to open the system mail client. If no mail client is configured or launch fails, the footer shows "Copy email" and "Copy template" buttons with inline feedback so you can send the report manually. Developers who prefer GitHub can still use the two issue forms above; they ask for plugin version, DSH version and environment, and leave room for screenshots and logs.</p>
   </section>
 
   <div class="lang-foot">
@@ -712,8 +1284,8 @@ dsh plugin remove dsh-radar-board</code></pre>
   var panels = document.querySelectorAll('.lang-panel');
   var btns = document.querySelectorAll('[data-set-lang]');
   var desc = {
-    zh: 'dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、CFS 优先级、摘要提纲、就地批准与回答、任务队列、跨窗提醒中心、Webhook 与每日摘要。',
-    en: 'dsh-radar: a cross-session dispatch board for the DeepSeek Harness right sidebar — ready queue with CFS priority, summaries and outlines, inline approvals and answers, task queue, cross-window reminder centre, Webhook push and daily digest.'
+    zh: 'dsh-radar：DeepSeek Harness 右侧栏的跨会话调度台——就绪队列、显示优先级、摘要提纲、就地批准与回答、任务队列、跨窗提醒中心、Webhook 与每日摘要。',
+    en: 'dsh-radar: a cross-session dispatch board for the DeepSeek Harness right sidebar — ready queue with display priority, summaries and outlines, inline approvals and answers, task queue, cross-window reminder centre, Webhook push and daily digest.'
   };
   var title = {
     zh: 'dsh-radar · DeepSeek Harness 的跨会话调度台',
